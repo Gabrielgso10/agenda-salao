@@ -2,7 +2,7 @@
 
 App Android para a dona do salão controlar agenda, clientes e recebimentos. Funciona sem internet; os dados ficam só no celular.
 
-**Versão atual:** 0.4.1 (passo 3 do plano: financeiro completo)
+**Versão atual:** 0.5.0 (passo 4 do plano: backup na planilha Google)
 
 ## O que já faz
 - Cadastro de clientes com busca; exclusão só para quem não tem pedidos.
@@ -19,14 +19,19 @@ App Android para a dona do salão controlar agenda, clientes e recebimentos. Fun
 - Parcelamento do saldo com vencimentos mensais; pagamentos quitam as parcelas em ordem.
 - Lista de cobranças atrasadas, aviso diário às 9h e mensagem de cobrança pronta no WhatsApp.
 - Bloqueio do app com a digital, rosto ou senha do próprio celular. Pede de novo depois de 1 minuto fora do app.
-- Dados fora do backup automático do Android (o backup oficial será a planilha Google, passo 4).
+- Dados fora do backup automático do Android; o backup oficial é a planilha Google.
+- Backup numa planilha Google (login com a conta Google, escopo `drive.file`: o app só vê a planilha que criou), manual ou automático diário, e restauração "tudo ou nada".
 
-## Próximos passos do plano
-4. Backup e restauração numa planilha Google.
+## Configuração do Google (uma vez)
+O login usa um cliente OAuth do tipo **Android** no Google Cloud, ligado ao pacote `br.com.salao.agenda` e ao SHA-1 da chave de assinatura do release. Nenhum segredo fica no app. Passos:
+1. Criar um projeto em console.cloud.google.com e ativar a **Google Sheets API**.
+2. Em *Google Auth Platform*: preencher o Branding (nome do app, e-mail de suporte), público **Externo**, e publicar o app (o escopo `drive.file` não exige verificação).
+3. Em *Clients*: criar um cliente **Android** com o pacote acima e o SHA-1 do release.
 
 ## Estrutura do código
 ```
 app/src/main/java/br/com/salao/agenda/
+  backup/     planilha Google: formato das abas, cliente HTTP do Sheets, login e backup diário
   data/       entidades, DAO, banco Room, migrações e SalaoRepository (regras de negócio)
   domain/     dinheiro (centavos), horários e erros de regra de negócio
   lembretes/  alarmes e notificações dos atendimentos

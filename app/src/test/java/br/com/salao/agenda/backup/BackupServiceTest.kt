@@ -1,0 +1,107 @@
+package br.com.salao.agenda.backup
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import br.com.salao.agenda.data.Pagamento
+import br.com.salao.agenda.data.SalaoDatabase
+import br.com.salao.agenda.data.SalaoRepository
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class BackupServiceTest {
+    private val ctx = ApplicationProvider.getApplicationContext<Context>()
+    private val relogio = Clock.fixed(Instant.parse("2026-12-18T15:00:00Z"), ZoneId.of("America/Sao_Paulo"))
+    private val bancos = mutableListOf<SalaoDatabase>()
+
+    private fun novoRepo(): Pair<SalaoDatabase, SalaoRepository> {
+        val db = Room.inMemoryDatabaseBuilder(ctx, SalaoDatabase::class.java).allowMainThreadQueries().build()
+        bancos += db
+        return db to SalaoRepository(db, relogio)
+    }
+
+    @After fun fechar() = bancos.forEach { it.close() }
+
+    /** Planilha em memória que imita a API (inclusive números voltando como Double). */
+    private class PlanilhaFalsa : PlanilhasApi {
+        val planilhas = mutableMapOf<String, MutableMap<String, List<Linha>>>()
+        var criadas = 0
+        override suspend fun criar(titulo: String, abas: List<String>): String {
+            val id = "planilha-${++criadas}"
+            planilhas[id] = abas.associateWith { emptyList<Linha>() }.toMutableMap()
+            return id
+        }
+        override suspend fun garantirAbas(id: String, abas: List<String>) {
+            val p = planilhas[id] ?: throw PlanilhaInacessivelException("não existe")
+            abas.forEach { p.putIfAbsent(it, emptyList()) }
+        }
+        override suspend fun substituir(id: String, conteudo: Map<String, List<Linha>>) {
+            conteudo.forEach { (aba, linhas) -> planilhas.getValue(id)[aba] = linhas }
+        }
+        override suspend fun ler(id: String, abas: List<String>) =
+            abas.associateWith { aba -> planilhas.getValue(id)[aba].orEmpty().map { l -> l.map { if (it is Number) it.toDouble() else it } } }
+    }
+
+    private suspend fun popular(repo: SalaoRepository) {
+        val ana = repo.cadastrarCliente("Ana", "11987654321")
+        repo.salvarServico(null, "Escova", 60, 8000)
+        val a = repo.agendar(ana, "Escova", "2026-12-18", "10:00", 60, 8000)
+        repo.registrarPagamento(a, 3000, "Pix")
+        repo.parcelar(a, 2, "2027-01-18")
+    }
+
+    @Test fun backupERestauracaoEmOutroCelular() = runTest {
+        val (_, origem) = novoRepo()
+        popular(origem)
+        val api = PlanilhaFalsa()
+        val id = BackupService(origem, "0.5.0").enviar(api, null, "2026-12-18T12:00")
+
+        val (_, destino) = novoRepo()
+        destino.cadastrarCliente("Dado que será substituído", "")
+        BackupService(destino, "0.5.0").restaurar(api, id)
+
+        assertEquals(origem.exportar(), destino.exportar())
+        assertEquals(5000L, destino.pedidos.first().single().saldo)
+    }
+
+    @Test fun planilhaApagadaGeraNovaNoProximoBackup() = runTest {
+        val (_, repo) = novoRepo()
+        popular(repo)
+        val api = PlanilhaFalsa()
+        val servico = BackupService(repo, "0.5.0")
+        val primeiro = servico.enviar(api, null, "t1")
+        assertEquals(primeiro, servico.enviar(api, primeiro, "t2"))
+        api.planilhas.remove(primeiro)
+        val novo = servico.enviar(api, primeiro, "t3")
+        assertNotEquals(primeiro, novo)
+        assertEquals(2, api.criadas)
+    }
+
+    @Test fun restauracaoInconsistenteNaoAlteraNada() = runTest {
+        val (_, origem) = novoRepo()
+        popular(origem)
+        // Pagamento apontando para um pedido que não existe.
+        val dados = origem.exportar().let { it.copy(pagamentos = it.pagamentos + Pagamento(99, 999, 100, "Pix", "2026-12-18", "x")) }
+        val api = PlanilhaFalsa()
+        val id = api.criar("t", ModeloPlanilha.ABAS)
+        api.substituir(id, ModeloPlanilha.paraAbas(dados, "t", "t"))
+
+        val (_, destino) = novoRepo()
+        destino.cadastrarCliente("Beatriz", "")
+        val antes = destino.exportar()
+        val erro = runCatching { BackupService(destino, "0.5.0").restaurar(api, id) }.exceptionOrNull()
+        assertTrue(erro != null)
+        assertEquals(antes, destino.exportar())
+    }
+}

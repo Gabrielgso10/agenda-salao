@@ -254,4 +254,47 @@ class SalaoRepository(
     /** Para o aviso diário de cobranças atrasadas. */
     suspend fun parcelasAtrasadas(): List<Pair<PedidoResumo, SituacaoParcela>> =
         Financeiro.atrasadas(dao.todosPedidos(), dao.todasParcelas(), LocalDate.now(clock))
+
+    // ---------- Backup ----------
+
+    suspend fun exportar(): DadosBackup = db.withTransaction {
+        DadosBackup(
+            clientes = dao.todosClientes(),
+            servicos = dao.todosServicos(),
+            agendamentos = dao.todosAgendamentos(),
+            pagamentos = dao.todosPagamentos(),
+            parcelas = dao.todasParcelas(),
+        )
+    }
+
+    /**
+     * Substitui TODOS os dados pelos do backup, numa única transação: se qualquer registro estiver
+     * inconsistente (ex.: pagamento de um pedido que não existe), nada é alterado.
+     */
+    suspend fun importar(dados: DadosBackup) {
+        val antigos = dao.agendamentosAtivosDesde(hoje()).map { it.id }
+        db.withTransaction {
+            dao.apagarTodasParcelas()
+            dao.apagarTodasCobrancas()
+            dao.apagarTodosPagamentos()
+            dao.apagarTodosAgendamentos()
+            dao.apagarTodosServicos()
+            dao.apagarTodosClientes()
+            dao.inserirClientes(dados.clientes)
+            dao.inserirServicos(dados.servicos)
+            dao.inserirAgendamentos(dados.agendamentos)
+            dao.inserirPagamentos(dados.pagamentos)
+            dao.inserirParcelas(dados.parcelas)
+        }
+        antigos.forEach(lembretes::cancelar)
+        reagendarLembretesFuturos()
+    }
 }
+
+data class DadosBackup(
+    val clientes: List<Cliente>,
+    val servicos: List<Servico>,
+    val agendamentos: List<Agendamento>,
+    val pagamentos: List<Pagamento>,
+    val parcelas: List<Parcela>,
+)

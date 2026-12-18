@@ -16,8 +16,8 @@ android {
         applicationId = "br.com.salao.agenda"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.4.1"
+        versionCode = 6
+        versionName = "0.5.0"
     }
 
     // A chave de assinatura fica fora do repositório. Procura keystore.properties na raiz do projeto
@@ -50,7 +50,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     testOptions { unitTests.isIncludeAndroidResources = true }
     // Esquemas exportados pelo Room, usados nos testes de migração (só no build de debug, nunca no release).
     sourceSets.getByName("debug").assets.srcDir("$projectDir/schemas")
@@ -79,10 +82,14 @@ dependencies {
     ksp(libs.room.compiler)
     implementation(libs.biometric)
     implementation(libs.fragment.ktx)
+    implementation(libs.play.services.auth)
+    implementation(libs.coroutines.play.services)
+    implementation(libs.work.runtime)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.coroutines.test)
     testImplementation(libs.room.testing)
+    testImplementation(libs.mockwebserver)
 }

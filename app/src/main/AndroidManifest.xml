@@ -4,6 +4,8 @@
 
     <!-- Para a digital / PIN do celular -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Backup na planilha Google -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Lembretes de atendimento -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
