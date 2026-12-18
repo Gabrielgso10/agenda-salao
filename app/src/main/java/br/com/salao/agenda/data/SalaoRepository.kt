@@ -1,7 +1,9 @@
 package br.com.salao.agenda.data
 
 import androidx.room.withTransaction
+import br.com.salao.agenda.domain.Financeiro
 import br.com.salao.agenda.domain.Horarios
+import br.com.salao.agenda.domain.SituacaoParcela
 import br.com.salao.agenda.domain.RegraNegocioException
 import java.time.Clock
 import java.time.LocalDate
@@ -20,6 +22,8 @@ class SalaoRepository(
     val clientes: Flow<List<Cliente>> = dao.clientes()
     val servicos: Flow<List<Servico>> = dao.servicos()
     val pedidos: Flow<List<PedidoResumo>> = dao.pedidos()
+    val pagamentos: Flow<List<Pagamento>> = dao.pagamentos()
+    val parcelas: Flow<List<Parcela>> = dao.parcelas()
 
     private fun hoje(): String = LocalDate.now(clock).toString()
 
@@ -158,6 +162,8 @@ class SalaoRepository(
                 servicoId = servicoId,
             )
             dao.atualizarAgendamento(novo)
+            // Parcelas foram calculadas sobre o valor antigo; com valor novo, precisam ser refeitas.
+            if (valorCentavos != atual.valorCentavos) dao.apagarParcelas(id)
             novo to dao.cliente(atual.clienteId)
         }
         lembretes.agendar(editado, cliente?.nome ?: "")
@@ -166,7 +172,10 @@ class SalaoRepository(
     /** Cancela mantendo o histórico. Pagamentos já feitos continuam registrados. */
     suspend fun cancelarAgendamento(id: Long) {
         val atual = dao.agendamento(id) ?: throw RegraNegocioException("Agendamento não encontrado.")
-        dao.atualizarAgendamento(atual.copy(status = StatusAgendamento.CANCELADO))
+        db.withTransaction {
+            dao.atualizarAgendamento(atual.copy(status = StatusAgendamento.CANCELADO))
+            dao.apagarParcelas(id)
+        }
         lembretes.cancelar(id)
     }
 
@@ -175,6 +184,7 @@ class SalaoRepository(
             if (dao.qtdPagamentos(id) > 0) {
                 throw RegraNegocioException("Este pedido tem pagamentos registrados e não pode ser excluído. Use Cancelar.")
             }
+            dao.apagarParcelas(id)
             dao.apagarAgendamento(id)
         }
         lembretes.cancelar(id)
@@ -204,4 +214,44 @@ class SalaoRepository(
             )
         )
     }
+
+    // ---------- Parcelas ----------
+
+    /**
+     * Divide o saldo atual do pedido em [quantidade] parcelas mensais a partir de [primeiroVencimento].
+     * Substitui um parcelamento anterior, se houver.
+     */
+    suspend fun parcelar(pedidoId: Long, quantidade: Int, primeiroVencimento: String) = db.withTransaction {
+        val pedido = dao.agendamento(pedidoId) ?: throw RegraNegocioException("Pedido não encontrado.")
+        if (pedido.status != StatusAgendamento.ATIVO) throw RegraNegocioException("Pedido cancelado não pode ser parcelado.")
+        if (quantidade !in 1..24) throw RegraNegocioException("Escolha de 1 a 24 parcelas.")
+        val primeiro = try {
+            LocalDate.parse(primeiroVencimento)
+        } catch (e: DateTimeParseException) {
+            throw RegraNegocioException("Data de vencimento inválida.")
+        }
+        if (primeiro.isBefore(LocalDate.now(clock))) throw RegraNegocioException("O primeiro vencimento não pode ser no passado.")
+        val recebido = dao.recebidoDoPedido(pedidoId)
+        val saldo = pedido.valorCentavos - recebido
+        if (saldo <= 0) throw RegraNegocioException("Este pedido já está pago.")
+        if (saldo < quantidade) throw RegraNegocioException("Saldo pequeno demais para tantas parcelas.")
+        dao.apagarParcelas(pedidoId)
+        dao.inserirParcelas(
+            Financeiro.dividir(saldo, quantidade).mapIndexed { i, valor ->
+                Parcela(
+                    agendamentoId = pedidoId,
+                    numero = i + 1,
+                    valorCentavos = valor,
+                    vencimento = primeiro.plusMonths(i.toLong()).toString(),
+                    recebidoAntes = recebido,
+                )
+            }
+        )
+    }
+
+    suspend fun removerParcelamento(pedidoId: Long) = dao.apagarParcelas(pedidoId)
+
+    /** Para o aviso diário de cobranças atrasadas. */
+    suspend fun parcelasAtrasadas(): List<Pair<PedidoResumo, SituacaoParcela>> =
+        Financeiro.atrasadas(dao.todosPedidos(), dao.todasParcelas(), LocalDate.now(clock))
 }

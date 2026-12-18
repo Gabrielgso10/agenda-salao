@@ -95,6 +95,30 @@ data class Cobranca(
     val status: String = "PENDENTE",
 )
 
+/**
+ * Parcela de um pedido. As parcelas dividem o saldo que existia quando o parcelamento foi feito
+ * ([recebidoAntes] guarda quanto já tinha sido pago). Pagamentos posteriores quitam as parcelas em ordem.
+ */
+@Entity(
+    tableName = "parcelas",
+    foreignKeys = [ForeignKey(
+        entity = Agendamento::class,
+        parentColumns = ["id"],
+        childColumns = ["agendamentoId"],
+        onDelete = ForeignKey.CASCADE,
+    )],
+    indices = [Index(value = ["agendamentoId", "numero"], unique = true), Index("vencimento")],
+)
+data class Parcela(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val agendamentoId: Long,
+    val numero: Int,
+    val valorCentavos: Long,
+    /** ISO-8601 */
+    val vencimento: String,
+    val recebidoAntes: Long,
+)
+
 /** Visão de um agendamento com o total já recebido. */
 data class PedidoResumo(
     val id: Long,

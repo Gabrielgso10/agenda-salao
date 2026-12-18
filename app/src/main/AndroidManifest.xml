@@ -31,6 +31,7 @@
         </activity>
 
         <receiver android:name=".lembretes.LembreteReceiver" android:exported="false" />
+        <receiver android:name=".lembretes.AtrasosReceiver" android:exported="false" />
         <receiver android:name=".lembretes.ReagendarLembretesReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

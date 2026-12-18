@@ -26,6 +26,13 @@ object WhatsApp {
             "Podemos confirmar? 😊"
     }
 
+    fun mensagemCobranca(nomeCliente: String, valorCentavos: Long, vencimento: String): String {
+        val primeiroNome = nomeCliente.trim().substringBefore(' ')
+        val data = LocalDate.parse(vencimento).format(DateTimeFormatter.ofPattern("dd/MM"))
+        return "Olá, $primeiroNome! Tudo bem? Passando para lembrar da parcela de ${Dinheiro.formatar(valorCentavos)} " +
+            "que venceu em $data. Se já pagou, desconsidere. Obrigada! 😊"
+    }
+
     fun link(telefone: String, mensagem: String): String? {
         val numero = numeroInternacional(telefone) ?: return null
         val texto = URLEncoder.encode(mensagem, "UTF-8").replace("+", "%20")
