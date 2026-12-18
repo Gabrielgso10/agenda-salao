@@ -118,4 +118,22 @@ interface SalaoDao {
         """
     )
     suspend fun todosPedidos(): List<PedidoResumo>
+
+    // Backup: leitura completa e substituição de tudo
+    @Query("SELECT * FROM clientes ORDER BY id") suspend fun todosClientes(): List<Cliente>
+    @Query("SELECT * FROM servicos ORDER BY id") suspend fun todosServicos(): List<Servico>
+    @Query("SELECT * FROM agendamentos ORDER BY id") suspend fun todosAgendamentos(): List<Agendamento>
+    @Query("SELECT * FROM pagamentos ORDER BY id") suspend fun todosPagamentos(): List<Pagamento>
+
+    @Query("DELETE FROM parcelas") suspend fun apagarTodasParcelas()
+    @Query("DELETE FROM cobrancas") suspend fun apagarTodasCobrancas()
+    @Query("DELETE FROM pagamentos") suspend fun apagarTodosPagamentos()
+    @Query("DELETE FROM agendamentos") suspend fun apagarTodosAgendamentos()
+    @Query("DELETE FROM servicos") suspend fun apagarTodosServicos()
+    @Query("DELETE FROM clientes") suspend fun apagarTodosClientes()
+
+    @Insert suspend fun inserirClientes(lista: List<Cliente>)
+    @Insert suspend fun inserirServicos(lista: List<Servico>)
+    @Insert suspend fun inserirAgendamentos(lista: List<Agendamento>)
+    @Insert suspend fun inserirPagamentos(lista: List<Pagamento>)
 }

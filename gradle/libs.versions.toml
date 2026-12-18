@@ -11,7 +11,11 @@ biometric = "1.1.0"
 # A biometria traz fragment 1.2.5, que quebra os launchers de permissão do Compose
 # ("Can only use lower 16 bits for requestCode"). Forçamos uma versão atual.
 fragment = "1.8.5"
+playServicesAuth = "22.0.0"
+work = "2.11.2"
+coroutinesPlayServices = "1.9.0"
 junit = "4.13.2"
+mockwebserver = "4.12.0"
 robolectric = "4.14.1"
 androidxTestCore = "1.6.1"
 coroutinesTest = "1.9.0"
@@ -34,7 +38,11 @@ room-compiler = { group = "androidx.room", name = "room-compiler", version.ref =
 room-testing = { group = "androidx.room", name = "room-testing", version.ref = "room" }
 biometric = { group = "androidx.biometric", name = "biometric", version.ref = "biometric" }
 fragment-ktx = { group = "androidx.fragment", name = "fragment-ktx", version.ref = "fragment" }
+play-services-auth = { group = "com.google.android.gms", name = "play-services-auth", version.ref = "playServicesAuth" }
+work-runtime = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "work" }
+coroutines-play-services = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-play-services", version.ref = "coroutinesPlayServices" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
+mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver", version.ref = "mockwebserver" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 androidx-test-core = { group = "androidx.test", name = "core-ktx", version.ref = "androidxTestCore" }
 coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutinesTest" }
