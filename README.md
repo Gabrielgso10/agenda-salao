@@ -2,7 +2,7 @@
 
 App Android para a dona do salão controlar agenda, clientes e recebimentos. Funciona sem internet; os dados ficam só no celular.
 
-**Versão atual:** 0.3.0 (passo 2 do plano: agenda completa)
+**Versão atual:** 0.4.0 (passo 3 do plano: financeiro completo)
 
 ## O que já faz
 - Cadastro de clientes com busca; exclusão só para quem não tem pedidos.
@@ -14,12 +14,14 @@ App Android para a dona do salão controlar agenda, clientes e recebimentos. Fun
 - Botão que abre o WhatsApp com a mensagem de confirmação pronta para a cliente.
 - Pagamentos parciais (Pix, dinheiro, débito, crédito, outros) com controle de saldo.
 - Pedido com pagamento não pode ser excluído; o histórico financeiro fica protegido.
-- Tela Financeiro com total recebido e total em aberto.
+- Financeiro por mês: recebido, atendimentos, valor dos atendimentos, ticket médio, por forma de pagamento.
+- Gráficos de recebido por dia e dos últimos 6 meses; fechamento do mês para compartilhar.
+- Parcelamento do saldo com vencimentos mensais; pagamentos quitam as parcelas em ordem.
+- Lista de cobranças atrasadas, aviso diário às 9h e mensagem de cobrança pronta no WhatsApp.
 - Bloqueio do app com a digital, rosto ou senha do próprio celular. Pede de novo depois de 1 minuto fora do app.
 - Dados fora do backup automático do Android (o backup oficial será a planilha Google, passo 4).
 
 ## Próximos passos do plano
-3. Financeiro completo: fechamento mensal, gráficos, parcelas com vencimento.
 4. Backup e restauração numa planilha Google.
 
 ## Estrutura do código

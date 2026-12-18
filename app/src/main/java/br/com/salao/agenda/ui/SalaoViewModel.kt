@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import br.com.salao.agenda.data.Cliente
 import br.com.salao.agenda.data.PedidoResumo
 import br.com.salao.agenda.data.SalaoRepository
+import br.com.salao.agenda.data.Pagamento
+import br.com.salao.agenda.data.Parcela
 import br.com.salao.agenda.data.Servico
 import br.com.salao.agenda.domain.Dinheiro
 import br.com.salao.agenda.domain.Horarios
@@ -25,6 +27,11 @@ class SalaoViewModel(private val repo: SalaoRepository) : ViewModel() {
         repo.servicos.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val pedidos: StateFlow<List<PedidoResumo>> =
         repo.pedidos.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val pagamentos: StateFlow<List<Pagamento>> =
+        repo.pagamentos.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val parcelas: StateFlow<List<Parcela>> =
+        repo.parcelas.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _mensagens = Channel<String>(Channel.BUFFERED)
     /** Mensagens curtas (sucesso ou erro) para mostrar na barra inferior. */
@@ -107,4 +114,12 @@ class SalaoViewModel(private val repo: SalaoRepository) : ViewModel() {
 
     fun excluirPedido(id: Long, aoConcluir: () -> Unit) =
         executar("Agendamento excluído.", aoConcluir) { repo.excluirPedido(id) }
+
+    fun parcelar(pedidoId: Long, quantidade: String, primeiroVencimento: String, aoConcluir: () -> Unit) {
+        val n = quantidade.trim().toIntOrNull() ?: return erro("Informe o número de parcelas.")
+        executar("Parcelamento salvo.", aoConcluir) { repo.parcelar(pedidoId, n, primeiroVencimento) }
+    }
+
+    fun removerParcelamento(pedidoId: Long) =
+        executar("Parcelamento removido.") { repo.removerParcelamento(pedidoId) }
 }

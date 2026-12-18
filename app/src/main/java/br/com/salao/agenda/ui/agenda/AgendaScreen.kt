@@ -1,8 +1,5 @@
 package br.com.salao.agenda.ui.agenda
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +16,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -33,18 +29,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import br.com.salao.agenda.data.PedidoResumo
 import br.com.salao.agenda.data.StatusAgendamento
 import br.com.salao.agenda.domain.Dinheiro
-import br.com.salao.agenda.domain.WhatsApp
 import br.com.salao.agenda.ui.SalaoViewModel
-import br.com.salao.agenda.ui.components.Campo
 import br.com.salao.agenda.ui.components.Cartao
+import br.com.salao.agenda.ui.pedido.PedidoDialog
 import br.com.salao.agenda.ui.components.Vazio
 import br.com.salao.agenda.ui.theme.Verde
 import br.com.salao.agenda.ui.theme.Vermelho
@@ -133,100 +125,3 @@ fun AgendaScreen(vm: SalaoViewModel) {
     }
 }
 
-@Composable
-private fun PedidoDialog(vm: SalaoViewModel, p: PedidoResumo, aoEditar: () -> Unit, aoFechar: () -> Unit) {
-    val context = LocalContext.current
-    var pagar by rememberSaveable { mutableStateOf(false) }
-    var excluir by rememberSaveable { mutableStateOf(false) }
-    var cancelar by rememberSaveable { mutableStateOf(false) }
-    val linkWhats = WhatsApp.link(p.telefone, WhatsApp.mensagemConfirmacao(p.nome, p.servico, p.data, p.hora))
-
-    AlertDialog(
-        onDismissRequest = aoFechar,
-        title = { Text(p.codigo) },
-        text = {
-            Column {
-                Text("${p.nome} · ${p.servico}")
-                Text("${LocalDate.parse(p.data).format(FORMATO_DIA)} · ${p.hora} · ${p.duracaoMin} min")
-                Text("Total: ${Dinheiro.formatar(p.valorCentavos)}")
-                Text("Recebido: ${Dinheiro.formatar(p.recebido)}", color = Verde)
-                Text("A receber: ${Dinheiro.formatar(p.saldo)}", color = Vermelho)
-                if (!p.quitado) TextButton(onClick = { pagar = true }) { Text("RECEBER PAGAMENTO") }
-                if (linkWhats != null) {
-                    TextButton(onClick = {
-                        try {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(linkWhats)))
-                        } catch (e: ActivityNotFoundException) {
-                            vm.avisar("Não encontrei o WhatsApp neste celular.")
-                        }
-                    }) { Text("CONFIRMAR PELO WHATSAPP") }
-                }
-                TextButton(onClick = aoEditar) { Text("EDITAR") }
-                TextButton(onClick = { cancelar = true }) { Text("CANCELAR AGENDAMENTO", color = Vermelho) }
-                if (p.recebido == 0L) TextButton(onClick = { excluir = true }) { Text("EXCLUIR", color = Vermelho) }
-            }
-        },
-        confirmButton = { TextButton(onClick = aoFechar) { Text("FECHAR") } },
-    )
-
-    if (pagar) PagamentoDialog(vm, p, aoFechar = { pagar = false })
-
-    if (cancelar) {
-        AlertDialog(
-            onDismissRequest = { cancelar = false },
-            title = { Text("Cancelar agendamento?") },
-            text = {
-                Text(
-                    "O horário de ${p.nome} às ${p.hora} fica livre. O pedido continua no histórico" +
-                        if (p.recebido > 0) " e o valor já recebido (${Dinheiro.formatar(p.recebido)}) continua registrado." else "."
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { vm.cancelarAgendamento(p.id) { cancelar = false; aoFechar() } }) {
-                    Text("CANCELAR AGENDAMENTO", color = Vermelho)
-                }
-            },
-            dismissButton = { TextButton(onClick = { cancelar = false }) { Text("VOLTAR") } },
-        )
-    }
-
-    if (excluir) {
-        AlertDialog(
-            onDismissRequest = { excluir = false },
-            title = { Text("Excluir agendamento?") },
-            text = { Text("O agendamento de ${p.nome} às ${p.hora} será apagado de vez, sem ficar no histórico.") },
-            confirmButton = {
-                TextButton(onClick = { vm.excluirPedido(p.id) { excluir = false; aoFechar() } }) {
-                    Text("EXCLUIR", color = Vermelho)
-                }
-            },
-            dismissButton = { TextButton(onClick = { excluir = false }) { Text("VOLTAR") } },
-        )
-    }
-}
-
-@Composable
-private fun PagamentoDialog(vm: SalaoViewModel, p: PedidoResumo, aoFechar: () -> Unit) {
-    var valor by rememberSaveable { mutableStateOf(Dinheiro.formatar(p.saldo).removePrefix("R$").trim()) }
-    var modalidade by rememberSaveable { mutableStateOf(MODALIDADES.first()) }
-    AlertDialog(
-        onDismissRequest = aoFechar,
-        title = { Text("Registrar pagamento") },
-        text = {
-            Column {
-                Text("Saldo: ${Dinheiro.formatar(p.saldo)}")
-                Campo(valor, { valor = it }, "Valor recebido (R$)", KeyboardType.Decimal)
-                Text("Forma de pagamento")
-                MODALIDADES.chunked(3).forEach { linha ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        linha.forEach { m ->
-                            FilterChip(selected = modalidade == m, onClick = { modalidade = m }, label = { Text(m) })
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = { vm.receber(p.id, valor, modalidade, aoFechar) }) { Text("REGISTRAR") } },
-        dismissButton = { TextButton(onClick = aoFechar) { Text("CANCELAR") } },
-    )
-}

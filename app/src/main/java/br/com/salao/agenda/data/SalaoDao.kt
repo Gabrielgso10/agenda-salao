@@ -87,4 +87,35 @@ interface SalaoDao {
         """
     )
     fun pedidos(): Flow<List<PedidoResumo>>
+
+    @Query("SELECT * FROM pagamentos ORDER BY data DESC, id DESC")
+    fun pagamentos(): Flow<List<Pagamento>>
+
+    // Parcelas
+    @Query("SELECT * FROM parcelas ORDER BY agendamentoId, numero")
+    fun parcelas(): Flow<List<Parcela>>
+
+    @Query("SELECT * FROM parcelas ORDER BY agendamentoId, numero")
+    suspend fun todasParcelas(): List<Parcela>
+
+    @Insert
+    suspend fun inserirParcelas(parcelas: List<Parcela>)
+
+    @Query("DELETE FROM parcelas WHERE agendamentoId = :agendamentoId")
+    suspend fun apagarParcelas(agendamentoId: Long)
+
+    @Query("SELECT COUNT(*) FROM parcelas WHERE agendamentoId = :agendamentoId")
+    suspend fun qtdParcelas(agendamentoId: Long): Int
+
+    @Query(
+        """
+        SELECT a.id, a.clienteId, c.nome, c.telefone, a.servicoId, a.servico, a.data, a.hora, a.duracaoMin,
+               a.valorCentavos, COALESCE(SUM(p.valorCentavos), 0) AS recebido, a.status
+        FROM agendamentos a
+        JOIN clientes c ON c.id = a.clienteId
+        LEFT JOIN pagamentos p ON p.agendamentoId = a.id
+        GROUP BY a.id
+        """
+    )
+    suspend fun todosPedidos(): List<PedidoResumo>
 }

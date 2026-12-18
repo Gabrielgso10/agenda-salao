@@ -170,6 +170,59 @@ class SalaoRepositoryTest {
         falha { repo.editarCliente(cli, "Ana", "12") }
     }
 
+    // ---------- Passo 3 ----------
+
+    @Test fun parcelarSaldoComVencimentosMensais() = runTest {
+        val cli = repo.cadastrarCliente("Ana", "")
+        val a = repo.agendar(cli, "Mechas", dia, "10:00", 180, 30000)
+        repo.registrarPagamento(a, 10000, "Pix")
+        repo.parcelar(a, 3, "2027-01-31")
+        val ps = repo.parcelas.first()
+        assertEquals(listOf(6667L, 6667L, 6666L).sum(), ps.sumOf { it.valorCentavos })
+        assertEquals(listOf("2027-01-31", "2027-02-28", "2027-03-31"), ps.map { it.vencimento })
+        assertTrue(ps.all { it.recebidoAntes == 10000L })
+        // Refazer substitui.
+        repo.parcelar(a, 2, "2027-01-15")
+        assertEquals(2, repo.parcelas.first().size)
+    }
+
+    @Test fun regrasDoParcelamento() = runTest {
+        val cli = repo.cadastrarCliente("Ana", "")
+        val a = repo.agendar(cli, "Escova", dia, "10:00", 60, 8000)
+        falha { repo.parcelar(a, 0, "2027-01-10") }
+        falha { repo.parcelar(a, 25, "2027-01-10") }
+        falha { repo.parcelar(a, 2, "2026-12-01") } // vencimento no passado
+        repo.registrarPagamento(a, 8000, "Pix")
+        falha { repo.parcelar(a, 2, "2027-01-10") } // já pago
+    }
+
+    @Test fun editarValorOuCancelarApagaParcelas() = runTest {
+        val cli = repo.cadastrarCliente("Ana", "")
+        val a = repo.agendar(cli, "Escova", dia, "10:00", 60, 8000)
+        repo.parcelar(a, 2, "2027-01-10")
+        repo.editarAgendamento(a, "Escova", dia, "11:00", 60, 8000, null) // mesmo valor: mantém
+        assertEquals(2, repo.parcelas.first().size)
+        repo.editarAgendamento(a, "Escova", dia, "11:00", 60, 9000, null) // valor novo: refazer
+        assertTrue(repo.parcelas.first().isEmpty())
+        repo.parcelar(a, 3, "2027-01-10")
+        repo.cancelarAgendamento(a)
+        assertTrue(repo.parcelas.first().isEmpty())
+    }
+
+    @Test fun parcelasAtrasadasParaOAviso() = runTest {
+        val cli = repo.cadastrarCliente("Ana", "")
+        val a = repo.agendar(cli, "Escova", "2026-11-01", "10:00", 60, 8000)
+        repo.parcelar(a, 2, dia) // vence hoje e em 18/01
+        assertTrue(repo.parcelasAtrasadas().isEmpty()) // vencer hoje ainda não é atraso
+        db.dao().apagarParcelas(a)
+        db.dao().inserirParcelas(listOf(Parcela(agendamentoId = a, numero = 1, valorCentavos = 8000, vencimento = "2026-12-10", recebidoAntes = 0)))
+        val atrasadas = repo.parcelasAtrasadas()
+        assertEquals(1, atrasadas.size)
+        assertEquals(8L, atrasadas.single().second.diasAtraso)
+        repo.registrarPagamento(a, 8000, "Pix")
+        assertTrue(repo.parcelasAtrasadas().isEmpty())
+    }
+
     private class LembretesFalsos : Lembretes {
         val agendados = mutableMapOf<Long, String>()
         val horas = mutableMapOf<Long, String>()
