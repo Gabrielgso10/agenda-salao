@@ -13,22 +13,37 @@ import kotlinx.coroutines.flow.Flow
 class SalaoRepository(
     private val db: SalaoDatabase,
     private val clock: Clock = Clock.systemDefaultZone(),
+    private val lembretes: Lembretes = Lembretes.Nenhum,
 ) {
     private val dao = db.dao()
 
     val clientes: Flow<List<Cliente>> = dao.clientes()
+    val servicos: Flow<List<Servico>> = dao.servicos()
     val pedidos: Flow<List<PedidoResumo>> = dao.pedidos()
 
     private fun hoje(): String = LocalDate.now(clock).toString()
 
-    suspend fun cadastrarCliente(nome: String, telefone: String): Long {
+    // ---------- Clientes ----------
+
+    private fun validarCliente(nome: String, telefone: String): Pair<String, String> {
         val nomeLimpo = nome.trim().replace(Regex("\\s+"), " ")
         if (nomeLimpo.length < 2) throw RegraNegocioException("Informe o nome da cliente.")
         val digitos = telefone.filter(Char::isDigit)
         if (telefone.isNotBlank() && digitos.length !in 10..13) {
             throw RegraNegocioException("Telefone inválido. Use DDD + número, ex.: (11) 98765-4321.")
         }
-        return dao.inserirCliente(Cliente(nome = nomeLimpo, telefone = telefone.trim(), cadastradoEm = hoje()))
+        return nomeLimpo to telefone.trim()
+    }
+
+    suspend fun cadastrarCliente(nome: String, telefone: String): Long {
+        val (n, t) = validarCliente(nome, telefone)
+        return dao.inserirCliente(Cliente(nome = n, telefone = t, cadastradoEm = hoje()))
+    }
+
+    suspend fun editarCliente(id: Long, nome: String, telefone: String) {
+        val (n, t) = validarCliente(nome, telefone)
+        val atual = dao.cliente(id) ?: throw RegraNegocioException("Cliente não encontrada.")
+        dao.atualizarCliente(atual.copy(nome = n, telefone = t))
     }
 
     suspend fun excluirCliente(id: Long) = db.withTransaction {
@@ -40,18 +55,37 @@ class SalaoRepository(
         dao.apagarCliente(id)
     }
 
-    suspend fun agendar(
-        clienteId: Long,
-        servico: String,
-        data: String,
-        hora: String,
-        duracaoMin: Int,
-        valorCentavos: Long,
-    ): Long = db.withTransaction {
-        if (dao.cliente(clienteId) == null) throw RegraNegocioException("Escolha a cliente.")
-        if (servico.isBlank()) throw RegraNegocioException("Informe o serviço.")
-        if (valorCentavos <= 0) throw RegraNegocioException("Informe um valor maior que zero.")
+    // ---------- Serviços ----------
+
+    suspend fun salvarServico(id: Long?, nome: String, duracaoMin: Int, valorCentavos: Long): Long = db.withTransaction {
+        val nomeLimpo = nome.trim().replace(Regex("\\s+"), " ")
+        if (nomeLimpo.length < 2) throw RegraNegocioException("Informe o nome do serviço.")
+        validarDuracao(duracaoMin)
+        if (valorCentavos <= 0) throw RegraNegocioException("Informe um preço maior que zero.")
+        if (dao.qtdServicosComNome(nomeLimpo, id ?: 0) > 0) throw RegraNegocioException("Já existe um serviço com esse nome.")
+        if (id == null) {
+            dao.inserirServico(Servico(nome = nomeLimpo, duracaoMin = duracaoMin, valorCentavos = valorCentavos))
+        } else {
+            val atual = dao.servico(id) ?: throw RegraNegocioException("Serviço não encontrado.")
+            dao.atualizarServico(atual.copy(nome = nomeLimpo, duracaoMin = duracaoMin, valorCentavos = valorCentavos))
+            id
+        }
+    }
+
+    /** Tira o serviço da lista. Agendamentos antigos guardam nome e valor próprios, então nada se perde. */
+    suspend fun removerServico(id: Long) {
+        val atual = dao.servico(id) ?: return
+        dao.atualizarServico(atual.copy(ativo = false))
+    }
+
+    // ---------- Agendamentos ----------
+
+    private fun validarDuracao(duracaoMin: Int) {
         if (duracaoMin !in 5..720) throw RegraNegocioException("Duração deve ficar entre 5 minutos e 12 horas.")
+    }
+
+    private suspend fun validarHorario(data: String, hora: String, duracaoMin: Int, ignorarId: Long?) {
+        validarDuracao(duracaoMin)
         try {
             LocalDate.parse(data)
         } catch (e: DateTimeParseException) {
@@ -59,24 +93,101 @@ class SalaoRepository(
         }
         val inicio = Horarios.minutosDoDia(hora)
         if (inicio + duracaoMin > 24 * 60) throw RegraNegocioException("O atendimento passaria da meia-noite.")
-
         val conflito = dao.agendamentosAtivosNoDia(data).firstOrNull {
-            Horarios.sobrepoe(inicio, duracaoMin, Horarios.minutosDoDia(it.hora), it.duracaoMin)
+            it.id != ignorarId && Horarios.sobrepoe(inicio, duracaoMin, Horarios.minutosDoDia(it.hora), it.duracaoMin)
         }
         if (conflito != null) {
             throw RegraNegocioException("Já existe um atendimento às ${conflito.hora} (${conflito.duracaoMin} min) nesse horário.")
         }
-        dao.inserirAgendamento(
-            Agendamento(
+    }
+
+    suspend fun agendar(
+        clienteId: Long,
+        servico: String,
+        data: String,
+        hora: String,
+        duracaoMin: Int,
+        valorCentavos: Long,
+        servicoId: Long? = null,
+    ): Long {
+        val (novo, cliente) = db.withTransaction {
+            val cliente = dao.cliente(clienteId) ?: throw RegraNegocioException("Escolha a cliente.")
+            if (servico.isBlank()) throw RegraNegocioException("Informe o serviço.")
+            if (valorCentavos <= 0) throw RegraNegocioException("Informe um valor maior que zero.")
+            validarHorario(data, hora, duracaoMin, ignorarId = null)
+            val ag = Agendamento(
                 clienteId = clienteId,
                 servico = servico.trim(),
                 data = data,
                 hora = hora,
                 duracaoMin = duracaoMin,
                 valorCentavos = valorCentavos,
+                servicoId = servicoId,
             )
-        )
+            ag.copy(id = dao.inserirAgendamento(ag)) to cliente
+        }
+        lembretes.agendar(novo, cliente.nome)
+        return novo.id
     }
+
+    suspend fun editarAgendamento(
+        id: Long,
+        servico: String,
+        data: String,
+        hora: String,
+        duracaoMin: Int,
+        valorCentavos: Long,
+        servicoId: Long?,
+    ) {
+        val (editado, cliente) = db.withTransaction {
+            val atual = dao.agendamento(id) ?: throw RegraNegocioException("Agendamento não encontrado.")
+            if (atual.status != StatusAgendamento.ATIVO) throw RegraNegocioException("Agendamento cancelado não pode ser editado.")
+            if (servico.isBlank()) throw RegraNegocioException("Informe o serviço.")
+            if (valorCentavos <= 0) throw RegraNegocioException("Informe um valor maior que zero.")
+            val recebido = dao.recebidoDoPedido(id)
+            if (valorCentavos < recebido) {
+                throw RegraNegocioException("O valor não pode ficar menor do que já foi recebido.")
+            }
+            validarHorario(data, hora, duracaoMin, ignorarId = id)
+            val novo = atual.copy(
+                servico = servico.trim(),
+                data = data,
+                hora = hora,
+                duracaoMin = duracaoMin,
+                valorCentavos = valorCentavos,
+                servicoId = servicoId,
+            )
+            dao.atualizarAgendamento(novo)
+            novo to dao.cliente(atual.clienteId)
+        }
+        lembretes.agendar(editado, cliente?.nome ?: "")
+    }
+
+    /** Cancela mantendo o histórico. Pagamentos já feitos continuam registrados. */
+    suspend fun cancelarAgendamento(id: Long) {
+        val atual = dao.agendamento(id) ?: throw RegraNegocioException("Agendamento não encontrado.")
+        dao.atualizarAgendamento(atual.copy(status = StatusAgendamento.CANCELADO))
+        lembretes.cancelar(id)
+    }
+
+    suspend fun excluirPedido(id: Long) {
+        db.withTransaction {
+            if (dao.qtdPagamentos(id) > 0) {
+                throw RegraNegocioException("Este pedido tem pagamentos registrados e não pode ser excluído. Use Cancelar.")
+            }
+            dao.apagarAgendamento(id)
+        }
+        lembretes.cancelar(id)
+    }
+
+    /** Usado depois que o celular reinicia: o Android apaga os alarmes, então eles são recriados. */
+    suspend fun reagendarLembretesFuturos() {
+        dao.agendamentosAtivosDesde(hoje()).forEach { ag ->
+            lembretes.agendar(ag, dao.cliente(ag.clienteId)?.nome ?: "")
+        }
+    }
+
+    // ---------- Pagamentos ----------
 
     suspend fun registrarPagamento(pedidoId: Long, centavos: Long, modalidade: String): Long = db.withTransaction {
         if (centavos <= 0) throw RegraNegocioException("Informe um valor maior que zero.")
@@ -92,12 +203,5 @@ class SalaoRepository(
                 chave = UUID.randomUUID().toString(),
             )
         )
-    }
-
-    suspend fun excluirPedido(id: Long) = db.withTransaction {
-        if (dao.qtdPagamentos(id) > 0) {
-            throw RegraNegocioException("Este pedido tem pagamentos registrados e não pode ser excluído.")
-        }
-        dao.apagarAgendamento(id)
     }
 }

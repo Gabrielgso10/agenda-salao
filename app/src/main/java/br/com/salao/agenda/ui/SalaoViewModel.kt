@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import br.com.salao.agenda.data.Cliente
 import br.com.salao.agenda.data.PedidoResumo
 import br.com.salao.agenda.data.SalaoRepository
+import br.com.salao.agenda.data.Servico
 import br.com.salao.agenda.domain.Dinheiro
 import br.com.salao.agenda.domain.Horarios
 import br.com.salao.agenda.domain.RegraNegocioException
@@ -20,6 +21,8 @@ import kotlinx.coroutines.launch
 class SalaoViewModel(private val repo: SalaoRepository) : ViewModel() {
     val clientes: StateFlow<List<Cliente>> =
         repo.clientes.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val servicos: StateFlow<List<Servico>> =
+        repo.servicos.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val pedidos: StateFlow<List<PedidoResumo>> =
         repo.pedidos.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -43,6 +46,8 @@ class SalaoViewModel(private val repo: SalaoRepository) : ViewModel() {
         }
     }
 
+    fun avisar(msg: String) = erro(msg)
+
     private fun erro(msg: String) {
         viewModelScope.launch { _mensagens.send(msg) }
     }
@@ -50,10 +55,26 @@ class SalaoViewModel(private val repo: SalaoRepository) : ViewModel() {
     fun cadastrarCliente(nome: String, telefone: String, aoConcluir: () -> Unit) =
         executar("Cliente cadastrada.", aoConcluir) { repo.cadastrarCliente(nome, telefone) }
 
+    fun editarCliente(id: Long, nome: String, telefone: String, aoConcluir: () -> Unit) =
+        executar("Cliente atualizada.", aoConcluir) { repo.editarCliente(id, nome, telefone) }
+
     fun excluirCliente(id: Long) = executar("Cliente excluída.") { repo.excluirCliente(id) }
 
-    fun agendar(
+    fun salvarServico(id: Long?, nome: String, duracao: String, valor: String, aoConcluir: () -> Unit) {
+        val minutos = duracao.trim().toIntOrNull() ?: return erro("Duração inválida. Informe em minutos, ex.: 60.")
+        val centavos = Dinheiro.paraCentavos(valor) ?: return erro("Preço inválido. Exemplo: 80,00.")
+        executar(if (id == null) "Serviço cadastrado." else "Serviço atualizado.", aoConcluir) {
+            repo.salvarServico(id, nome, minutos, centavos)
+        }
+    }
+
+    fun removerServico(id: Long) = executar("Serviço removido da lista.") { repo.removerServico(id) }
+
+    /** Cria (pedidoId == null) ou edita um agendamento. */
+    fun salvarAgendamento(
+        pedidoId: Long?,
         clienteId: Long?,
+        servicoId: Long?,
         servico: String,
         data: String,
         hora: String,
@@ -61,14 +82,23 @@ class SalaoViewModel(private val repo: SalaoRepository) : ViewModel() {
         valor: String,
         aoConcluir: () -> Unit,
     ) {
-        if (clienteId == null) return erro("Escolha a cliente.")
+        if (pedidoId == null && clienteId == null) return erro("Escolha a cliente.")
         val horaNormal = Horarios.normalizar(hora) ?: return erro("Horário inválido. Use, por exemplo, 14:30.")
         val minutos = duracao.trim().toIntOrNull() ?: return erro("Duração inválida. Informe em minutos, ex.: 60.")
         val centavos = Dinheiro.paraCentavos(valor) ?: return erro("Valor inválido. Exemplo: 80,00.")
-        executar("Agendamento salvo.", aoConcluir) {
-            repo.agendar(clienteId, servico, data, horaNormal, minutos, centavos)
+        if (pedidoId == null) {
+            executar("Agendamento salvo.", aoConcluir) {
+                repo.agendar(clienteId!!, servico, data, horaNormal, minutos, centavos, servicoId)
+            }
+        } else {
+            executar("Agendamento atualizado.", aoConcluir) {
+                repo.editarAgendamento(pedidoId, servico, data, horaNormal, minutos, centavos, servicoId)
+            }
         }
     }
+
+    fun cancelarAgendamento(id: Long, aoConcluir: () -> Unit) =
+        executar("Agendamento cancelado.", aoConcluir) { repo.cancelarAgendamento(id) }
 
     fun receber(pedidoId: Long, valor: String, modalidade: String, aoConcluir: () -> Unit) {
         val centavos = Dinheiro.paraCentavos(valor) ?: return erro("Valor inválido. Exemplo: 50,00.")

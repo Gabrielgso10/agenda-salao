@@ -3,6 +3,7 @@ package br.com.salao.agenda.ui.clientes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -45,6 +46,7 @@ fun ClientesScreen(vm: SalaoViewModel) {
     var busca by rememberSaveable { mutableStateOf("") }
     var novo by rememberSaveable { mutableStateOf(false) }
     var excluir by remember { mutableStateOf<Cliente?>(null) }
+    var editandoId by rememberSaveable { mutableStateOf<Long?>(null) }
 
     val filtradas = clientes.filter {
         busca.isBlank() || it.nome.contains(busca.trim(), ignoreCase = true) || it.telefone.contains(busca.trim())
@@ -77,7 +79,10 @@ fun ClientesScreen(vm: SalaoViewModel) {
                                 color = if (p.quitado) Verde else Vermelho,
                             )
                         }
-                        TextButton(onClick = { excluir = c }) { Text("EXCLUIR CLIENTE", color = Vermelho) }
+                        Row {
+                            TextButton(onClick = { editandoId = c.id }) { Text("EDITAR") }
+                            TextButton(onClick = { excluir = c }) { Text("EXCLUIR", color = Vermelho) }
+                        }
                     }
                 }
             }
@@ -90,7 +95,8 @@ fun ClientesScreen(vm: SalaoViewModel) {
         )
     }
 
-    if (novo) NovaClienteDialog(vm, aoFechar = { novo = false })
+    if (novo) ClienteDialog(vm, cliente = null, aoFechar = { novo = false })
+    clientes.firstOrNull { it.id == editandoId }?.let { ClienteDialog(vm, it, aoFechar = { editandoId = null }) }
 
     excluir?.let { c ->
         AlertDialog(
@@ -106,19 +112,24 @@ fun ClientesScreen(vm: SalaoViewModel) {
 }
 
 @Composable
-private fun NovaClienteDialog(vm: SalaoViewModel, aoFechar: () -> Unit) {
-    var nome by rememberSaveable { mutableStateOf("") }
-    var telefone by rememberSaveable { mutableStateOf("") }
+private fun ClienteDialog(vm: SalaoViewModel, cliente: Cliente?, aoFechar: () -> Unit) {
+    var nome by rememberSaveable { mutableStateOf(cliente?.nome ?: "") }
+    var telefone by rememberSaveable { mutableStateOf(cliente?.telefone ?: "") }
     AlertDialog(
         onDismissRequest = aoFechar,
-        title = { Text("Nova cliente") },
+        title = { Text(if (cliente == null) "Nova cliente" else "Editar cliente") },
         text = {
             Column {
                 Campo(nome, { nome = it }, "Nome completo")
-                Campo(telefone, { telefone = it }, "Telefone com DDD", KeyboardType.Phone)
+                Campo(telefone, { telefone = it }, "Telefone com DDD (WhatsApp)", KeyboardType.Phone)
             }
         },
-        confirmButton = { TextButton(onClick = { vm.cadastrarCliente(nome, telefone, aoFechar) }) { Text("SALVAR") } },
+        confirmButton = {
+            TextButton(onClick = {
+                if (cliente == null) vm.cadastrarCliente(nome, telefone, aoFechar)
+                else vm.editarCliente(cliente.id, nome, telefone, aoFechar)
+            }) { Text("SALVAR") }
+        },
         dismissButton = { TextButton(onClick = aoFechar) { Text("CANCELAR") } },
     )
 }

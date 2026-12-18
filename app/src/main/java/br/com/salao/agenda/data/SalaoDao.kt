@@ -3,10 +3,12 @@ package br.com.salao.agenda.data
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface SalaoDao {
+    // Clientes
     @Query("SELECT * FROM clientes ORDER BY nome COLLATE NOCASE")
     fun clientes(): Flow<List<Cliente>>
 
@@ -16,17 +18,46 @@ interface SalaoDao {
     @Insert
     suspend fun inserirCliente(cliente: Cliente): Long
 
+    @Update
+    suspend fun atualizarCliente(cliente: Cliente)
+
     @Query("DELETE FROM clientes WHERE id = :id")
     suspend fun apagarCliente(id: Long)
 
     @Query("SELECT COUNT(*) FROM agendamentos WHERE clienteId = :clienteId")
     suspend fun qtdPedidosDoCliente(clienteId: Long): Int
 
+    // Serviços
+    @Query("SELECT * FROM servicos WHERE ativo = 1 ORDER BY nome COLLATE NOCASE")
+    fun servicos(): Flow<List<Servico>>
+
+    @Query("SELECT * FROM servicos WHERE id = :id")
+    suspend fun servico(id: Long): Servico?
+
+    @Query("SELECT COUNT(*) FROM servicos WHERE ativo = 1 AND nome = :nome COLLATE NOCASE AND id != :ignorarId")
+    suspend fun qtdServicosComNome(nome: String, ignorarId: Long): Int
+
+    @Insert
+    suspend fun inserirServico(servico: Servico): Long
+
+    @Update
+    suspend fun atualizarServico(servico: Servico)
+
+    // Agendamentos
     @Insert
     suspend fun inserirAgendamento(agendamento: Agendamento): Long
 
+    @Update
+    suspend fun atualizarAgendamento(agendamento: Agendamento)
+
+    @Query("SELECT * FROM agendamentos WHERE id = :id")
+    suspend fun agendamento(id: Long): Agendamento?
+
     @Query("SELECT * FROM agendamentos WHERE data = :data AND status = 'ATIVO'")
     suspend fun agendamentosAtivosNoDia(data: String): List<Agendamento>
+
+    @Query("SELECT * FROM agendamentos WHERE data >= :data AND status = 'ATIVO'")
+    suspend fun agendamentosAtivosDesde(data: String): List<Agendamento>
 
     @Query("SELECT valorCentavos FROM agendamentos WHERE id = :id")
     suspend fun valorDoPedido(id: Long): Long?
@@ -34,6 +65,7 @@ interface SalaoDao {
     @Query("DELETE FROM agendamentos WHERE id = :id")
     suspend fun apagarAgendamento(id: Long)
 
+    // Pagamentos
     @Insert
     suspend fun inserirPagamento(pagamento: Pagamento): Long
 
@@ -45,8 +77,8 @@ interface SalaoDao {
 
     @Query(
         """
-        SELECT a.id, a.clienteId, c.nome, a.servico, a.data, a.hora, a.duracaoMin, a.valorCentavos,
-               COALESCE(SUM(p.valorCentavos), 0) AS recebido, a.status
+        SELECT a.id, a.clienteId, c.nome, c.telefone, a.servicoId, a.servico, a.data, a.hora, a.duracaoMin,
+               a.valorCentavos, COALESCE(SUM(p.valorCentavos), 0) AS recebido, a.status
         FROM agendamentos a
         JOIN clientes c ON c.id = a.clienteId
         LEFT JOIN pagamentos p ON p.agendamentoId = a.id

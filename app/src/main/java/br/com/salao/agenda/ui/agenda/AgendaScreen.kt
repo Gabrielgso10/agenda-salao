@@ -1,5 +1,8 @@
 package br.com.salao.agenda.ui.agenda
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,43 +13,35 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import br.com.salao.agenda.data.Cliente
 import br.com.salao.agenda.data.PedidoResumo
 import br.com.salao.agenda.data.StatusAgendamento
 import br.com.salao.agenda.domain.Dinheiro
+import br.com.salao.agenda.domain.WhatsApp
 import br.com.salao.agenda.ui.SalaoViewModel
 import br.com.salao.agenda.ui.components.Campo
 import br.com.salao.agenda.ui.components.Cartao
@@ -57,17 +52,19 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val formatoDia = DateTimeFormatter.ofPattern("EEE, dd 'de' MMM yyyy", Locale.forLanguageTag("pt-BR"))
+val FORMATO_DIA: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, dd 'de' MMM yyyy", Locale.forLanguageTag("pt-BR"))
 val MODALIDADES = listOf("Pix", "Dinheiro", "Débito", "Crédito", "Outros")
 
 @Composable
 fun AgendaScreen(vm: SalaoViewModel) {
     val clientes by vm.clientes.collectAsStateWithLifecycle()
+    val servicos by vm.servicos.collectAsStateWithLifecycle()
     val pedidos by vm.pedidos.collectAsStateWithLifecycle()
     var diaIso by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     val dia = LocalDate.parse(diaIso)
     var novo by rememberSaveable { mutableStateOf(false) }
     var abertoId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var editandoId by rememberSaveable { mutableStateOf<Long?>(null) }
 
     val doDia = pedidos.filter { it.data == diaIso && it.status == StatusAgendamento.ATIVO }.sortedBy { it.hora }
 
@@ -81,7 +78,7 @@ fun AgendaScreen(vm: SalaoViewModel) {
                 IconButton(onClick = { diaIso = dia.minusDays(1).toString() }) {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Dia anterior")
                 }
-                Text(dia.format(formatoDia), style = MaterialTheme.typography.titleMedium)
+                Text(dia.format(FORMATO_DIA), style = MaterialTheme.typography.titleMedium)
                 IconButton(onClick = { diaIso = dia.plusDays(1).toString() }) {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Próximo dia")
                 }
@@ -121,63 +118,28 @@ fun AgendaScreen(vm: SalaoViewModel) {
                 confirmButton = { TextButton(onClick = { novo = false }) { Text("OK") } },
             )
         } else {
-            NovoAgendamentoDialog(vm, clientes, diaIso, aoFechar = { novo = false })
+            AgendamentoDialog(vm, clientes, servicos, diaIso, pedido = null, aoFechar = { novo = false })
         }
     }
 
-    pedidos.firstOrNull { it.id == abertoId }?.let { p -> PedidoDialog(vm, p, aoFechar = { abertoId = null }) }
-}
+    pedidos.firstOrNull { it.id == editandoId }?.let { p ->
+        AgendamentoDialog(vm, clientes, servicos, p.data, pedido = p, aoFechar = { editandoId = null })
+    }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun NovoAgendamentoDialog(vm: SalaoViewModel, clientes: List<Cliente>, diaIso: String, aoFechar: () -> Unit) {
-    var clienteId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var menuAberto by remember { mutableStateOf(false) }
-    var servico by rememberSaveable { mutableStateOf("") }
-    var hora by rememberSaveable { mutableStateOf("") }
-    var duracao by rememberSaveable { mutableStateOf("60") }
-    var valor by rememberSaveable { mutableStateOf("") }
-
-    AlertDialog(
-        onDismissRequest = aoFechar,
-        title = { Text("Novo agendamento") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("Dia: ${LocalDate.parse(diaIso).format(formatoDia)}")
-                ExposedDropdownMenuBox(expanded = menuAberto, onExpandedChange = { menuAberto = it }) {
-                    OutlinedTextField(
-                        value = clientes.firstOrNull { it.id == clienteId }?.nome ?: "",
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Cliente") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = menuAberto) },
-                        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth().padding(vertical = 4.dp),
-                    )
-                    ExposedDropdownMenu(expanded = menuAberto, onDismissRequest = { menuAberto = false }) {
-                        clientes.forEach { c ->
-                            DropdownMenuItem(text = { Text(c.nome) }, onClick = { clienteId = c.id; menuAberto = false })
-                        }
-                    }
-                }
-                Campo(servico, { servico = it }, "Serviço")
-                Campo(hora, { hora = it }, "Horário (ex.: 14:30)", KeyboardType.Number)
-                Campo(duracao, { duracao = it }, "Duração em minutos", KeyboardType.Number)
-                Campo(valor, { valor = it }, "Valor (R$)", KeyboardType.Decimal)
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { vm.agendar(clienteId, servico, diaIso, hora, duracao, valor, aoFechar) }) {
-                Text("SALVAR")
-            }
-        },
-        dismissButton = { TextButton(onClick = aoFechar) { Text("CANCELAR") } },
-    )
+    if (editandoId == null) {
+        pedidos.firstOrNull { it.id == abertoId }?.let { p ->
+            PedidoDialog(vm, p, aoEditar = { editandoId = p.id }, aoFechar = { abertoId = null })
+        }
+    }
 }
 
 @Composable
-private fun PedidoDialog(vm: SalaoViewModel, p: PedidoResumo, aoFechar: () -> Unit) {
+private fun PedidoDialog(vm: SalaoViewModel, p: PedidoResumo, aoEditar: () -> Unit, aoFechar: () -> Unit) {
+    val context = LocalContext.current
     var pagar by rememberSaveable { mutableStateOf(false) }
     var excluir by rememberSaveable { mutableStateOf(false) }
+    var cancelar by rememberSaveable { mutableStateOf(false) }
+    val linkWhats = WhatsApp.link(p.telefone, WhatsApp.mensagemConfirmacao(p.nome, p.servico, p.data, p.hora))
 
     AlertDialog(
         onDismissRequest = aoFechar,
@@ -185,11 +147,22 @@ private fun PedidoDialog(vm: SalaoViewModel, p: PedidoResumo, aoFechar: () -> Un
         text = {
             Column {
                 Text("${p.nome} · ${p.servico}")
-                Text("${p.hora} · ${p.duracaoMin} min")
+                Text("${LocalDate.parse(p.data).format(FORMATO_DIA)} · ${p.hora} · ${p.duracaoMin} min")
                 Text("Total: ${Dinheiro.formatar(p.valorCentavos)}")
                 Text("Recebido: ${Dinheiro.formatar(p.recebido)}", color = Verde)
                 Text("A receber: ${Dinheiro.formatar(p.saldo)}", color = Vermelho)
                 if (!p.quitado) TextButton(onClick = { pagar = true }) { Text("RECEBER PAGAMENTO") }
+                if (linkWhats != null) {
+                    TextButton(onClick = {
+                        try {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(linkWhats)))
+                        } catch (e: ActivityNotFoundException) {
+                            vm.avisar("Não encontrei o WhatsApp neste celular.")
+                        }
+                    }) { Text("CONFIRMAR PELO WHATSAPP") }
+                }
+                TextButton(onClick = aoEditar) { Text("EDITAR") }
+                TextButton(onClick = { cancelar = true }) { Text("CANCELAR AGENDAMENTO", color = Vermelho) }
                 if (p.recebido == 0L) TextButton(onClick = { excluir = true }) { Text("EXCLUIR", color = Vermelho) }
             }
         },
@@ -198,11 +171,30 @@ private fun PedidoDialog(vm: SalaoViewModel, p: PedidoResumo, aoFechar: () -> Un
 
     if (pagar) PagamentoDialog(vm, p, aoFechar = { pagar = false })
 
+    if (cancelar) {
+        AlertDialog(
+            onDismissRequest = { cancelar = false },
+            title = { Text("Cancelar agendamento?") },
+            text = {
+                Text(
+                    "O horário de ${p.nome} às ${p.hora} fica livre. O pedido continua no histórico" +
+                        if (p.recebido > 0) " e o valor já recebido (${Dinheiro.formatar(p.recebido)}) continua registrado." else "."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { vm.cancelarAgendamento(p.id) { cancelar = false; aoFechar() } }) {
+                    Text("CANCELAR AGENDAMENTO", color = Vermelho)
+                }
+            },
+            dismissButton = { TextButton(onClick = { cancelar = false }) { Text("VOLTAR") } },
+        )
+    }
+
     if (excluir) {
         AlertDialog(
             onDismissRequest = { excluir = false },
             title = { Text("Excluir agendamento?") },
-            text = { Text("O agendamento de ${p.nome} às ${p.hora} será removido.") },
+            text = { Text("O agendamento de ${p.nome} às ${p.hora} será apagado de vez, sem ficar no histórico.") },
             confirmButton = {
                 TextButton(onClick = { vm.excluirPedido(p.id) { excluir = false; aoFechar() } }) {
                     Text("EXCLUIR", color = Vermelho)
