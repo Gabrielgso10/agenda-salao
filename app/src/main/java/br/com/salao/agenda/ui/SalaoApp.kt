@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material3.Icon
@@ -31,6 +32,7 @@ import androidx.navigation.compose.rememberNavController
 import br.com.salao.agenda.ui.agenda.AgendaScreen
 import br.com.salao.agenda.ui.clientes.ClientesScreen
 import br.com.salao.agenda.ui.financeiro.FinanceiroScreen
+import br.com.salao.agenda.ui.servicos.ServicosScreen
 import br.com.salao.agenda.ui.theme.Fundo
 import br.com.salao.agenda.ui.theme.Painel
 
@@ -40,6 +42,7 @@ private val ABAS = listOf(
     Aba("agenda", "Agenda", Icons.Default.CalendarMonth),
     Aba("financeiro", "Financeiro", Icons.Default.Payments),
     Aba("clientes", "Clientes", Icons.Default.Groups),
+    Aba("servicos", "Serviços", Icons.Default.ContentCut),
 )
 
 @Composable
@@ -82,6 +85,7 @@ fun SalaoApp(vm: SalaoViewModel) {
                 composable("agenda") { AgendaScreen(vm) }
                 composable("financeiro") { FinanceiroScreen(vm) }
                 composable("clientes") { ClientesScreen(vm) }
+                composable("servicos") { ServicosScreen(vm) }
             }
         }
     }

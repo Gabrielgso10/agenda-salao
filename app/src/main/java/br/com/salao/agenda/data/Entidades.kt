@@ -1,5 +1,6 @@
 package br.com.salao.agenda.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -21,6 +22,8 @@ data class Servico(
     val nome: String,
     val duracaoMin: Int,
     val valorCentavos: Long,
+    /** Serviço removido do catálogo continua existindo para o histórico, só não aparece mais na lista. */
+    @ColumnInfo(defaultValue = "1") val ativo: Boolean = true,
 )
 
 @Entity(
@@ -45,6 +48,8 @@ data class Agendamento(
     val valorCentavos: Long,
     val observacoes: String = "",
     val status: String = StatusAgendamento.ATIVO,
+    /** Serviço do catálogo usado como base (opcional; o nome e o valor ficam gravados no próprio agendamento). */
+    val servicoId: Long? = null,
 )
 
 object StatusAgendamento {
@@ -95,6 +100,8 @@ data class PedidoResumo(
     val id: Long,
     val clienteId: Long,
     val nome: String,
+    val telefone: String,
+    val servicoId: Long?,
     val servico: String,
     val data: String,
     val hora: String,
@@ -103,7 +110,9 @@ data class PedidoResumo(
     val recebido: Long,
     val status: String,
 ) {
-    val saldo: Long get() = (valorCentavos - recebido).coerceAtLeast(0)
+    val cancelado: Boolean get() = status == StatusAgendamento.CANCELADO
+    /** Agendamento cancelado não tem mais nada a receber. */
+    val saldo: Long get() = if (cancelado) 0 else (valorCentavos - recebido).coerceAtLeast(0)
     val quitado: Boolean get() = saldo == 0L
     val codigo: String get() = "PED-" + id.toString().padStart(3, '0')
 }

@@ -17,6 +17,7 @@ import br.com.salao.agenda.security.AppLockViewModel
 import br.com.salao.agenda.security.Autenticador
 import br.com.salao.agenda.security.EstadoBloqueio
 import br.com.salao.agenda.ui.AvisoSemBloqueio
+import br.com.salao.agenda.ui.PedirPermissaoNotificacao
 import br.com.salao.agenda.ui.SalaoApp
 import br.com.salao.agenda.ui.SalaoViewModel
 import br.com.salao.agenda.ui.TelaBloqueio
@@ -38,7 +39,10 @@ class MainActivity : FragmentActivity() {
                 val estado by bloqueio.estado.collectAsStateWithLifecycle()
                 var mensagem by rememberSaveable { mutableStateOf<String?>(null) }
                 when (estado) {
-                    EstadoBloqueio.LIBERADO -> SalaoApp(salao)
+                    EstadoBloqueio.LIBERADO -> {
+                        PedirPermissaoNotificacao()
+                        SalaoApp(salao)
+                    }
                     EstadoBloqueio.CELULAR_SEM_BLOQUEIO -> AvisoSemBloqueio {
                         avisoSemBloqueioVisto = true
                         bloqueio.liberar()

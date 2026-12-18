@@ -2,11 +2,16 @@
 
 App Android para a dona do salão controlar agenda, clientes e recebimentos. Funciona sem internet; os dados ficam só no celular.
 
-**Versão atual:** 0.2.0 (passo 1 do plano: base sólida)
+**Versão atual:** 0.3.0 (passo 2 do plano: agenda completa)
 
 ## O que já faz
 - Cadastro de clientes com busca; exclusão só para quem não tem pedidos.
 - Agenda por dia, com bloqueio de horários que se sobrepõem levando em conta a duração do atendimento.
+- Catálogo de serviços (aba Serviços) com duração e preço, que preenche o agendamento automaticamente.
+- Editar agendamento (serviço, dia, horário, duração, valor) e cancelar mantendo o histórico.
+- Editar clientes.
+- Lembrete no celular 30 minutos antes de cada atendimento (sem o nome da cliente na tela bloqueada); recriado após reiniciar o celular.
+- Botão que abre o WhatsApp com a mensagem de confirmação pronta para a cliente.
 - Pagamentos parciais (Pix, dinheiro, débito, crédito, outros) com controle de saldo.
 - Pedido com pagamento não pode ser excluído; o histórico financeiro fica protegido.
 - Tela Financeiro com total recebido e total em aberto.
@@ -14,7 +19,6 @@ App Android para a dona do salão controlar agenda, clientes e recebimentos. Fun
 - Dados fora do backup automático do Android (o backup oficial será a planilha Google, passo 4).
 
 ## Próximos passos do plano
-2. Agenda completa: catálogo de serviços, edição e cancelamento, lembretes, WhatsApp.
 3. Financeiro completo: fechamento mensal, gráficos, parcelas com vencimento.
 4. Backup e restauração numa planilha Google.
 
@@ -23,6 +27,7 @@ App Android para a dona do salão controlar agenda, clientes e recebimentos. Fun
 app/src/main/java/br/com/salao/agenda/
   data/       entidades, DAO, banco Room, migrações e SalaoRepository (regras de negócio)
   domain/     dinheiro (centavos), horários e erros de regra de negócio
+  lembretes/  alarmes e notificações dos atendimentos
   security/   bloqueio por digital/PIN
   ui/         telas em Jetpack Compose (agenda, financeiro, clientes, tema, componentes)
 app/schemas/  esquemas exportados do banco, usados nos testes de migração

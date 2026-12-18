@@ -43,7 +43,7 @@ fun FinanceiroScreen(vm: SalaoViewModel) {
         }
         items(pedidos, key = { it.id }) { p ->
             Cartao {
-                Text("${p.codigo} · ${p.nome}", fontWeight = FontWeight.Bold)
+                Text("${p.codigo} · ${p.nome}" + if (p.cancelado) " · CANCELADO" else "", fontWeight = FontWeight.Bold)
                 Text("${p.servico} · ${LocalDate.parse(p.data).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))}")
                 Text("Recebido: ${Dinheiro.formatar(p.recebido)}", color = Verde)
                 Text("Pendente: ${Dinheiro.formatar(p.saldo)}", color = Vermelho)
