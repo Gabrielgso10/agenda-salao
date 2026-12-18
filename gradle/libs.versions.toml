@@ -8,6 +8,9 @@ lifecycle = "2.8.7"
 navigation = "2.8.5"
 room = "2.6.1"
 biometric = "1.1.0"
+# A biometria traz fragment 1.2.5, que quebra os launchers de permissão do Compose
+# ("Can only use lower 16 bits for requestCode"). Forçamos uma versão atual.
+fragment = "1.8.5"
 junit = "4.13.2"
 robolectric = "4.14.1"
 androidxTestCore = "1.6.1"
@@ -30,6 +33,7 @@ room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 room-testing = { group = "androidx.room", name = "room-testing", version.ref = "room" }
 biometric = { group = "androidx.biometric", name = "biometric", version.ref = "biometric" }
+fragment-ktx = { group = "androidx.fragment", name = "fragment-ktx", version.ref = "fragment" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 androidx-test-core = { group = "androidx.test", name = "core-ktx", version.ref = "androidxTestCore" }

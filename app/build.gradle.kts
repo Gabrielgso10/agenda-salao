@@ -78,6 +78,7 @@ dependencies {
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
     implementation(libs.biometric)
+    implementation(libs.fragment.ktx)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
