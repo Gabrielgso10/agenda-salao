@@ -1,0 +1,30 @@
+package br.com.salao.agenda.domain
+
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
+
+object Horarios {
+    private val formato = DateTimeFormatter.ofPattern("HH:mm")
+
+    /** Aceita "9", "9:00", "09:00", "9h", "9h30". Devolve "HH:mm" ou null. */
+    fun normalizar(texto: String): String? {
+        val t = texto.trim().lowercase().replace('h', ':').removeSuffix(":")
+        val partes = t.split(':')
+        if (partes.isEmpty() || partes.size > 2) return null
+        val h = partes[0].toIntOrNull() ?: return null
+        val m = if (partes.size == 2 && partes[1].isNotEmpty()) partes[1].toIntOrNull() ?: return null else 0
+        if (h !in 0..23 || m !in 0..59) return null
+        return LocalTime.of(h, m).format(formato)
+    }
+
+    fun minutosDoDia(hora: String): Int = try {
+        LocalTime.parse(hora, formato).let { it.hour * 60 + it.minute }
+    } catch (e: DateTimeParseException) {
+        throw RegraNegocioException("Horário inválido: $hora")
+    }
+
+    /** Dois intervalos [inicio, inicio+duracao) se sobrepõem? */
+    fun sobrepoe(inicioA: Int, duracaoA: Int, inicioB: Int, duracaoB: Int): Boolean =
+        inicioA < inicioB + duracaoB && inicioB < inicioA + duracaoA
+}

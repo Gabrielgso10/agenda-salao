@@ -1,0 +1,80 @@
+package br.com.salao.agenda.ui
+
+import android.util.Log
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import br.com.salao.agenda.data.Cliente
+import br.com.salao.agenda.data.PedidoResumo
+import br.com.salao.agenda.data.SalaoRepository
+import br.com.salao.agenda.domain.Dinheiro
+import br.com.salao.agenda.domain.Horarios
+import br.com.salao.agenda.domain.RegraNegocioException
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+class SalaoViewModel(private val repo: SalaoRepository) : ViewModel() {
+    val clientes: StateFlow<List<Cliente>> =
+        repo.clientes.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val pedidos: StateFlow<List<PedidoResumo>> =
+        repo.pedidos.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val _mensagens = Channel<String>(Channel.BUFFERED)
+    /** Mensagens curtas (sucesso ou erro) para mostrar na barra inferior. */
+    val mensagens: Flow<String> = _mensagens.receiveAsFlow()
+
+    /** Executa a ação; só chama [aoConcluir] se deu certo, para o formulário fechar apenas nesse caso. */
+    private fun executar(sucesso: String, aoConcluir: () -> Unit = {}, acao: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                acao()
+                aoConcluir()
+                _mensagens.send(sucesso)
+            } catch (e: RegraNegocioException) {
+                _mensagens.send(e.message ?: "Não foi possível concluir.")
+            } catch (e: Exception) {
+                Log.e("SalaoViewModel", "Falha inesperada", e)
+                _mensagens.send("Não foi possível salvar. Tente de novo.")
+            }
+        }
+    }
+
+    private fun erro(msg: String) {
+        viewModelScope.launch { _mensagens.send(msg) }
+    }
+
+    fun cadastrarCliente(nome: String, telefone: String, aoConcluir: () -> Unit) =
+        executar("Cliente cadastrada.", aoConcluir) { repo.cadastrarCliente(nome, telefone) }
+
+    fun excluirCliente(id: Long) = executar("Cliente excluída.") { repo.excluirCliente(id) }
+
+    fun agendar(
+        clienteId: Long?,
+        servico: String,
+        data: String,
+        hora: String,
+        duracao: String,
+        valor: String,
+        aoConcluir: () -> Unit,
+    ) {
+        if (clienteId == null) return erro("Escolha a cliente.")
+        val horaNormal = Horarios.normalizar(hora) ?: return erro("Horário inválido. Use, por exemplo, 14:30.")
+        val minutos = duracao.trim().toIntOrNull() ?: return erro("Duração inválida. Informe em minutos, ex.: 60.")
+        val centavos = Dinheiro.paraCentavos(valor) ?: return erro("Valor inválido. Exemplo: 80,00.")
+        executar("Agendamento salvo.", aoConcluir) {
+            repo.agendar(clienteId, servico, data, horaNormal, minutos, centavos)
+        }
+    }
+
+    fun receber(pedidoId: Long, valor: String, modalidade: String, aoConcluir: () -> Unit) {
+        val centavos = Dinheiro.paraCentavos(valor) ?: return erro("Valor inválido. Exemplo: 50,00.")
+        executar("Pagamento registrado.", aoConcluir) { repo.registrarPagamento(pedidoId, centavos, modalidade) }
+    }
+
+    fun excluirPedido(id: Long, aoConcluir: () -> Unit) =
+        executar("Agendamento excluído.", aoConcluir) { repo.excluirPedido(id) }
+}

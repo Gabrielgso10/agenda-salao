@@ -1,50 +1,73 @@
 package br.com.salao.agenda
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.compose.*
-import kotlinx.coroutines.flow.*
-import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import br.com.salao.agenda.security.AppLockViewModel
+import br.com.salao.agenda.security.Autenticador
+import br.com.salao.agenda.security.EstadoBloqueio
+import br.com.salao.agenda.ui.AvisoSemBloqueio
+import br.com.salao.agenda.ui.SalaoApp
+import br.com.salao.agenda.ui.SalaoViewModel
+import br.com.salao.agenda.ui.TelaBloqueio
+import br.com.salao.agenda.ui.theme.TemaSalao
 
-private val bg=Color(0xFF11141D); private val panel=Color(0xFF252B3A); private val green=Color(0xFF7CF0AC); private val red=Color(0xFFFF5B83)
-private fun brl(c:Long)=java.text.NumberFormat.getCurrencyInstance(Locale.forLanguageTag("pt-BR")).format(c/100.0)
-class SalaoVM(private val dao:SalaoDao):ViewModel(){
-    val clientes=dao.clientes().stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000), emptyList())
-    val pedidos=dao.pedidos().stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000), emptyList())
-    var erro by mutableStateOf(""); private set
-    fun executar(block:suspend ()->Unit){viewModelScope.launch {try {block();erro=""}catch(e:Exception){erro=e.message?:"Não foi possível concluir"}}}
-    fun cliente(nome:String,telefone:String){if(nome.isBlank()){erro="Informe o nome";return};executar {dao.inserirCliente(Cliente(nome=nome.trim(),telefone=telefone.trim()))}}
-    fun agendar(cliente:Long,servico:String,data:String,hora:String,valor:String){val centavos=valor.replace(',','.').toBigDecimalOrNull()?.movePointRight(2)?.toLong() ;if(servico.isBlank()||centavos==null||centavos<=0){erro="Informe serviço e valor válido";return};try{LocalDate.parse(data);java.time.LocalTime.parse(hora)}catch(e:Exception){erro="Data ou horário inválido";return};executar {require(dao.ocupado(data,hora)==0){"Já existe um compromisso neste horário"};dao.inserirAgendamento(Agendamento(clienteId=cliente,servico=servico,data=data,hora=hora,valorCentavos=centavos))}}
-    fun receber(id:Long,valor:String,metodo:String){val centavos=valor.replace(',','.').toBigDecimalOrNull()?.movePointRight(2)?.toLong();if(centavos==null||centavos<=0){erro="Valor inválido";return};executar {dao.pagar(id,centavos,metodo,LocalDate.now().toString())}}
-    fun excluir(id:Long){executar {dao.excluirSemPagamento(id)}}
-    fun excluirCliente(id:Long){executar {dao.excluirClienteSemPedidos(id)}}
+/** FragmentActivity é necessária para a tela de digital/PIN do Android (BiometricPrompt). */
+class MainActivity : FragmentActivity() {
+    private val bloqueio: AppLockViewModel by viewModels()
+    private val salao: SalaoViewModel by viewModels {
+        viewModelFactory { initializer { SalaoViewModel((application as SalaoApplication).repository) } }
+    }
+    private var avisoSemBloqueioVisto = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        setContent {
+            TemaSalao {
+                val estado by bloqueio.estado.collectAsStateWithLifecycle()
+                var mensagem by rememberSaveable { mutableStateOf<String?>(null) }
+                when (estado) {
+                    EstadoBloqueio.LIBERADO -> SalaoApp(salao)
+                    EstadoBloqueio.CELULAR_SEM_BLOQUEIO -> AvisoSemBloqueio {
+                        avisoSemBloqueioVisto = true
+                        bloqueio.liberar()
+                    }
+                    EstadoBloqueio.BLOQUEADO -> {
+                        val desbloquear = {
+                            if (Autenticador.celularTemBloqueio(this)) {
+                                Autenticador.pedir(this, aoLiberar = { mensagem = null; bloqueio.liberar() }, aoFalhar = { mensagem = it })
+                            } else if (avisoSemBloqueioVisto) {
+                                bloqueio.liberar()
+                            } else {
+                                bloqueio.celularSemBloqueio()
+                            }
+                        }
+                        LaunchedEffect(Unit) { desbloquear() }
+                        TelaBloqueio(mensagem, desbloquear)
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        bloqueio.aoVoltar()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) bloqueio.aoIrParaSegundoPlano()
+    }
 }
-class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);val dao=SalaoDatabase.get(applicationContext).dao();setContent {val vm:SalaoVM=viewModel(factory=object:ViewModelProvider.Factory { @Suppress("UNCHECKED_CAST") override fun <T:ViewModel> create(modelClass:Class<T>):T=SalaoVM(dao) as T }); SalaoApp(vm)}}}
-@Composable fun SalaoApp(vm:SalaoVM){val nav=rememberNavController();val colors=darkColorScheme(primary=Color(0xFF9BBCFF),background=bg,surface=panel,onSurface=Color.White,onBackground=Color.White);MaterialTheme(colorScheme=colors){Scaffold(containerColor=bg,bottomBar={NavigationBar(containerColor=panel){listOf(Triple("agenda","📅","Agenda"),Triple("financeiro","🪙","Financeiro"),Triple("clientes","👥","Clientes")).forEach { (route,emoji,label)->val current=nav.currentBackStackEntryAsState().value?.destination?.route==route;NavigationBarItem(selected=current,onClick={nav.navigate(route){launchSingleTop=true;popUpTo("agenda")}},icon={Text(emoji)},label={Text(label)},colors=NavigationBarItemDefaults.colors(selectedIconColor=Color.White,selectedTextColor=Color.White,unselectedTextColor=Color.White,indicatorColor=Color(0xFF4B5470)))}}}) { pad->Column(Modifier.padding(pad).fillMaxSize()){Text("✂️ Agenda do Salão",Modifier.padding(16.dp),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold);if(vm.erro.isNotEmpty())Text(vm.erro,Modifier.padding(horizontal=16.dp),color=red);NavHost(nav,"agenda"){composable("agenda"){AgendaScreen(vm)};composable("financeiro"){FinanceiroScreen(vm)};composable("clientes"){ClientesScreen(vm)}}}}}}
-@Composable private fun Field(value:String,onValue:(String)->Unit,label:String,keyboard:KeyboardType=KeyboardType.Text){OutlinedTextField(value,onValue,label={Text(label)},modifier=Modifier.fillMaxWidth().padding(vertical=4.dp),singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=keyboard))}
-@Composable private fun CardBox(content:@Composable ColumnScope.()->Unit){Column(Modifier.fillMaxWidth().padding(vertical=5.dp).background(panel,RoundedCornerShape(16.dp)).padding(16.dp),content=content)}
-@Composable fun ClientesScreen(vm:SalaoVM){val clientes by vm.clientes.collectAsStateWithLifecycle();val pedidos by vm.pedidos.collectAsStateWithLifecycle();var form by remember{mutableStateOf(false)};var nome by remember{mutableStateOf("")};var telefone by remember{mutableStateOf("")};var excluirCliente by remember{mutableStateOf<Cliente?>(null)};Column(Modifier.fillMaxSize().padding(horizontal=16.dp)){Button(onClick={form=true}){Text("+ CADASTRAR CLIENTE")};LazyColumn {items(clientes){c->val seus=pedidos.filter{it.clienteId==c.id};CardBox {Text(c.nome,fontWeight=FontWeight.Bold);Text(c.telefone);Text("${seus.size} pedido(s)");TextButton(onClick={excluirCliente=c}){Text("🗑️ EXCLUIR CLIENTE",color=red)};seus.forEach{p->Text("PED-${p.id.toString().padStart(3,'0')} · ${p.servico} · ${if(p.saldo==0L) "FINALIZADO / PAGO" else "A RECEBER ${brl(p.saldo)}"}",color=if(p.saldo==0L)green else red)}}}}};excluirCliente?.let{c->AlertDialog(onDismissRequest={excluirCliente=null},title={Text("Excluir cliente?")},text={Text("${c.nome} será removido definitivamente somente se não possuir pedidos. Pagamentos e históricos são protegidos.")},confirmButton={TextButton(onClick={vm.excluirCliente(c.id);excluirCliente=null}){Text("EXCLUIR",color=red)}},dismissButton={TextButton(onClick={excluirCliente=null}){Text("CANCELAR")}})};if(form)AlertDialog(onDismissRequest={form=false},title={Text("Novo cliente")},text={Column {Field(nome,{nome=it},"Nome completo");Field(telefone,{telefone=it},"Telefone",KeyboardType.Phone)}},confirmButton={TextButton(onClick={vm.cliente(nome,telefone);form=false;nome="";telefone=""}){Text("SALVAR")}},dismissButton={TextButton(onClick={form=false}){Text("CANCELAR")}})}
-@Composable fun AgendaScreen(vm:SalaoVM){val clientes by vm.clientes.collectAsStateWithLifecycle();val pedidos by vm.pedidos.collectAsStateWithLifecycle();var dia by remember{mutableStateOf(LocalDate.now())};var novo by remember{mutableStateOf(false)};var clienteId by remember{mutableLongStateOf(0)};var servico by remember{mutableStateOf("")};var hora by remember{mutableStateOf("10:00")};var valor by remember{mutableStateOf("")};var selected by remember{mutableStateOf<PedidoResumo?>(null)};var pagar by remember{mutableStateOf(false)};var pagoValor by remember{mutableStateOf("")};var metodo by remember{mutableStateOf("Pix")};var excluir by remember{mutableStateOf(false)};Column(Modifier.fillMaxSize().padding(horizontal=16.dp)){Row(horizontalArrangement=Arrangement.SpaceBetween,modifier=Modifier.fillMaxWidth()){TextButton(onClick={dia=dia.minusDays(1)}){Text("◀")};Text(dia.format(DateTimeFormatter.ofPattern("dd MMM yyyy",Locale.forLanguageTag("pt-BR"))),modifier=Modifier.padding(top=14.dp));TextButton(onClick={dia=dia.plusDays(1)}){Text("▶")}};Row {Button(onClick={dia=LocalDate.now()}){Text("HOJE")};Spacer(Modifier.width(8.dp));Button(onClick={clienteId=clientes.firstOrNull()?.id?:0;novo=true}){Text("+ AGENDAR")}};LazyColumn {items(pedidos.filter{it.data==dia.toString() && it.status=="ATIVO"}.sortedBy{it.hora}){p->CardBox {Text("${p.hora} · ${p.nome}",fontWeight=FontWeight.Bold);Text("PED-${p.id.toString().padStart(3,'0')} · ${p.servico}");Text(if(p.saldo==0L)"✅ PAGO" else "A receber: ${brl(p.saldo)}",color=if(p.saldo==0L)green else red);TextButton(onClick={selected=p}){Text("ABRIR PEDIDO")}}}}};if(novo)AlertDialog(onDismissRequest={novo=false},title={Text("Novo agendamento")},text={Column(Modifier.verticalScroll(rememberScrollState())){Text("Cliente");clientes.forEach{c->Row {RadioButton(selected=clienteId==c.id,onClick={clienteId=c.id});Text(c.nome,Modifier.padding(top=12.dp))}};Field(servico,{servico=it},"Serviço");Field(hora,{hora=it},"Hora (HH:mm)");Field(valor,{valor=it},"Valor em R$",KeyboardType.Decimal);Text("Data: $dia")}},confirmButton={TextButton(onClick={if(clienteId!=0L){vm.agendar(clienteId,servico,dia.toString(),hora,valor);novo=false}}){Text("SALVAR")}},dismissButton={TextButton(onClick={novo=false}){Text("CANCELAR")}});selected?.let{p->AlertDialog(onDismissRequest={selected=null},title={Text("PED-${p.id.toString().padStart(3,'0')}")},text={Column {Text("${p.nome} · ${p.servico}");Text("Total: ${brl(p.valorCentavos)}");Text("Recebido: ${brl(p.recebido)}",color=green);Text("A receber: ${brl(p.saldo)}",color=red);if(p.saldo>0)TextButton(onClick={pagar=true}){Text("💰 RECEBER")};TextButton(onClick={excluir=true}){Text("🗑️ EXCLUIR")}}},confirmButton={TextButton(onClick={selected=null}){Text("FECHAR")}});if(pagar)AlertDialog(onDismissRequest={pagar=false},title={Text("Registrar pagamento")},text={Column {Field(pagoValor,{pagoValor=it},"Valor em R$",KeyboardType.Decimal);listOf("Pix","Dinheiro","Débito","Crédito","Outros").forEach{m->Row {RadioButton(selected=metodo==m,onClick={metodo=m});Text(m,Modifier.padding(top=12.dp))}}}},confirmButton={TextButton(onClick={vm.receber(p.id,pagoValor,metodo);pagar=false;selected=null;pagoValor=""}){Text("REGISTRAR")}});if(excluir)AlertDialog(onDismissRequest={excluir=false},title={Text("Excluir agendamento?")},text={Text("Somente pedidos sem pagamentos podem ser excluídos definitivamente.")},confirmButton={TextButton(onClick={vm.excluir(p.id);excluir=false;selected=null}){Text("EXCLUIR")}},dismissButton={TextButton(onClick={excluir=false}){Text("VOLTAR")}})}}}
-@Composable fun FinanceiroScreen(vm:SalaoVM){val pedidos by vm.pedidos.collectAsStateWithLifecycle();val total=pedidos.sumOf{it.recebido};val pendente=pedidos.sumOf{it.saldo};Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)){CardBox {Text("RECEBIDO (TOTAL REGISTRADO)");Text(brl(total),color=green,style=MaterialTheme.typography.headlineMedium)};CardBox {Text("A RECEBER (TOTAL EM ABERTO)");Text(brl(pendente),color=red,style=MaterialTheme.typography.headlineMedium)};Text("PEDIDOS",style=MaterialTheme.typography.titleLarge);pedidos.forEach{p->CardBox {Text("PED-${p.id.toString().padStart(3,'0')} · ${p.nome}",fontWeight=FontWeight.Bold);Text(p.servico);Text("Recebido: ${brl(p.recebido)}",color=green);Text("Pendente: ${brl(p.saldo)}",color=red)}}}}

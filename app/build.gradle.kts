@@ -1,31 +1,87 @@
+import java.util.Properties
+
 plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
-    id("org.jetbrains.kotlin.kapt")
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
 }
+
 android {
     namespace = "br.com.salao.agenda"
     compileSdk = 35
-    defaultConfig { applicationId = "br.com.salao.agenda"; minSdk = 26; targetSdk = 35; versionCode = 1; versionName = "0.1" }
-    buildTypes { release { isMinifyEnabled = false } }
-    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+
+    defaultConfig {
+        applicationId = "br.com.salao.agenda"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 2
+        versionName = "0.2.0"
+    }
+
+    // A chave de assinatura fica fora do repositório. Procura keystore.properties na raiz do projeto
+    // ou no caminho indicado pela variável AGENDA_KEYSTORE_PROPS. Sem ela, o release sai sem assinatura.
+    val propsAssinatura = (System.getenv("AGENDA_KEYSTORE_PROPS")?.let(::File) ?: rootProject.file("keystore.properties"))
+        .takeIf { it.exists() }
+        ?.let { arquivo -> Properties().apply { arquivo.inputStream().use(::load) } }
+
+    signingConfigs {
+        if (propsAssinatura != null) {
+            create("release") {
+                storeFile = file(propsAssinatura.getProperty("storeFile"))
+                storePassword = propsAssinatura.getProperty("storePassword")
+                keyAlias = propsAssinatura.getProperty("keyAlias")
+                keyPassword = propsAssinatura.getProperty("keyPassword")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.findByName("release")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
+    testOptions { unitTests.isIncludeAndroidResources = true }
+    // Esquemas exportados pelo Room, usados nos testes de migração (só no build de debug, nunca no release).
+    sourceSets.getByName("debug").assets.srcDir("$projectDir/schemas")
+    lint {
+        warningsAsErrors = false
+        abortOnError = true
+    }
 }
+
+room { schemaDirectory("$projectDir/schemas") }
+
 dependencies {
-    val bom = platform("androidx.compose:compose-bom:2024.12.01")
-    implementation(bom)
-    implementation("androidx.activity:activity-compose:1.9.3")
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.foundation:foundation")
-    implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
-    implementation("androidx.navigation:navigation-compose:2.8.5")
-    implementation("androidx.room:room-runtime:2.6.1")
-    implementation("androidx.room:room-ktx:2.6.1")
-    kapt("androidx.room:room-compiler:2.6.1")
-    implementation("androidx.datastore:datastore-preferences:1.1.1")
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.icons)
+    implementation(libs.compose.ui.tooling.preview)
+    debugImplementation(libs.compose.ui.tooling)
+    implementation(libs.activity.compose)
+    implementation(libs.lifecycle.viewmodel.compose)
+    implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.navigation.compose)
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    ksp(libs.room.compiler)
+    implementation(libs.biometric)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.coroutines.test)
+    testImplementation(libs.room.testing)
 }
