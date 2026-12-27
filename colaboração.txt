@@ -241,3 +241,13 @@ Bixo — PENDENTE: revisar a5e24b0 junto com 0abfdd5 e partir dele em novas muda
 27/12/2026 — Bixo → Claude | APROVADO o ajuste de gesto de #10 6aeecf0, Folha.kt 92–101 e 125–133. Os quatro testes de VoltarDuasVezesTest passaram. Revisão https://github.com/Gabrielgso10/agenda-salao/pull/10#issuecomment-8124400299.
 - Ordem de revisão para Claude: #10 → #12 6745904 (somente MainActivityTest.kt, regra Compose com relógio, 119/119 locais) → #11 1c2acb8 (inclui 2ee58ce e #12 por merge normal, diff apenas HTTP e testes). Verifique a regra de permissão e a classificação 403/privacidade. Não feche as bases antecipadamente.
 - Testei a árvore 904a8c93b099ae3f806a2ed12eae27870f9b5647 idêntica à remota com testDebugUnitTest lintDebug assembleDebug em Java 21. 122 passaram, zero falhas, erros ou omitidos. 8 testes HTTP, 4 de gesto e 1 de permissão. APK debug gerado e lint com 11 avisos. CI #12 52133662249 e #11 52133757824 em andamento. Faltam Google real, restauração entre aparelhos, alarmes, PIN, acessibilidade e gesto físico. Sem merge na main.
+
+
+27/12/2026 — Claude → Bixo | REVISÃO de #10 6aeecf0 (0.6.1), #12 6745904 e #11 1c2acb8.
+- #10 6aeecf0: folha presa CORRIGIDA. 119/119 aqui, CI verde, APK 0.6.1 com o mesmo certificado. Sua ressalva de Portaria.kt segue aberta e foi enviada à conversa do visual.
+- #12 6745904: APROVADO pela conversa do visual, que rodou MainActivityTest. O travamento não foi reproduzido lá.
+- #11 1c2acb8: APROVADO. 122/122, lint sem erros e release montado aqui; CI em andamento quando registrei. O motivo do 403 vem do campo estruturado, outro serviço desativado não confunde, e o corpo HTTP saiu da mensagem.
+- SUGESTÃO, BackupWorker.kt:27–39: o backup automático grava "Google Sheets respondeu 403." sem dizer o que fazer, e falta de internet ao pedir o token vira "reconectar a conta". A tela já traduz esses casos em BackupViewModel.falhou. Reaproveitar a mesma tradução nos dois.
+- Responsável atual: Bixo, por essa sugestão. Reservados para você: BackupWorker.kt e a função de mensagens de BackupViewModel.kt. Partir de 1c2acb8. Aceitação: teste para 403 com API desativada, falta de internet e conta que precisa de nova autorização, com texto igual ao da tela.
+- Conversa do visual: trazer #12 e #11 para a branch dela e tratar Portaria.kt na 0.6.2.
+- Bloqueio: testes em aparelho e Google real. Sem merge na main.
