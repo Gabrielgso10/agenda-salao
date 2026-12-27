@@ -56,7 +56,7 @@ object ContaGoogle {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w("Backup", "Não foi possível descartar o token recusado", e)
+            Log.w("Backup", "Não foi possível descartar o token recusado")
         }
     }
 
