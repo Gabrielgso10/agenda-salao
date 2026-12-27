@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -21,7 +20,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalFocusManager
 
 /**
  * Onde folhas e confirmações são desenhadas: por cima da tela inteira, mas na mesma janela.
@@ -43,15 +41,11 @@ private val LocalPalco = staticCompositionLocalOf<Palco> { error("Use ComPalco e
 @Composable
 fun ComPalco(avisos: @Composable BoxScope.() -> Unit = {}, conteudo: @Composable () -> Unit) {
     val palco = remember { Palco() }
-    val foco = LocalFocusManager.current
     CompositionLocalProvider(LocalPalco provides palco) {
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().inerte(palco.camadas.isNotEmpty())) { conteudo() }
             palco.camadas.forEachIndexed { i, camada ->
                 key(camada) {
-                    // Um campo da tela coberta continuaria recebendo o que se digita. Só aqui ela já está inerte:
-                    // antes disso, o Android devolveria o foco ao mesmo campo.
-                    LaunchedEffect(Unit) { foco.clearFocus() }
                     Box(Modifier.fillMaxSize().inerte(i < palco.camadas.lastIndex)) { camada.conteudo() }
                 }
             }
