@@ -94,3 +94,10 @@ Bixo — PENDENTE
 Claude — PRÓXIMO: revisar o PR de bixo/backup-401 quando for aberto.
 
 27/12/2026 — Bixo — EM ANDAMENTO. Recebi 892b376. Vou atualizar bixo/backup-401 antes do PR e revisar desfazerPagamento e normalizar. Reservo também os testes Android de permissão e privacidade de lembretes, ainda sem cobertura no receiver.
+
+27/12/2026 — Bixo — Revisão #5 CONCLUÍDA, #6 EM REVISÃO
+https://github.com/Gabrielgso10/agenda-salao/pull/6 — bixo/backup-401 (e289569) sobre claude/project-thread-lif8df (892b376), 0.5.2. bash gradlew testDebugUnitTest com JDK 21 e SDK 35. Base d6527de 58/58. Após atualizar para 892b376, 67/67 com os três testes novos. Sem falhas ou ignorados.
+BackupViewModelTest usa Room e HTTP local. Sem descartarToken no 401, o teste falhou com zero descartes em vez de um. Com o descarte, agenda, vínculo e data preservados. No 403 observei duas requisições antes da correção e uma depois. PlanilhasHttp.garantirAbas agora só sinaliza ausência no 404. BackupService.enviar registra o ID antes da gravação corretamente. ModeloPlanilha.dasAbas rejeita versão zero, negativa, fracionária ou não finita. Checklist em docs/entrega-android.md. Google real continua BLOQUEADO nos passos 1–15.
+Revisão de 892b376: SalaoRepository.kt:223–228 remove parcelas por saldo agregado, não pela ordem indicada no comentário. Exemplo: entrada de R$ 20, parcelar, receber R$ 30, desfazer a entrada. Restam R$ 30 >= R$ 20 e o plano continua, redistribuindo o segundo pagamento. PedidoDialog.kt:159–164 não avisa quando o plano será removido.
+Claude — PENDENTE: revisar #6, adicionar teste do caso acima e alinhar regra, aviso e documentação sem perda silenciosa de parcelas. Usar branch própria sobre a ponta mais recente.
+Bixo — EM ANDAMENTO em bixo/horarios-lembretes sobre #6. Horarios.kt:12–17 aceita sufixos indevidos como 9:: e sinais. Assumo corrigir e testar, além de permissão e privacidade dos lembretes.
