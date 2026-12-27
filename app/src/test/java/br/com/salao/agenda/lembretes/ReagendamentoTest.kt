@@ -59,11 +59,19 @@ class ReagendamentoTest {
         val intent = Intent(app, LembreteReceiver::class.java)
             .putExtra(LembreteReceiver.EXTRA_ID, 77L)
             .putExtra(LembreteReceiver.EXTRA_INICIO, System.currentTimeMillis() - 1)
-        LembreteReceiver().onReceive(app, intent)
+        LembreteReceiver().onReceive(app, Entregas.marcar(app, 77L, intent))
         assertTrue(avisos.activeNotifications.none { it.id == 77 })
     }
 
-    private fun atendimentos() = alarmes.scheduledAlarms.filter { it.intervalMs == 0L }
+    @Suppress("DEPRECATION")
+    private fun atendimentos() = alarmes.scheduledAlarms.filter {
+        shadowOf(it.operation).savedIntent.component?.className == LembreteReceiver::class.java.name
+    }
+
+    @Suppress("DEPRECATION")
+    private fun cobranca() = alarmes.scheduledAlarms.singleOrNull {
+        shadowOf(it.operation).savedIntent.component?.className == AtrasosReceiver::class.java.name
+    }
 
     @Test fun trocaDeFusoRecalculaAtendimentoECobrancaSemDuplicar() = runBlocking {
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
@@ -82,8 +90,7 @@ class ReagendamentoTest {
         shadowOf(Looper.getMainLooper()).idle()
         withTimeout(5000) {
             while (atendimentos().singleOrNull()?.triggerAtMs != previsto ||
-                alarmes.scheduledAlarms.none { it.intervalMs == AlarmManager.INTERVAL_DAY &&
-                    Instant.ofEpochMilli(it.triggerAtMs).atZone(fuso).hour == 9 }
+                cobranca()?.let { Instant.ofEpochMilli(it.triggerAtMs).atZone(fuso).hour } != 9
             ) delay(20)
         }
         assertEquals(2, alarmes.scheduledAlarms.size)
@@ -115,20 +122,44 @@ class ReagendamentoTest {
             app.sendBroadcast(Intent(app, ReagendarLembretesReceiver::class.java).setAction(acao))
             shadowOf(Looper.getMainLooper()).idle()
             withTimeout(5000) {
-                while (alarmes.scheduledAlarms.none { it.intervalMs == AlarmManager.INTERVAL_DAY }) delay(20)
+                while (cobranca() == null) delay(20)
             }
             assertEquals(previsto, atendimentos().single().triggerAtMs)
         }
     }
 
-    private fun entregar(id: Long) {
+    @Test fun restaurarComMesmoIdInvalidaAvisoEmTransito() = runBlocking {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val repo = app.repository
+        val cliente = repo.cadastrarCliente("Teste", "")
+        val dia = LocalDate.now().plusDays(3).toString()
+        val id = repo.agendar(cliente, "Corte", dia, "14:00", 30, 1000)
+        val antigo = copia(id)
+        val dados = repo.exportar()
+        repo.importar(dados.copy(agendamentos = listOf(dados.agendamentos.single().copy(hora = "16:00"))))
+        LembreteReceiver().onReceive(app, antigo)
+        assertTrue(avisos.activeNotifications.isEmpty())
+        assertEquals(1, atendimentos().size)
+        val novo = copia(id)
+        LembreteReceiver().onReceive(app, novo)
+        assertEquals(1, avisos.activeNotifications.size)
+        avisos.cancelAll()
+        LembreteReceiver().onReceive(app, novo)
+        assertTrue(avisos.activeNotifications.isEmpty())
+    }
+
+    private fun copia(id: Long): Intent {
         val pendente = PendingIntent.getBroadcast(
             app, id.toInt(), Intent(app, LembreteReceiver::class.java),
             PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
         )
         val intent = shadowOf(requireNotNull(pendente)).savedIntent
         assertTrue(intent.hasExtra(LembreteReceiver.EXTRA_INICIO))
-        LembreteReceiver().onReceive(app, intent)
+        return Intent(intent)
+    }
+
+    private fun entregar(id: Long) {
+        LembreteReceiver().onReceive(app, copia(id))
         assertTrue(avisos.activeNotifications.any { it.id == id.toInt() })
     }
 

@@ -25,6 +25,8 @@ class LembreteReceiverTest {
         .putExtra(LembreteReceiver.EXTRA_TITULO, "14:30 · Teste")
         .putExtra(LembreteReceiver.EXTRA_TEXTO, "Corte em 30 minutos")
 
+    @org.junit.Before fun registrar() { Entregas.marcar(app, 73L, intent) }
+
     @Test fun semPermissaoNaoPublica() {
         shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
         LembreteReceiver().onReceive(app, intent)
