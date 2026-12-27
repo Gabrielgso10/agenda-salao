@@ -3,20 +3,18 @@ package br.com.salao.agenda.ui.backup
 import android.app.Application
 import android.app.PendingIntent
 import android.content.Intent
-import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import br.com.salao.agenda.SalaoApplication
 import br.com.salao.agenda.backup.BackupWorker
 import br.com.salao.agenda.backup.ContaGoogle
 import br.com.salao.agenda.backup.EstadoBackup
-import br.com.salao.agenda.backup.PlanilhaInacessivelException
+import br.com.salao.agenda.backup.traduzirFalha
 import br.com.salao.agenda.backup.PlanilhasApi
 import br.com.salao.agenda.backup.PlanilhasHttp
 import br.com.salao.agenda.domain.RegraNegocioException
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
-import java.io.IOException
 import java.time.LocalDateTime
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -100,7 +98,6 @@ class BackupViewModel internal constructor(
                 }
             } catch (e: Exception) {
                 if (e is ApiException && e.statusCode == CommonStatusCodes.CANCELED) {
-                    Log.w("Backup", "Consentimento não concluído", e)
                     _mensagens.send(CONEXAO_NAO_CONCLUIDA)
                 } else {
                     falhou(e)
@@ -137,34 +134,9 @@ class BackupViewModel internal constructor(
     }
 
     private suspend fun falhou(e: Exception) {
-        Log.w("Backup", "Falha", e)
-        val msg = when (e) {
-            is RegraNegocioException -> e.message ?: "Não foi possível concluir."
-            is PlanilhaInacessivelException -> "A planilha de backup não foi encontrada. Confira o link e use a mesma conta Google."
-            is ApiException -> mensagemDoGoogle(e)
-            is PlanilhasHttp.ErroHttp -> when {
-                e.codigo == 401 -> "A conta Google precisa ser reconectada. Tente de novo."
-                e.apiDesativada -> "A Google Sheets API está desativada no Google Cloud. Ative, espere alguns minutos e tente de novo."
-                else -> "O Google recusou a operação (erro ${e.codigo})."
-            }
-            is IOException -> "Sem conexão com a internet. Tente de novo."
-            else -> "Não foi possível falar com a conta Google. Confira a configuração e tente de novo."
-        }
+        val msg = traduzirFalha(e).mensagem
         prefs.registrarErro(msg)
         _mensagens.send(msg)
-    }
-
-    private fun mensagemDoGoogle(e: ApiException): String {
-        val detalhe = e.status.statusMessage.orEmpty()
-        return when {
-            e.statusCode == CommonStatusCodes.DEVELOPER_ERROR || CONSOLE_MAL_CONFIGURADO in detalhe -> {
-                val codigo = if (CONSOLE_MAL_CONFIGURADO in detalhe) CONSOLE_MAL_CONFIGURADO else "${e.statusCode}"
-                "O Google não reconheceu este app (erro $codigo). Confira no Google Cloud o cliente OAuth do tipo Android: pacote e SHA-1."
-            }
-            e.statusCode == CommonStatusCodes.NETWORK_ERROR || e.statusCode == CommonStatusCodes.TIMEOUT ->
-                "Não foi possível falar com o Google. Confira a internet e tente de novo."
-            else -> "O Google não concluiu a conexão (erro ${e.statusCode}). Tente de novo."
-        }
     }
 
     fun definirAutomatico(ligado: Boolean) {
@@ -182,8 +154,5 @@ class BackupViewModel internal constructor(
         /** O Google às vezes também encerra assim quando o cadastro do app está errado, sem dizer o motivo. */
         const val CONEXAO_NAO_CONCLUIDA = "A conexão com a conta Google não foi concluída. " +
             "Se você não cancelou, confira o cadastro do app no Google Cloud."
-
-        /** Código que o Play Services põe na mensagem quando não encontra o cliente OAuth do app. */
-        const val CONSOLE_MAL_CONFIGURADO = "28444"
     }
 }

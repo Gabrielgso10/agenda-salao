@@ -84,6 +84,16 @@ class BackupViewModelTest {
         assertTrue(msg, msg.contains("Google Cloud"))
     }
 
+    @Test fun tokenSemRedeOuComLoginObrigatorioMostraAMesmaOrientacaoDoWorker() {
+        for (codigo in listOf(CommonStatusCodes.NETWORK_ERROR, CommonStatusCodes.SIGN_IN_REQUIRED)) {
+            val erro = ApiException(Status(codigo, "ficticio"))
+            val (msg, salvo) = comViewModel({ throw erro }) { it.fazerBackup() }
+            assertEquals(traduzirFalha(erro).mensagem, msg)
+            assertEquals(msg, salvo)
+            assertTrue(msg.contains(if (codigo == CommonStatusCodes.NETWORK_ERROR) "internet" else "reconectada"))
+        }
+    }
+
     @Test fun sheetsApiDesativadaEInformadaNoBackupENaRestauracao() {
         val corpo = """{"error": {"code": 403, "message": "Google Sheets API has not been used in project 1 before or it is disabled.", "status": "PERMISSION_DENIED"}}"""
         for (acao in listOf<(BackupViewModel) -> Unit>({ it.fazerBackup() }, { it.restaurar("abc") })) {
@@ -92,6 +102,7 @@ class BackupViewModelTest {
                 servidor.enqueue(MockResponse().setResponseCode(403).setBody(corpo))
                 val api = PlanilhasHttp(servidor.url("/sheets").toString()) { "ficticio" }
                 val (msg, _) = comViewModel({ ContaGoogle.Resultado.Token("ficticio") }, api, acao)
+                assertEquals(traduzirFalha(PlanilhasHttp.ErroHttp(403, corpo)).mensagem, msg)
                 assertTrue(msg, msg.contains("Google Sheets API está desativada"))
             }
         }
