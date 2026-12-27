@@ -100,6 +100,16 @@ object Financeiro {
         )
     }
 
+    /** Porcentagens inteiras que somam 100: os pontos perdidos no corte vão para as maiores sobras. */
+    fun porcentagens(valores: List<Long>): List<Int> {
+        val total = valores.sum()
+        if (total <= 0) return valores.map { 0 }
+        val cortadas = valores.map { (it * 100 / total).toInt() }.toMutableList()
+        valores.indices.sortedByDescending { valores[it] * 100 % total }
+            .take(100 - cortadas.sum()).forEach { cortadas[it]++ }
+        return cortadas
+    }
+
     /** Recebido em cada um dos últimos [meses] meses, terminando em [ate]. */
     fun recebidoPorMes(pagamentos: List<Pagamento>, ate: YearMonth, meses: Int = 6): List<Pair<YearMonth, Long>> {
         val somas = pagamentos.groupBy { YearMonth.from(LocalDate.parse(it.data)) }

@@ -123,17 +123,18 @@ fun FinanceiroScreen(vm: SalaoViewModel) {
                     descricao = "Gráfico do recebido nos últimos 6 meses",
                     destaque = seisMeses.lastIndex,
                 )
-                seisMeses.lastOrNull()?.let { Text("Este mês: ${Dinheiro.formatar(it.second)}") }
+                seisMeses.lastOrNull()?.let { Text("${it.first.format(FORMATO_MES).replaceFirstChar { c -> c.uppercase() }}: ${Dinheiro.formatar(it.second)}") }
             }
 
             if (resumo.porModalidade.isNotEmpty()) {
                 Cartao {
                     Text("Por forma de pagamento", fontWeight = FontWeight.Bold)
-                    resumo.porModalidade.forEach { (modalidade, valor) ->
+                    val porcentagens = Financeiro.porcentagens(resumo.porModalidade.map { it.second })
+                    resumo.porModalidade.forEachIndexed { i, (modalidade, valor) ->
                         val fracao = valor.toFloat() / resumo.recebido.coerceAtLeast(1)
                         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(modalidade)
-                            Text("${Dinheiro.formatar(valor)} (${(fracao * 100).toInt()}%)")
+                            Text("${Dinheiro.formatar(valor)} (${porcentagens[i]}%)")
                         }
                         Box(Modifier.fillMaxWidth().height(6.dp).background(Color.White.copy(alpha = 0.1f), RoundedCornerShape(3.dp))) {
                             Box(Modifier.fillMaxWidth(fracao).fillMaxHeight().background(Verde, RoundedCornerShape(3.dp)))

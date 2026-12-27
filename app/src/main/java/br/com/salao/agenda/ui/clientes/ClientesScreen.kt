@@ -1,12 +1,15 @@
 package br.com.salao.agenda.ui.clientes
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -36,8 +39,14 @@ import br.com.salao.agenda.ui.SalaoViewModel
 import br.com.salao.agenda.ui.components.Campo
 import br.com.salao.agenda.ui.components.Cartao
 import br.com.salao.agenda.ui.components.Vazio
+import br.com.salao.agenda.ui.pedido.PedidoDialog
 import br.com.salao.agenda.ui.theme.Verde
 import br.com.salao.agenda.ui.theme.Vermelho
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+
+private const val PEDIDOS_RECENTES = 3
+private val DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
 @Composable
 fun ClientesScreen(vm: SalaoViewModel) {
@@ -47,6 +56,9 @@ fun ClientesScreen(vm: SalaoViewModel) {
     var novo by rememberSaveable { mutableStateOf(false) }
     var excluir by remember { mutableStateOf<Cliente?>(null) }
     var editandoId by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    var abertoId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var expandidas by remember { mutableStateOf(emptySet<Long>()) }
 
     val filtradas = clientes.filter {
         busca.isBlank() || it.nome.contains(busca.trim(), ignoreCase = true) || it.telefone.contains(busca.trim())
@@ -72,15 +84,22 @@ fun ClientesScreen(vm: SalaoViewModel) {
                         Text(c.nome, fontWeight = FontWeight.Bold)
                         if (c.telefone.isNotBlank()) Text(c.telefone)
                         Text("${seus.size} pedido(s)")
-                        seus.forEach { p ->
+                        val expandida = c.id in expandidas
+                        (if (expandida) seus else seus.take(PEDIDOS_RECENTES)).forEach { p ->
                             Text(
-                                "${p.codigo} · ${p.servico} · ${p.situacao}",
+                                "${p.codigo} · ${LocalDate.parse(p.data).format(DATA)} · ${p.servico} · ${p.situacao}",
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                    .clickable(onClickLabel = "Abrir pedido") { abertoId = p.id }
+                                    .wrapContentHeight(Alignment.CenterVertically),
                                 color = when {
                                     p.cancelado -> Color.Unspecified
                                     p.quitado -> Verde
                                     else -> Vermelho
                                 },
                             )
+                        }
+                        if (!expandida && seus.size > PEDIDOS_RECENTES) {
+                            TextButton(onClick = { expandidas = expandidas + c.id }) { Text("VER TODOS OS ${seus.size} PEDIDOS") }
                         }
                         Row {
                             TextButton(onClick = { editandoId = c.id }) { Text("EDITAR") }
@@ -100,6 +119,8 @@ fun ClientesScreen(vm: SalaoViewModel) {
 
     if (novo) ClienteDialog(vm, cliente = null, aoFechar = { novo = false })
     clientes.firstOrNull { it.id == editandoId }?.let { ClienteDialog(vm, it, aoFechar = { editandoId = null }) }
+
+    pedidos.firstOrNull { it.id == abertoId }?.let { p -> PedidoDialog(vm, p, aoEditar = null, aoFechar = { abertoId = null }) }
 
     excluir?.let { c ->
         AlertDialog(
