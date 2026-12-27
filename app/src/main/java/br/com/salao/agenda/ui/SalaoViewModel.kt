@@ -150,6 +150,19 @@ class SalaoViewModel(private val repo: SalaoRepository) : ViewModel() {
     fun excluirPedido(id: Long, aoConcluir: () -> Unit) =
         executar("Agendamento excluído.", aoConcluir) { repo.excluirPedido(id) }
 
+    /** Refaz os alarmes já marcados com a antecedência escolhida em Configurações. */
+    fun remarcarLembretes() {
+        viewModelScope.launch {
+            try {
+                repo.reagendarLembretesFuturos()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                Log.e("SalaoViewModel", "Falha ao remarcar lembretes: ${e.javaClass.simpleName}")
+                _mensagens.send("Não foi possível atualizar os lembretes já marcados. Tente de novo.")
+            }
+        }
+    }
+
     fun parcelar(pedidoId: Long, quantidade: String, primeiroVencimento: String, aoConcluir: () -> Unit) {
         val n = quantidade.trim().toIntOrNull() ?: return erro("Informe o número de parcelas.")
         executar("Parcelamento salvo.", aoConcluir) { repo.parcelar(pedidoId, n, primeiroVencimento) }

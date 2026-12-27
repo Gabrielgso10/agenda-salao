@@ -60,6 +60,7 @@ import br.com.salao.agenda.domain.Financeiro
 import br.com.salao.agenda.domain.Horarios
 import br.com.salao.agenda.domain.SituacaoParcela
 import br.com.salao.agenda.domain.WhatsApp
+import br.com.salao.agenda.ui.LocalModelosWhatsApp
 import br.com.salao.agenda.ui.SalaoViewModel
 import br.com.salao.agenda.ui.agenda.FORMATO_DIA
 import br.com.salao.agenda.ui.agenda.MODALIDADES
@@ -80,6 +81,7 @@ import br.com.salao.agenda.ui.components.visto
 import br.com.salao.agenda.ui.theme.Ambar
 import br.com.salao.agenda.ui.theme.Blush
 import br.com.salao.agenda.ui.theme.PainelAlto
+import br.com.salao.agenda.ui.theme.SobreVerde
 import br.com.salao.agenda.ui.theme.Tinta
 import br.com.salao.agenda.ui.theme.TintaSuave
 import br.com.salao.agenda.ui.theme.Verde
@@ -137,10 +139,11 @@ fun PedidoDialog(
     var celebrar by remember { mutableStateOf<Long?>(null) }
     // O fechar animado da folha, para as confirmações abertas por cima dela.
     val fecharFolha = remember { arrayOfNulls<() -> Unit>(1) }
-    val linkConfirmacao = WhatsApp.link(p.telefone, WhatsApp.mensagemConfirmacao(p.nome, p.servico, p.data, p.hora))
+    val modelos = LocalModelosWhatsApp.current
+    val linkConfirmacao = WhatsApp.link(p.telefone, WhatsApp.mensagemConfirmacao(p.nome, p.servico, p.data, p.hora, modelos.confirmacao))
     val atrasadas = situacoes.filter { it.atrasada }
     val linkCobranca = atrasadas.firstOrNull()?.let {
-        WhatsApp.link(p.telefone, WhatsApp.mensagemCobranca(p.nome, atrasadas.sumOf { a -> a.faltando }, it.parcela.vencimento))
+        WhatsApp.link(p.telefone, WhatsApp.mensagemCobranca(p.nome, atrasadas.sumOf { a -> a.faltando }, it.parcela.vencimento, modelos.cobranca))
     }
 
     Folha(
@@ -322,7 +325,7 @@ private fun LinhaParcela(s: SituacaoParcela) {
         Canvas(Modifier.size(26.dp)) {
             if (s.quitada) {
                 drawCircle(Verde)
-                visto(1f, Color(0xFF07301F))
+                visto(1f, SobreVerde)
             } else {
                 drawCircle(cor, radius = size.minDimension / 2 - 2.dp.toPx(), style = Stroke(2.dp.toPx()))
             }

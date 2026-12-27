@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -67,14 +68,21 @@ fun BoxScope.SombraDaBarra() {
 }
 
 /** [gesto] é o movimento próprio do ícone quando a aba é escolhida; recebe de 1 (impulso) até 0 (repouso). */
-internal class Aba(val rota: String, val rotulo: String, val icone: ImageVector, val gesto: GraphicsLayerScope.(Float) -> Unit)
+internal class Aba(
+    val rota: String,
+    val rotulo: String,
+    val icone: ImageVector,
+    val titulo: String = rotulo,
+    val gesto: GraphicsLayerScope.(Float) -> Unit,
+)
 
 internal val ABAS = listOf(
-    // O calendário pula, a nota vira, as pessoas crescem e a tesoura dá um corte.
+    // O calendário pula, a nota vira, as pessoas crescem, a tesoura dá um corte e a engrenagem gira.
     Aba("agenda", "Agenda", Icons.Rounded.CalendarMonth) { translationY = -9.dp.toPx() * it; rotationZ = -10f * it },
     Aba("financeiro", "Financeiro", Icons.Rounded.Payments) { rotationY = 180f * it; cameraDistance = 12f * density },
     Aba("clientes", "Clientes", Icons.Rounded.Groups) { scaleX = 1f + 0.35f * it; scaleY = 1f + 0.35f * it },
     Aba("servicos", "Serviços", Icons.Rounded.ContentCut) { rotationZ = -55f * it },
+    Aba("ajustes", "Ajustes", Icons.Rounded.Settings, titulo = "Configurações") { rotationZ = -120f * it },
 )
 
 /**

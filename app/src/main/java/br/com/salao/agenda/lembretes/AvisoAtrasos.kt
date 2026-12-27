@@ -22,18 +22,24 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-/** Aviso diário, por volta das 9h, quando há parcelas vencidas. */
+/** Aviso diário, na hora escolhida em Configurações (9h por padrão), quando há parcelas vencidas. */
 object AvisoAtrasos {
     private const val ID_NOTIFICACAO = -1
 
     /**
      * Mantém o alarme que já existe: remarcar a cada abertura trocaria um aviso de hoje ainda pendente pelo de amanhã.
-     * [recriar] é para quando o Android apaga os alarmes (celular reiniciado ou app atualizado).
+     * [recriar] é para quando o Android apaga os alarmes (celular reiniciado ou app atualizado) ou a hora muda.
      */
     fun agendar(context: Context, recriar: Boolean = false, agora: LocalDateTime = LocalDateTime.now()) {
-        if (!recriar && jaAgendado(context)) return
+        val ajustes = (context.applicationContext as SalaoApplication).preferencias.ajustes.value
         val alarmes = context.getSystemService(AlarmManager::class.java)
-        var proximo = agora.toLocalDate().atTime(LocalTime.of(9, 0))
+        if (!ajustes.avisoAtrasos) {
+            // Cancela também o PendingIntent, que é o sinal de que há alarme marcado.
+            pendente(context).let { alarmes.cancel(it); it.cancel() }
+            return
+        }
+        if (!recriar && jaAgendado(context)) return
+        var proximo = agora.toLocalDate().atTime(LocalTime.of(ajustes.horaAvisoAtrasos, 0))
         if (!proximo.isAfter(agora)) proximo = proximo.plusDays(1)
         val inicio = proximo.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         alarmes.setInexactRepeating(AlarmManager.RTC_WAKEUP, inicio, AlarmManager.INTERVAL_DAY, pendente(context))

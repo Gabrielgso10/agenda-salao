@@ -51,6 +51,7 @@ import br.com.salao.agenda.domain.Financeiro
 import br.com.salao.agenda.domain.ResumoMes
 import br.com.salao.agenda.domain.WhatsApp
 import br.com.salao.agenda.ui.FOLGA_DA_BARRA
+import br.com.salao.agenda.ui.LocalModelosWhatsApp
 import br.com.salao.agenda.ui.SalaoViewModel
 import br.com.salao.agenda.ui.SombraDaBarra
 import br.com.salao.agenda.ui.components.Avatar
@@ -92,6 +93,7 @@ private fun YearMonth.porExtenso() = format(FORMATO_MES).replaceFirstChar { it.u
 @Composable
 fun FinanceiroScreen(vm: SalaoViewModel) {
     val context = LocalContext.current
+    val modelos = LocalModelosWhatsApp.current
     val pedidos by vm.pedidos.collectAsStateWithLifecycle()
     val pagamentos by vm.pagamentos.collectAsStateWithLifecycle()
     val parcelas by vm.parcelas.collectAsStateWithLifecycle()
@@ -231,7 +233,7 @@ fun FinanceiroScreen(vm: SalaoViewModel) {
                     }
                     Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Etiqueta(if (s.diasAtraso == 1L) "1 dia de atraso" else "${s.diasAtraso} dias de atraso", Vermelho)
-                        WhatsApp.link(pedido.telefone, WhatsApp.mensagemCobranca(pedido.nome, s.faltando, s.parcela.vencimento))?.let { link ->
+                        WhatsApp.link(pedido.telefone, WhatsApp.mensagemCobranca(pedido.nome, s.faltando, s.parcela.vencimento, modelos.cobranca))?.let { link ->
                             Botao("Cobrar", onClick = { abrirWhatsApp(context, vm, link) }, estilo = EstiloBotao.SUAVE, icone = Icons.AutoMirrored.Rounded.Chat)
                         }
                     }

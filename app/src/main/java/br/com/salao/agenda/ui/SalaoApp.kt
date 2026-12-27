@@ -40,12 +40,15 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -56,13 +59,20 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import br.com.salao.agenda.SalaoApplication
+import br.com.salao.agenda.domain.WhatsApp
+import br.com.salao.agenda.preferencias.Preferencias
 import br.com.salao.agenda.ui.agenda.AgendaScreen
+import br.com.salao.agenda.ui.ajustes.AjustesScreen
 import br.com.salao.agenda.ui.backup.BackupScreen
 import br.com.salao.agenda.ui.clientes.ClientesScreen
 import br.com.salao.agenda.ui.components.Avisos
 import br.com.salao.agenda.ui.components.ComPalco
+import br.com.salao.agenda.ui.components.rememberTrocaDeTema
+import br.com.salao.agenda.ui.components.revelarTema
 import br.com.salao.agenda.ui.financeiro.FinanceiroScreen
 import br.com.salao.agenda.ui.servicos.ServicosScreen
+import br.com.salao.agenda.ui.theme.Esmaltes
 import br.com.salao.agenda.ui.theme.Fundo
 import br.com.salao.agenda.ui.theme.LocalCoresServicos
 import br.com.salao.agenda.ui.theme.Movimento
@@ -74,6 +84,12 @@ private const val BACKUP = "backup"
 
 /** Espaço que as listas deixam embaixo para a barra flutuante e o botão. */
 val FOLGA_DA_BARRA = 184.dp
+
+/** Textos das mensagens prontas, que a pessoa pode mudar em Configurações. */
+@Immutable
+data class ModelosWhatsApp(val confirmacao: String = WhatsApp.MODELO_CONFIRMACAO, val cobranca: String = WhatsApp.MODELO_COBRANCA)
+
+val LocalModelosWhatsApp = staticCompositionLocalOf { ModelosWhatsApp() }
 
 private fun ordem(rota: String?) = ABAS.indexOfFirst { it.rota == rota }
 
@@ -109,7 +125,7 @@ private fun Troca.sair(): ExitTransition {
 private val CANTO_DA_NUVEM = TransformOrigin(0.92f, 0f)
 
 @Composable
-fun SalaoApp(vm: SalaoViewModel) {
+fun SalaoApp(vm: SalaoViewModel, preferencias: Preferencias = (LocalContext.current.applicationContext as SalaoApplication).preferencias) {
     val nav = rememberNavController()
     val snackbar = remember { SnackbarHostState() }
     // Um aviso novo substitui o anterior na hora, em vez de esperar na fila.
@@ -117,14 +133,20 @@ fun SalaoApp(vm: SalaoViewModel) {
     val rota = nav.currentBackStackEntryAsState().value?.destination?.route ?: ABAS.first().rota
 
     val servicos by vm.servicos.collectAsStateWithLifecycle()
-    val cores = remember(servicos) { servicos.associate { it.nome.trim().lowercase() to esmaltePorOrdem(it.id) } }
+    val esmaltes = Esmaltes
+    val cores = remember(servicos, esmaltes) { servicos.associate { it.nome.trim().lowercase() to esmaltePorOrdem(it.id) } }
+
+    val ajustes by preferencias.ajustes.collectAsStateWithLifecycle()
+    val modelos = remember(ajustes) { ModelosWhatsApp(ajustes.modeloConfirmacao, ajustes.modeloCobranca) }
+    val troca = rememberTrocaDeTema()
 
     CompositionLocalProvider(
         LocalContentColor provides Tinta,
         LocalTextStyle provides MaterialTheme.typography.bodyLarge,
         LocalCoresServicos provides cores,
+        LocalModelosWhatsApp provides modelos,
     ) {
-        Box(Modifier.fillMaxSize().background(Fundo)) {
+        Box(Modifier.fillMaxSize().revelarTema(troca).background(Fundo)) {
             ComPalco(avisos = { Avisos(snackbar, Modifier.align(Alignment.TopCenter)) }) {
                 Column(Modifier.fillMaxSize().statusBarsPadding()) {
                     Cabecalho(rota, aoVoltar = { nav.popBackStack() }, aoAbrirBackup = { nav.navigate(BACKUP) { launchSingleTop = true } })
@@ -141,6 +163,7 @@ fun SalaoApp(vm: SalaoViewModel) {
                         composable("financeiro") { FinanceiroScreen(vm) }
                         composable("clientes") { ClientesScreen(vm) }
                         composable("servicos") { ServicosScreen(vm) }
+                        composable("ajustes") { AjustesScreen(vm, preferencias, troca, aoAbrirBackup = { nav.navigate(BACKUP) { launchSingleTop = true } }) }
                         composable(BACKUP) { BackupScreen(snackbar) }
                     }
                 }
@@ -193,7 +216,7 @@ private fun Cabecalho(rota: String, aoVoltar: () -> Unit, aoAbrirBackup: () -> U
             label = "titulo",
         ) { r ->
             Text(
-                ABAS.firstOrNull { it.rota == r }?.rotulo ?: "Backup",
+                ABAS.firstOrNull { it.rota == r }?.titulo ?: "Backup",
                 style = MaterialTheme.typography.headlineLarge,
                 modifier = Modifier.semantics { heading() },
             )

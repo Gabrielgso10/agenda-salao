@@ -1,0 +1,18 @@
+<resources>
+    <color name="abertura_eucalipto_escuro">#FF0E1716</color>
+    <color name="abertura_eucalipto_claro">#FFECF7F5</color>
+    <color name="abertura_rose_escuro">#FF1C1012</color>
+    <color name="abertura_rose_claro">#FFFCF1F3</color>
+    <color name="abertura_orquidea_escuro">#FF1A101A</color>
+    <color name="abertura_orquidea_claro">#FFFAF1FA</color>
+    <color name="abertura_lavanda_escuro">#FF14121E</color>
+    <color name="abertura_lavanda_claro">#FFF4F3FD</color>
+    <color name="abertura_oceano_escuro">#FF0A151F</color>
+    <color name="abertura_oceano_claro">#FFEEF5FC</color>
+    <color name="abertura_coral_escuro">#FF19120E</color>
+    <color name="abertura_coral_claro">#FFFCF2EE</color>
+    <color name="abertura_dourado_escuro">#FF080706</color>
+    <color name="abertura_dourado_claro">#FFF8F4EC</color>
+    <color name="abertura_grafite_escuro">#FF0D0E10</color>
+    <color name="abertura_grafite_claro">#FFF3F4F6</color>
+</resources>

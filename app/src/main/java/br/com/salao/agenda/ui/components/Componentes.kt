@@ -74,6 +74,7 @@ import br.com.salao.agenda.ui.theme.Painel
 import br.com.salao.agenda.ui.theme.PainelAlto
 import br.com.salao.agenda.ui.theme.PainelTopo
 import br.com.salao.agenda.ui.theme.SobreBlush
+import br.com.salao.agenda.ui.theme.SobreVermelho
 import br.com.salao.agenda.ui.theme.Tinta
 import br.com.salao.agenda.ui.theme.TintaSuave
 import br.com.salao.agenda.ui.theme.Traco
@@ -143,7 +144,7 @@ fun Botao(
     val cor = corTexto ?: when (estilo) {
         EstiloBotao.CHEIO -> SobreBlush
         EstiloBotao.SUAVE -> Tinta
-        EstiloBotao.PERIGO -> Color(0xFF3D0805)
+        EstiloBotao.PERIGO -> SobreVermelho
         EstiloBotao.TEXTO -> Blush
     }
     Row(
@@ -203,7 +204,7 @@ fun Etiqueta(texto: String, cor: Color, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(7.dp).background(corAnimada, CircleShape))
-        Text(texto, color = lerp(corAnimada, Color.White, 0.25f), style = MaterialTheme.typography.labelMedium)
+        Text(texto, color = lerp(corAnimada, Tinta, 0.25f), style = MaterialTheme.typography.labelMedium)
     }
 }
 

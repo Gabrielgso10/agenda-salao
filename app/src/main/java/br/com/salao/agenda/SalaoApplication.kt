@@ -7,13 +7,15 @@ import br.com.salao.agenda.data.SalaoDatabase
 import br.com.salao.agenda.data.SalaoRepository
 import br.com.salao.agenda.lembretes.AvisoAtrasos
 import br.com.salao.agenda.lembretes.LembretesAndroid
+import br.com.salao.agenda.preferencias.Preferencias
 import java.time.Clock
 
 class SalaoApplication : Application() {
     val repository: SalaoRepository by lazy {
-        SalaoRepository(SalaoDatabase.criar(this), Clock.systemDefaultZone(), LembretesAndroid(this))
+        SalaoRepository(SalaoDatabase.criar(this), Clock.systemDefaultZone(), LembretesAndroid(this) { preferencias.ajustes.value })
     }
 
+    val preferencias: Preferencias by lazy { Preferencias(this) }
     val preferenciasBackup: PreferenciasBackup by lazy { PreferenciasBackup(this) }
     val backupService: BackupService by lazy { BackupService(repository, BuildConfig.VERSION_NAME) }
 
