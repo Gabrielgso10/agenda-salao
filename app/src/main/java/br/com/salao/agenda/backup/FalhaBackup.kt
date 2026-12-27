@@ -35,7 +35,10 @@ internal fun traduzirFalha(e: Exception): FalhaBackup = when (e) {
 
 private fun falhaGoogle(e: ApiException): FalhaBackup {
     val codigo = e.statusCode
-    val cadastro = "28444" in e.status.statusMessage.orEmpty()
+    val texto = e.status.statusMessage.orEmpty()
+    val cadastro = "28444" in texto
+    // Do texto do Google só aproveita o número entre colchetes, como em "[28444] ..."; o resto pode ter dados da conta.
+    val detalhe = Regex("""\[(\d{1,6})]""").find(texto)?.let { ", detalhe ${it.groupValues[1]}" }.orEmpty()
     return when {
         cadastro || codigo == CommonStatusCodes.DEVELOPER_ERROR -> {
             val erro = if (cadastro) 28444 else codigo
@@ -43,6 +46,12 @@ private fun falhaGoogle(e: ApiException): FalhaBackup {
         }
         codigo == CommonStatusCodes.NETWORK_ERROR || codigo == CommonStatusCodes.TIMEOUT -> rede
         codigo == CommonStatusCodes.SIGN_IN_REQUIRED -> reconectar
-        else -> FalhaBackup("O Google não concluiu a conexão (erro $codigo). Tente de novo.", codigo == CommonStatusCodes.INTERNAL_ERROR)
+        // O erro 8 é genérico, mas é também o que chega quando falta o cliente OAuth no Google Cloud.
+        codigo == CommonStatusCodes.INTERNAL_ERROR -> FalhaBackup(
+            "O Google não concluiu a conexão (erro $codigo$detalhe). Tente de novo. Se continuar, confira no Google Cloud " +
+                "se há um cliente OAuth do tipo Android e se o público é Externo e publicado.",
+            transitoria = true,
+        )
+        else -> FalhaBackup("O Google não concluiu a conexão (erro $codigo$detalhe). Tente de novo.")
     }
 }

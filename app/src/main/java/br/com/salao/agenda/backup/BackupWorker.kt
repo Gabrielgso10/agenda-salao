@@ -45,15 +45,18 @@ class BackupWorker internal constructor(
             prefs.registrarSucesso(id, LocalDateTime.now().withNano(0).toString())
             Result.success()
         } catch (e: Exception) {
-            if (e is PlanilhasHttp.ErroHttp && e.codigo == 401) descartarToken(token)
-            registrar(prefs, traduzirFalha(e))
+            // Token vencido no cache: sem ele, a próxima tentativa recebe um novo, em geral sem a pessoa fazer nada.
+            val tokenRecusado = e is PlanilhasHttp.ErroHttp && e.codigo == 401
+            if (tokenRecusado) descartarToken(token)
+            val falha = traduzirFalha(e)
+            registrar(prefs, falha, repetir = tokenRecusado || falha.transitoria)
         }
     }
 
     // Em trabalho periódico, success encerra esta rodada. O erro fica visível até o próximo sucesso.
-    private fun registrar(prefs: PreferenciasBackup, falha: FalhaBackup): Result {
+    private fun registrar(prefs: PreferenciasBackup, falha: FalhaBackup, repetir: Boolean = falha.transitoria): Result {
         prefs.registrarErro(falha.mensagem)
-        return if (falha.transitoria && runAttemptCount < 3) Result.retry() else Result.success()
+        return if (repetir && runAttemptCount < 3) Result.retry() else Result.success()
     }
 
     companion object {

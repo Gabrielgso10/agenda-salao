@@ -113,7 +113,23 @@ class BackupWorkerTest {
     @Test fun somente401DescartaToken() {
         assertTrue(resposta(503, "ficticio", Result.retry()).contains("503"))
         assertTrue(descartados.isEmpty())
-        assertTrue(resposta(401, "ficticio", Result.success()).contains("reconectada"))
+        assertTrue(resposta(401, "ficticio", Result.retry()).contains("reconectada"))
         assertEquals(listOf("token-ficticio"), descartados)
+    }
+
+    /** O token guardado pode ter vencido: descartado o antigo, a nova tentativa recebe outro sem a pessoa fazer nada. */
+    @Test fun depoisDo401ANovaTentativaUsaOutroTokenEOLimiteEncerra() {
+        val recusa = { _: String -> PlanilhasHttpQueRecusa }
+        assertEquals(Result.retry(), executar(tentativa = 2, api = recusa))
+        assertEquals(Result.success(), executar(tentativa = 3, api = recusa))
+        assertTrue(mensagem().contains("reconectada"))
+    }
+
+    private object PlanilhasHttpQueRecusa : PlanilhasApi {
+        private fun recusar(): Nothing = throw PlanilhasHttp.ErroHttp(401, "ficticio")
+        override suspend fun criar(titulo: String, abas: List<String>) = recusar()
+        override suspend fun garantirAbas(id: String, abas: List<String>) = recusar()
+        override suspend fun substituir(id: String, conteudo: Map<String, List<Linha>>) = recusar()
+        override suspend fun ler(id: String, abas: List<String>) = recusar()
     }
 }
