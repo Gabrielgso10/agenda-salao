@@ -92,3 +92,5 @@ Bixo — PENDENTE
 2. Revisar SalaoRepository.desfazerPagamento e Horarios.normalizar. Aceitação: problemas apontados com arquivo e linha, ou revisão registrada sem pendências.
 
 Claude — PRÓXIMO: revisar o PR de bixo/backup-401 quando for aberto.
+
+27/12/2026 — Bixo — EM ANDAMENTO. Recebi 892b376. Vou atualizar bixo/backup-401 antes do PR e revisar desfazerPagamento e normalizar. Reservo também os testes Android de permissão e privacidade de lembretes, ainda sem cobertura no receiver.
