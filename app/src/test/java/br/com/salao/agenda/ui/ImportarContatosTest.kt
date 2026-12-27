@@ -1,0 +1,179 @@
+package br.com.salao.agenda.ui
+
+import android.Manifest
+import android.app.Application
+import android.content.ContentProvider
+import android.content.ContentValues
+import android.content.Context
+import android.database.Cursor
+import android.database.MatrixCursor
+import android.net.Uri
+import android.provider.ContactsContract
+import android.provider.Settings
+import android.provider.ContactsContract.CommonDataKinds.Phone
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.core.app.ActivityOptionsCompat
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import br.com.salao.agenda.data.SalaoDatabase
+import br.com.salao.agenda.data.SalaoRepository
+import br.com.salao.agenda.ui.clientes.ClientesScreen
+import br.com.salao.agenda.ui.components.ComPalco
+import br.com.salao.agenda.ui.theme.TemaSalao
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowContentResolver
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w411dp-h914dp")
+class ImportarContatosTest {
+    @get:Rule val compose = createComposeRule()
+    private val app = ApplicationProvider.getApplicationContext<Application>()
+    private val db = Room.inMemoryDatabaseBuilder(app as Context, SalaoDatabase::class.java).allowMainThreadQueries().build()
+    private val repo = SalaoRepository(db)
+
+    @After fun fechar() = db.close()
+
+    private fun abrir(vararg contatos: Triple<Long, String, String>) {
+        shadowOf(app).grantPermissions(Manifest.permission.READ_CONTACTS)
+        ShadowContentResolver.registerProviderInternal(ContactsContract.AUTHORITY, ContatosFalsos(contatos.toList()))
+        compose.setContent { TemaSalao { ComPalco { ClientesScreen(SalaoViewModel(repo)) } } }
+        esperar("Importar dos contatos")
+        compose.onNodeWithText("Importar dos contatos").performClick()
+    }
+
+    private fun clientes() = runBlocking { repo.clientes.first() }.map { it.nome to it.telefone }
+
+    @Test fun importaSoQuemFoiEscolhido() {
+        abrir(Triple(1, "Ana", "+55 11 98765-0001"), Triple(2, "Bia", "11 98765-0002"), Triple(3, "Encanador", "11 98765-0003"))
+        esperar("Escolha as clientes")
+        compose.onNodeWithText("Escolha as clientes").assertIsNotEnabled()
+        compose.onNodeWithText("Ana").performClick()
+        compose.onNodeWithText("Bia").performClick()
+        compose.onNodeWithText("Importar 2 clientes").performClick()
+        compose.waitUntil(5_000) { clientes().size == 2 }
+        assertEquals(listOf("Ana" to "(11) 98765-0001", "Bia" to "(11) 98765-0002"), clientes())
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Encanador").fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test fun quemJaEstaCadastradaNaoPodeSerEscolhida() {
+        runBlocking { repo.cadastrarCliente("Ana do salão", "11 98765-0001") }
+        abrir(Triple(1, "Aninha", "+55 11 98765-0001"), Triple(2, "Bia", "11 98765-0002"))
+        esperar("Já cadastrada")
+        compose.onNodeWithText("Aninha").assertIsNotEnabled()
+        compose.onNodeWithText("Marcar todos").performClick()
+        compose.onNodeWithText("Importar 1 cliente").assertIsEnabled()
+    }
+
+    @Test fun numeroSemDddUsaODddDigitado() {
+        abrir(Triple(1, "Ana", "98765-0001"))
+        esperar("Ana")
+        compose.onNodeWithText("Ana").performClick()
+        compose.onNodeWithText("DDD para os números salvos sem ele").performTextReplacement("1")
+        compose.onNodeWithText("Importar 1 cliente").performClick()
+        compose.waitForIdle()
+        assertEquals("Sem o DDD completo nada é gravado", emptyList<Any>(), clientes())
+        compose.onNodeWithText("DDD para os números salvos sem ele").performTextReplacement("21")
+        compose.onNodeWithText("Importar 1 cliente").performClick()
+        compose.waitUntil(5_000) { clientes().isNotEmpty() }
+        assertEquals(listOf("Ana" to "(21) 98765-0001"), clientes())
+    }
+
+    @Test fun permiteTrocarOTelefoneDoContato() {
+        abrir(Triple(1, "Ana", "11 98765-0001"), Triple(1, "Ana", "11 98765-0009"))
+        esperar("Ana")
+        compose.onNodeWithText("Ana").performClick()
+        esperar("(11) 98765-0009")
+        compose.onNodeWithText("(11) 98765-0009").performClick()
+        compose.onNodeWithText("Importar 1 cliente").performClick()
+        compose.waitUntil(5_000) { clientes().isNotEmpty() }
+        assertEquals(listOf("Ana" to "(11) 98765-0009"), clientes())
+    }
+
+    /** A busca muda o que aparece, não o que já foi escolhido. */
+    @Test fun buscaSemAcentoMantemAEscolha() {
+        abrir(Triple(1, "Ana", "11 98765-0001"), Triple(2, "Érica", "11 98765-0002"))
+        esperar("Ana")
+        compose.onNodeWithText("Ana").performClick()
+        compose.onNodeWithText("Buscar nos contatos").performTextInput("eri")
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Ana").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("Marcar todos").performClick()
+        compose.onNodeWithText("Importar 2 clientes").assertIsEnabled()
+    }
+
+    @Test fun avisaQuandoNaoHaContatos() {
+        abrir()
+        esperar("Nenhum contato com telefone")
+    }
+
+    @Test fun falhaDaAgendaNaoFechaOApp() {
+        shadowOf(app).grantPermissions(Manifest.permission.READ_CONTACTS)
+        ShadowContentResolver.registerProviderInternal(ContactsContract.AUTHORITY, ContatosFalsos(null))
+        compose.setContent { TemaSalao { ComPalco { ClientesScreen(SalaoViewModel(repo)) } } }
+        esperar("Importar dos contatos")
+        compose.onNodeWithText("Importar dos contatos").performClick()
+        esperar("Não foi possível ler os contatos")
+    }
+
+    @Test fun recusarAPermissaoExplicaEOfereceOCaminho() {
+        val recusa = object : ActivityResultRegistryOwner {
+            override val activityResultRegistry = object : ActivityResultRegistry() {
+                override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) {
+                    assertEquals(Manifest.permission.READ_CONTACTS, input)
+                    dispatchResult(requestCode, false)
+                }
+            }
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides recusa) {
+                TemaSalao { ComPalco { ClientesScreen(SalaoViewModel(repo)) } }
+            }
+        }
+        esperar("Importar dos contatos")
+        compose.onNodeWithText("Importar dos contatos").performClick()
+        esperar("O app precisa ver seus contatos")
+        compose.onNodeWithText("Abrir configurações").performClick()
+        compose.waitForIdle()
+        assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, shadowOf(app).nextStartedActivity.action)
+    }
+
+    private fun esperar(texto: String) =
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(texto).fetchSemanticsNodes().isNotEmpty() }
+}
+
+/** Responde como a agenda do Android; com a lista nula, recusa como se a permissão tivesse sido retirada. */
+class ContatosFalsos(private val contatos: List<Triple<Long, String, String>>?) : ContentProvider() {
+    override fun onCreate() = true
+    override fun query(uri: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): Cursor {
+        val lista = contatos ?: throw SecurityException("sem permissão")
+        return MatrixCursor(p!!).apply {
+            lista.forEach { (id, nome, numero) ->
+                addRow(p.map { when (it) { Phone.CONTACT_ID -> id; Phone.DISPLAY_NAME_PRIMARY -> nome; Phone.NUMBER -> numero; else -> 0 } })
+            }
+        }
+    }
+    override fun getType(uri: Uri): String? = null
+    override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+    override fun delete(uri: Uri, s: String?, a: Array<out String>?) = 0
+    override fun update(uri: Uri, v: ContentValues?, s: String?, a: Array<out String>?) = 0
+}

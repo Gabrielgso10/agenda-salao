@@ -141,6 +141,7 @@ private class Retangulo(private val altura: Float, private val raio: Float) : Sh
 
 /**
  * Folha que cresce a partir do que foi tocado ([origem]) e volta para lá ao fechar.
+ * Com [rolavel] falso, o conteúdo cuida da própria rolagem, como uma lista longa em LazyColumn.
  * Os botões devem fechar por [EscopoFolha.fechar], para a saída também ser animada.
  */
 @Composable
@@ -151,6 +152,7 @@ fun Folha(
     corOrigem: Color = Painel,
     subtitulo: String? = null,
     lateral: (@Composable () -> Unit)? = null,
+    rolavel: Boolean = true,
     rodape: (@Composable ColumnScope.(fechar: () -> Unit) -> Unit)? = null,
     conteudo: @Composable ColumnScope.(fechar: () -> Unit) -> Unit,
 ) {
@@ -221,7 +223,7 @@ fun Folha(
                         Column(
                             Modifier
                                 .weight(1f, fill = false)
-                                .verticalScroll(rememberScrollState())
+                                .then(if (rolavel) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                                 .padding(horizontal = 20.dp)
                                 .padding(bottom = if (rodape == null) 20.dp else 8.dp)
                         ) { conteudo(fechar) }

@@ -13,6 +13,8 @@ object WhatsApp {
     /** Converte o telefone digitado para o formato internacional (55 + DDD + número), ou null se não der. */
     fun numeroInternacional(telefone: String): String? {
         val d = telefone.filter(Char::isDigit).trimStart('0')
+        // Número de outro país já vem com o código dele.
+        if (telefone.trimStart().startsWith("+") && !d.startsWith("55")) return d.takeIf { it.length in 10..13 }
         return when {
             d.length in 10..11 -> "55$d"
             d.length in 12..13 && d.startsWith("55") -> d

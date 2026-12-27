@@ -12,6 +12,7 @@ class WhatsAppTest {
         assertEquals("5511987654321", WhatsApp.numeroInternacional("+55 11 98765-4321"))
         assertEquals("5511987654321", WhatsApp.numeroInternacional("011 98765-4321"))
         assertNull(WhatsApp.numeroInternacional("98765-4321"))
+        assertEquals("12025550123", WhatsApp.numeroInternacional("+1 202 555-0123"))
         assertNull(WhatsApp.numeroInternacional(""))
     }
 

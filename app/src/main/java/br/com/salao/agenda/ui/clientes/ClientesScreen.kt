@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Contacts
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.PersonAdd
@@ -90,6 +91,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 private const val PEDIDOS_RECENTES = 3
+private const val CHAVE_IMPORTAR = "importar"
 private val DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
 @Composable
@@ -103,6 +105,7 @@ fun ClientesScreen(vm: SalaoViewModel) {
     var abertoId by rememberSaveable { mutableStateOf<Long?>(null) }
     var expandidaId by rememberSaveable { mutableStateOf<Long?>(null) }
     val origens = remember { Origens() }
+    val importar = importacaoDeContatos(vm, clientes) { origens.de(CHAVE_IMPORTAR) }
 
     val porCliente = remember(pedidos) { pedidos.groupBy { it.clienteId } }
     val filtradas = remember(clientes, busca) {
@@ -130,7 +133,7 @@ fun ClientesScreen(vm: SalaoViewModel) {
             )
             if (filtradas.isEmpty()) {
                 if (clientes.isEmpty()) {
-                    Vazio("Suas clientes ficam aqui", "Cadastre a primeira para começar a agendar.", Desenho.CLIENTES, Modifier.entrada(cascata, 4))
+                    Vazio("Suas clientes ficam aqui", "Cadastre a primeira ou traga dos contatos do celular.", Desenho.CLIENTES, Modifier.entrada(cascata, 4))
                 } else {
                     Vazio("Nenhuma cliente encontrada", "Confira o nome ou o telefone digitado.", Desenho.CLIENTES)
                 }
@@ -140,6 +143,12 @@ fun ClientesScreen(vm: SalaoViewModel) {
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = FOLGA_DA_BARRA),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                item(key = CHAVE_IMPORTAR) {
+                    Botao(
+                        "Importar dos contatos", onClick = importar, estilo = EstiloBotao.SUAVE, icone = Icons.Rounded.Contacts,
+                        modifier = Modifier.origem(origens, CHAVE_IMPORTAR).fillMaxWidth(),
+                    )
+                }
                 itemsIndexed(filtradas, key = { _, c -> c.id }) { i, c ->
                     Box(Modifier.animateItem(fadeInSpec = cascata.surgir).entrada(cascata, i)) {
                         CartaoCliente(

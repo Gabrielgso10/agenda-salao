@@ -5,11 +5,17 @@ import br.com.salao.agenda.domain.Financeiro
 import br.com.salao.agenda.domain.Horarios
 import br.com.salao.agenda.domain.SituacaoParcela
 import br.com.salao.agenda.domain.RegraNegocioException
+import br.com.salao.agenda.domain.Telefone
 import java.time.Clock
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
+
+/** Contato escolhido para virar cliente. */
+data class NovaCliente(val nome: String, val telefone: String)
+
+data class ResultadoImportacao(val cadastradas: Int, val repetidas: Int)
 
 /** Único ponto de acesso aos dados. Todas as regras de negócio ficam aqui, não na tela. */
 class SalaoRepository(
@@ -42,6 +48,21 @@ class SalaoRepository(
     suspend fun cadastrarCliente(nome: String, telefone: String): Long {
         val (n, t) = validarCliente(nome, telefone)
         return dao.inserirCliente(Cliente(nome = n, telefone = t, cadastradoEm = hoje()))
+    }
+
+    /**
+     * Cadastra os contatos escolhidos, todos ou nenhum. Quem já tem o telefone no cadastro é pulada.
+     * Duas pessoas escolhidas com o mesmo número, como mãe e filha, entram as duas.
+     */
+    suspend fun importarClientes(novas: List<NovaCliente>): ResultadoImportacao = db.withTransaction {
+        // Um número antigo sem DDD só é igual a outro também sem DDD.
+        val telefones = dao.todosClientes().mapNotNull { Telefone.ler(it.telefone)?.chave("") }.toSet()
+        val lista = novas.filterNot { Telefone.ler(it.telefone)?.chave("") in telefones }.map {
+            val (n, t) = validarCliente(it.nome, it.telefone)
+            Cliente(nome = n, telefone = t, cadastradoEm = hoje())
+        }
+        dao.inserirClientes(lista)
+        ResultadoImportacao(cadastradas = lista.size, repetidas = novas.size - lista.size)
     }
 
     suspend fun editarCliente(id: Long, nome: String, telefone: String) {

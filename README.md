@@ -2,10 +2,11 @@
 
 App Android para a dona do salão controlar agenda, clientes e recebimentos. Funciona sem internet; os dados ficam só no celular.
 
-**Versão atual:** 0.6.2 (nova interface, com o backup na planilha Google da 0.5.6)
+**Versão atual:** 0.7.0 (importação de clientes dos contatos do celular)
 
 ## O que já faz
 - Cadastro de clientes com busca; exclusão só para quem não tem pedidos.
+- Importar clientes dos contatos do celular: a pessoa escolhe quem entra, quem já está cadastrada aparece marcada e números sem DDD recebem o DDD indicado. O app só lê os contatos, e a permissão é pedida no primeiro uso.
 - Agenda por dia, com bloqueio de horários que se sobrepõem levando em conta a duração do atendimento.
 - Catálogo de serviços (aba Serviços) com duração e preço, que preenche o agendamento automaticamente.
 - Editar agendamento (serviço, dia, horário, duração, valor) e cancelar mantendo o histórico.
@@ -32,6 +33,7 @@ O login usa um cliente OAuth do tipo **Android** no Google Cloud, ligado ao paco
 ```
 app/src/main/java/br/com/salao/agenda/
   backup/     planilha Google: formato das abas, cliente HTTP do Sheets, login e backup diário
+  contatos/   leitura dos contatos do celular para importar clientes
   data/       entidades, DAO, banco Room, migrações e SalaoRepository (regras de negócio)
   domain/     dinheiro (centavos), horários e erros de regra de negócio
   lembretes/  alarmes e notificações dos atendimentos

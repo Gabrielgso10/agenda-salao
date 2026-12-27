@@ -4,7 +4,9 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import br.com.salao.agenda.data.Cliente
+import br.com.salao.agenda.data.NovaCliente
 import br.com.salao.agenda.data.PedidoResumo
+import br.com.salao.agenda.data.ResultadoImportacao
 import br.com.salao.agenda.data.SalaoRepository
 import br.com.salao.agenda.data.Pagamento
 import br.com.salao.agenda.data.Parcela
@@ -12,6 +14,7 @@ import br.com.salao.agenda.data.Servico
 import br.com.salao.agenda.domain.Dinheiro
 import br.com.salao.agenda.domain.Horarios
 import br.com.salao.agenda.domain.RegraNegocioException
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -61,6 +64,35 @@ class SalaoViewModel(private val repo: SalaoRepository) : ViewModel() {
 
     fun cadastrarCliente(nome: String, telefone: String, aoConcluir: () -> Unit) =
         executar("Cliente cadastrada.", aoConcluir) { repo.cadastrarCliente(nome, telefone) }
+
+    /** [aoTerminar] recebe se deu certo, para a tela fechar ou liberar uma nova tentativa. */
+    fun importarClientes(novas: List<NovaCliente>, aoTerminar: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            try {
+                val r = repo.importarClientes(novas)
+                aoTerminar(true)
+                _mensagens.send(resumoDaImportacao(r))
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                if (e !is RegraNegocioException) Log.e("SalaoViewModel", "Falha ao importar contatos", e)
+                aoTerminar(false)
+                _mensagens.send((e as? RegraNegocioException)?.message ?: "Não foi possível importar. Tente de novo.")
+            }
+        }
+    }
+
+    private fun resumoDaImportacao(r: ResultadoImportacao): String {
+        val novas = when (r.cadastradas) {
+            0 -> "Nenhuma cliente nova."
+            1 -> "1 cliente importada."
+            else -> "${r.cadastradas} clientes importadas."
+        }
+        return when (r.repetidas) {
+            0 -> novas
+            1 -> "$novas 1 já estava cadastrada."
+            else -> "$novas ${r.repetidas} já estavam cadastradas."
+        }
+    }
 
     fun editarCliente(id: Long, nome: String, telefone: String, aoConcluir: () -> Unit) =
         executar("Cliente atualizada.", aoConcluir) { repo.editarCliente(id, nome, telefone) }

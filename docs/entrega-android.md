@@ -22,6 +22,7 @@ O Android não é a via de recuperação da agenda. O manifesto desativa o backu
 - [ ] Abrir, bloquear, desbloquear e reiniciar. Permitir e negar notificações em Android 13 ou mais recente. A agenda deve continuar acessível.
 - [ ] Cadastrar cliente e serviço fictícios. Marcar dois horários, rejeitar uma sobreposição, reagendar e cancelar. Verificar substituição e cancelamento dos lembretes e privacidade na tela bloqueada.
 - [ ] Em atendimento de R$ 100,00 registrar R$ 20,00 e parcelar o saldo em três vezes. Conferir R$ 26,68, R$ 26,66 e R$ 26,66 e o fechamento do mês.
+- [ ] Em Clientes, tocar em **Importar dos contatos**. Recusar a permissão e conferir a explicação; depois permitir. Escolher contatos com um número, com vários e sem DDD. Conferir nome e telefone no cadastro, o botão do WhatsApp e, ao importar de novo, a marca **Já cadastrada**.
 - [ ] Atualizar uma instalação de teste mais antiga e comparar clientes, serviços, atendimentos, pagamentos e saldo. Verificar reagendamento após reiniciar.
 - [ ] Executar os 15 passos do [roteiro Google](roteiro-backup-google.md) com duas instalações release de teste. Conferir também se o backup diário funciona com internet e bateria suficiente.
 - [ ] Confirmar revisão cruzada, testes, lint e geração de APK no CI do commit escolhido antes de integrar.
