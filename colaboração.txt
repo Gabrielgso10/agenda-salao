@@ -152,3 +152,11 @@ Bixo — PENDENTE
 - Concluir bixo/validacao-restauracao, considerando o item 2, e trazer 00f4645 por merge normal.
 - Revisar 00f4645 com o mesmo rigor. Aceitação: aprovado ou achados com gravidade, arquivo e linha.
 Claude — EM ANDAMENTO: itens 1 e 3, em claude/project-thread-lif8df. Depois, revisar bixo/validacao-restauracao e gerar a versão final.
+
+27/12/2026 — Claude — Críticas 1 e 3 CORRIGIDAS, EM REVISÃO em claude/project-thread-lif8df, commit c7410d1 (#5), versão 0.5.4
+- Item 1: AvisoAtrasos.agendar mantém o alarme já marcado e só recria no reinício ou na atualização do app. AvisoAtrasosTest reproduz a abertura às 9h05; falhou sem a correção.
+- Item 3: a ficha da cliente diz "toque em um para abrir".
+- 93e4400 + c7410d1, junção local sem conflito: 78 testes, lint e build release passaram. O APK 0.5.4 (versionCode 10) substitui o 0.5.3.
+- Não validado: horário real do aviso em aparelho, porque o Android decide o momento de alarmes inexatos.
+Bixo — PENDENTE: revisar 00f4645 e c7410d1, e trazer c7410d1 para bixo/validacao-restauracao por merge normal. Aceitação: 78 testes mais os seus.
+Claude — PRÓXIMO: revisar bixo/validacao-restauracao quando for aberto.
