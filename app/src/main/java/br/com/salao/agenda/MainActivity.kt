@@ -1,5 +1,6 @@
 package br.com.salao.agenda
 
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -34,6 +35,8 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // A miniatura dos apps recentes não mostra clientes nem valores; prints normais continuam liberados.
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
         setContent {
             TemaSalao {
                 val estado by bloqueio.estado.collectAsStateWithLifecycle()

@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -66,6 +67,9 @@ fun abrirWhatsApp(context: Context, vm: SalaoViewModel, link: String) {
 fun PedidoDialog(vm: SalaoViewModel, p: PedidoResumo, aoEditar: (() -> Unit)?, aoFechar: () -> Unit) {
     val context = LocalContext.current
     val todasParcelas by vm.parcelas.collectAsStateWithLifecycle()
+    val todosPagamentos by vm.pagamentos.collectAsStateWithLifecycle()
+    val pagamentos = todosPagamentos.filter { it.agendamentoId == p.id }
+    var desfazerId by rememberSaveable { mutableStateOf<Long?>(null) }
     val situacoes = Financeiro.situacoes(todasParcelas.filter { it.agendamentoId == p.id }, p.recebido, LocalDate.now())
     var pagar by rememberSaveable { mutableStateOf(false) }
     var excluir by rememberSaveable { mutableStateOf(false) }
@@ -88,6 +92,19 @@ fun PedidoDialog(vm: SalaoViewModel, p: PedidoResumo, aoEditar: (() -> Unit)?, a
                 Text("Recebido: ${Dinheiro.formatar(p.recebido)}", color = Verde)
                 Text("A receber: ${Dinheiro.formatar(p.saldo)}", color = Vermelho)
 
+                if (pagamentos.isNotEmpty()) {
+                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                    Text("Pagamentos", fontWeight = FontWeight.Bold)
+                    pagamentos.forEach { pg ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "${LocalDate.parse(pg.data).format(DD_MM_AAAA)} · ${pg.modalidade} · ${Dinheiro.formatar(pg.valorCentavos)}",
+                                Modifier.weight(1f),
+                            )
+                            TextButton(onClick = { desfazerId = pg.id }) { Text("DESFAZER") }
+                        }
+                    }
+                }
                 if (situacoes.isNotEmpty()) {
                     HorizontalDivider(Modifier.padding(vertical = 8.dp))
                     Text("Parcelas", fontWeight = FontWeight.Bold)
@@ -135,6 +152,23 @@ fun PedidoDialog(vm: SalaoViewModel, p: PedidoResumo, aoEditar: (() -> Unit)?, a
 
     if (pagar) PagamentoDialog(vm, p, aoFechar = { pagar = false })
     if (parcelar) ParcelarDialog(vm, p, aoFechar = { parcelar = false })
+
+    pagamentos.firstOrNull { it.id == desfazerId }?.let { pg ->
+        AlertDialog(
+            onDismissRequest = { desfazerId = null },
+            title = { Text("Desfazer pagamento?") },
+            text = {
+                Text(
+                    "O pagamento de ${Dinheiro.formatar(pg.valorCentavos)} (${pg.modalidade}) será apagado e o valor sai do caixa. " +
+                        "Use só para corrigir um lançamento errado."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { vm.desfazerPagamento(pg.id) { desfazerId = null } }) { Text("DESFAZER PAGAMENTO", color = Vermelho) }
+            },
+            dismissButton = { TextButton(onClick = { desfazerId = null }) { Text("VOLTAR") } },
+        )
+    }
 
     if (cancelar) {
         AlertDialog(

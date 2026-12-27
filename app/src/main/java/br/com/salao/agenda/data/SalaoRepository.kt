@@ -201,8 +201,9 @@ class SalaoRepository(
 
     suspend fun registrarPagamento(pedidoId: Long, centavos: Long, modalidade: String): Long = db.withTransaction {
         if (centavos <= 0) throw RegraNegocioException("Informe um valor maior que zero.")
-        val total = dao.valorDoPedido(pedidoId) ?: throw RegraNegocioException("Pedido não encontrado.")
-        val saldo = total - dao.recebidoDoPedido(pedidoId)
+        val pedido = dao.agendamento(pedidoId) ?: throw RegraNegocioException("Pedido não encontrado.")
+        if (pedido.status != StatusAgendamento.ATIVO) throw RegraNegocioException("Pedido cancelado não recebe pagamento.")
+        val saldo = pedido.valorCentavos - dao.recebidoDoPedido(pedidoId)
         if (centavos > saldo) throw RegraNegocioException("O valor é maior que o saldo a receber.")
         dao.inserirPagamento(
             Pagamento(
@@ -213,6 +214,18 @@ class SalaoRepository(
                 chave = UUID.randomUUID().toString(),
             )
         )
+    }
+
+    /**
+     * Apaga um pagamento lançado errado. Se ele foi feito antes do parcelamento, as parcelas deixam de somar
+     * o saldo e são removidas, para a pessoa parcelar de novo.
+     */
+    suspend fun desfazerPagamento(id: Long) = db.withTransaction {
+        val pagamento = dao.pagamento(id) ?: throw RegraNegocioException("Pagamento não encontrado.")
+        val pedidoId = pagamento.agendamentoId
+        dao.apagarPagamento(id)
+        val recebidoAntes = dao.recebidoAntesDasParcelas(pedidoId)
+        if (recebidoAntes != null && dao.recebidoDoPedido(pedidoId) < recebidoAntes) dao.apagarParcelas(pedidoId)
     }
 
     // ---------- Parcelas ----------

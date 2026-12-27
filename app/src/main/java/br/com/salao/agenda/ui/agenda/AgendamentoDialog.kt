@@ -121,7 +121,7 @@ fun AgendamentoDialog(
                     Icon(Icons.Default.CalendarMonth, contentDescription = null)
                     Text("  " + LocalDate.parse(data).format(FORMATO_DIA))
                 }
-                Campo(hora, { hora = it }, "Horário (ex.: 14:30)", KeyboardType.Number)
+                Campo(hora, { hora = it }, "Horário (ex.: 1430 ou 14:30)", KeyboardType.Number)
                 Campo(duracao, { duracao = it }, "Duração em minutos", KeyboardType.Number)
                 Campo(valor, { valor = it }, "Valor (R$)", KeyboardType.Decimal)
             }

@@ -26,12 +26,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.salao.agenda.data.Cliente
-import br.com.salao.agenda.domain.Dinheiro
 import br.com.salao.agenda.ui.SalaoViewModel
 import br.com.salao.agenda.ui.components.Campo
 import br.com.salao.agenda.ui.components.Cartao
@@ -74,9 +74,12 @@ fun ClientesScreen(vm: SalaoViewModel) {
                         Text("${seus.size} pedido(s)")
                         seus.forEach { p ->
                             Text(
-                                "${p.codigo} · ${p.servico} · " +
-                                    if (p.quitado) "PAGO" else "A RECEBER ${Dinheiro.formatar(p.saldo)}",
-                                color = if (p.quitado) Verde else Vermelho,
+                                "${p.codigo} · ${p.servico} · ${p.situacao}",
+                                color = when {
+                                    p.cancelado -> Color.Unspecified
+                                    p.quitado -> Verde
+                                    else -> Vermelho
+                                },
                             )
                         }
                         Row {

@@ -112,6 +112,9 @@ class SalaoViewModel(private val repo: SalaoRepository) : ViewModel() {
         executar("Pagamento registrado.", aoConcluir) { repo.registrarPagamento(pedidoId, centavos, modalidade) }
     }
 
+    fun desfazerPagamento(id: Long, aoConcluir: () -> Unit) =
+        executar("Pagamento desfeito.", aoConcluir) { repo.desfazerPagamento(id) }
+
     fun excluirPedido(id: Long, aoConcluir: () -> Unit) =
         executar("Agendamento excluído.", aoConcluir) { repo.excluirPedido(id) }
 

@@ -1,0 +1,54 @@
+package br.com.salao.agenda.ui
+
+import android.content.Context
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import br.com.salao.agenda.data.SalaoDatabase
+import br.com.salao.agenda.data.SalaoRepository
+import br.com.salao.agenda.ui.pedido.PedidoDialog
+import java.time.LocalDate
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class PedidoDialogTest {
+    @get:Rule val compose = createComposeRule()
+    private val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), SalaoDatabase::class.java)
+        .allowMainThreadQueries().build()
+    private val repo = SalaoRepository(db)
+
+    @After fun fechar() = db.close()
+
+    @Test fun desfazPagamentoSoDepoisDeConfirmar() {
+        val pedido = runBlocking {
+            val cli = repo.cadastrarCliente("Ana", "")
+            val id = repo.agendar(cli, "Escova", LocalDate.now().toString(), "10:00", 60, 8000)
+            repo.registrarPagamento(id, 3000, "Pix")
+            repo.pedidos.first().single()
+        }
+        val vm = SalaoViewModel(repo)
+        compose.setContent { PedidoDialog(vm, pedido, aoEditar = null, aoFechar = {}) }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("DESFAZER").fetchSemanticsNodes().isNotEmpty() }
+
+        compose.onNodeWithText("DESFAZER").performScrollTo().performClick()
+        compose.onNodeWithText("Desfazer pagamento?").assertIsDisplayed()
+        assertEquals(1, runBlocking { repo.pagamentos.first() }.size)
+
+        compose.onNodeWithText("DESFAZER PAGAMENTO").performClick()
+        compose.waitUntil(5_000) { runBlocking { repo.pagamentos.first() }.isEmpty() }
+    }
+}

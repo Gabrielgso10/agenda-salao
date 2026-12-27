@@ -5,6 +5,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import br.com.salao.agenda.domain.Dinheiro
 
 @Entity(tableName = "clientes")
 data class Cliente(
@@ -138,5 +139,10 @@ data class PedidoResumo(
     /** Agendamento cancelado não tem mais nada a receber. */
     val saldo: Long get() = if (cancelado) 0 else (valorCentavos - recebido).coerceAtLeast(0)
     val quitado: Boolean get() = saldo == 0L
+    val situacao: String get() = when {
+        cancelado -> "CANCELADO"
+        quitado -> "PAGO"
+        else -> "A RECEBER ${Dinheiro.formatar(saldo)}"
+    }
     val codigo: String get() = "PED-" + id.toString().padStart(3, '0')
 }

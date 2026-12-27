@@ -15,6 +15,13 @@ class WhatsAppTest {
         assertNull(WhatsApp.numeroInternacional(""))
     }
 
+    @Test fun concordaComODiaDaSemana() {
+        fun msg(data: String) = WhatsApp.mensagemConfirmacao("Ana", "Escova", data, "10:00")
+        assertTrue(msg("2026-12-18").contains("na sexta-feira, 18/12"))
+        assertTrue(msg("2026-12-19").contains("no sábado, 19/12"))
+        assertTrue(msg("2026-12-20").contains("no domingo, 20/12"))
+    }
+
     @Test fun mensagemELink() {
         val msg = WhatsApp.mensagemConfirmacao("Ana Souza", "Escova", "2026-12-18", "10:00")
         assertTrue(msg.startsWith("Olá, Ana!"))

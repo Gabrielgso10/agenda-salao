@@ -1,6 +1,7 @@
 package br.com.salao.agenda.domain
 
 import java.net.URLEncoder
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -21,8 +22,10 @@ object WhatsApp {
 
     fun mensagemConfirmacao(nomeCliente: String, servico: String, data: String, hora: String): String {
         val primeiroNome = nomeCliente.trim().substringBefore(' ')
-        val dia = LocalDate.parse(data).format(formatoData)
-        return "Olá, $primeiroNome! Passando para confirmar seu horário de $servico na $dia, às $hora. " +
+        val dataDia = LocalDate.parse(data)
+        val artigo = if (dataDia.dayOfWeek == DayOfWeek.SATURDAY || dataDia.dayOfWeek == DayOfWeek.SUNDAY) "no" else "na"
+        val dia = dataDia.format(formatoData)
+        return "Olá, $primeiroNome! Passando para confirmar seu horário de $servico $artigo $dia, às $hora. " +
             "Podemos confirmar? 😊"
     }
 

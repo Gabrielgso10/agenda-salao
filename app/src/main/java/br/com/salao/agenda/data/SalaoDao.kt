@@ -59,15 +59,21 @@ interface SalaoDao {
     @Query("SELECT * FROM agendamentos WHERE data >= :data AND status = 'ATIVO'")
     suspend fun agendamentosAtivosDesde(data: String): List<Agendamento>
 
-    @Query("SELECT valorCentavos FROM agendamentos WHERE id = :id")
-    suspend fun valorDoPedido(id: Long): Long?
-
     @Query("DELETE FROM agendamentos WHERE id = :id")
     suspend fun apagarAgendamento(id: Long)
 
     // Pagamentos
     @Insert
     suspend fun inserirPagamento(pagamento: Pagamento): Long
+
+    @Query("SELECT * FROM pagamentos WHERE id = :id")
+    suspend fun pagamento(id: Long): Pagamento?
+
+    @Query("DELETE FROM pagamentos WHERE id = :id")
+    suspend fun apagarPagamento(id: Long)
+
+    @Query("SELECT MAX(recebidoAntes) FROM parcelas WHERE agendamentoId = :agendamentoId")
+    suspend fun recebidoAntesDasParcelas(agendamentoId: Long): Long?
 
     @Query("SELECT COALESCE(SUM(valorCentavos), 0) FROM pagamentos WHERE agendamentoId = :id")
     suspend fun recebidoDoPedido(id: Long): Long

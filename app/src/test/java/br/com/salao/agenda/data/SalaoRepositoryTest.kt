@@ -64,6 +64,36 @@ class SalaoRepositoryTest {
         assertEquals(2, repo.pedidos.first().size)
     }
 
+    @Test fun desfazPagamentoErrado() = runTest {
+        val cli = repo.cadastrarCliente("Ana", "")
+        val pedido = repo.agendar(cli, "Escova", dia, "10:00", 60, 8000)
+        val errado = repo.registrarPagamento(pedido, 3000, "Pix")
+        repo.registrarPagamento(pedido, 1000, "Dinheiro")
+        repo.desfazerPagamento(errado)
+        assertEquals(1000L, repo.pedidos.first().single().recebido)
+        falha { repo.desfazerPagamento(errado) }
+    }
+
+    @Test fun desfazerPagamentoAnteriorAsParcelasRemoveOParcelamento() = runTest {
+        val cli = repo.cadastrarCliente("Ana", "")
+        val pedido = repo.agendar(cli, "Escova", dia, "10:00", 60, 8000)
+        val entrada = repo.registrarPagamento(pedido, 2000, "Pix")
+        repo.parcelar(pedido, 2, "2027-01-18")
+        val parcela = repo.registrarPagamento(pedido, 3000, "Pix")
+        repo.desfazerPagamento(parcela)
+        assertEquals(2, repo.parcelas.first().size) // as parcelas continuam valendo
+        repo.desfazerPagamento(entrada)
+        assertTrue(repo.parcelas.first().isEmpty()) // não somariam mais o saldo
+    }
+
+    @Test fun pedidoCanceladoNaoRecebeNemApareceComoPago() = runTest {
+        val cli = repo.cadastrarCliente("Ana", "")
+        val pedido = repo.agendar(cli, "Escova", dia, "10:00", 60, 8000)
+        repo.cancelarAgendamento(pedido)
+        falha { repo.registrarPagamento(pedido, 1000, "Pix") }
+        assertEquals("CANCELADO", repo.pedidos.first().single().situacao)
+    }
+
     @Test fun pagamentoParcialEQuitacao() = runTest {
         val cli = repo.cadastrarCliente("Ana", "")
         val pedido = repo.agendar(cli, "Escova", dia, "10:00", 60, 8000)

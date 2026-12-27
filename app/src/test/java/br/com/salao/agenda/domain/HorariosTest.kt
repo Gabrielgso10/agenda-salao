@@ -17,6 +17,16 @@ class HorariosTest {
         assertNull(Horarios.normalizar("abc"))
     }
 
+    /** O teclado numérico do celular não tem dois-pontos. */
+    @Test fun aceitaHorarioSoComDigitos() {
+        assertEquals("14:30", Horarios.normalizar("1430"))
+        assertEquals("09:30", Horarios.normalizar("930"))
+        assertEquals("09:05", Horarios.normalizar("0905"))
+        assertNull(Horarios.normalizar("2560"))
+        assertNull(Horarios.normalizar("975"))
+        assertNull(Horarios.normalizar("-930"))
+    }
+
     @Test fun detectaSobreposicao() {
         // 10:00-11:00 x 10:30-11:00
         assertTrue(Horarios.sobrepoe(600, 60, 630, 30))
