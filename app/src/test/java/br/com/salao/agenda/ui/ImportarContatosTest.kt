@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.core.app.ActivityOptionsCompat
+import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import br.com.salao.agenda.data.SalaoDatabase
@@ -32,6 +33,7 @@ import br.com.salao.agenda.data.SalaoRepository
 import br.com.salao.agenda.ui.clientes.ClientesScreen
 import br.com.salao.agenda.ui.components.ComPalco
 import br.com.salao.agenda.ui.theme.TemaSalao
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -54,12 +56,15 @@ class ImportarContatosTest {
     private val db = Room.inMemoryDatabaseBuilder(app as Context, SalaoDatabase::class.java).allowMainThreadQueries().build()
     private val repo = SalaoRepository(db)
 
-    @After fun fechar() = db.close()
+    private val vm by lazy { SalaoViewModel(repo) }
+
+    // Só encerra as consultas: fechar o banco com uma em andamento faria o teste seguinte falhar.
+    @After fun encerrar() = vm.viewModelScope.cancel()
 
     private fun abrir(vararg contatos: Triple<Long, String, String>) {
         shadowOf(app).grantPermissions(Manifest.permission.READ_CONTACTS)
         ShadowContentResolver.registerProviderInternal(ContactsContract.AUTHORITY, ContatosFalsos(contatos.toList()))
-        compose.setContent { TemaSalao { ComPalco { ClientesScreen(SalaoViewModel(repo)) } } }
+        compose.setContent { TemaSalao { ComPalco { ClientesScreen(vm) } } }
         esperar("Importar dos contatos")
         compose.onNodeWithText("Importar dos contatos").performClick()
     }
@@ -169,7 +174,7 @@ class ImportarContatosTest {
     @Test fun falhaDaAgendaNaoFechaOApp() {
         shadowOf(app).grantPermissions(Manifest.permission.READ_CONTACTS)
         ShadowContentResolver.registerProviderInternal(ContactsContract.AUTHORITY, ContatosFalsos(null))
-        compose.setContent { TemaSalao { ComPalco { ClientesScreen(SalaoViewModel(repo)) } } }
+        compose.setContent { TemaSalao { ComPalco { ClientesScreen(vm) } } }
         esperar("Importar dos contatos")
         compose.onNodeWithText("Importar dos contatos").performClick()
         esperar("Não foi possível ler os contatos")
@@ -189,7 +194,7 @@ class ImportarContatosTest {
         }
         compose.setContent {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides recusa) {
-                TemaSalao { ComPalco { ClientesScreen(SalaoViewModel(repo)) } }
+                TemaSalao { ComPalco { ClientesScreen(vm) } }
             }
         }
         esperar("Importar dos contatos")

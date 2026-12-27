@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import br.com.salao.agenda.data.SalaoDatabase
@@ -14,6 +15,7 @@ import br.com.salao.agenda.data.SalaoRepository
 import br.com.salao.agenda.ui.clientes.ClientesScreen
 import br.com.salao.agenda.ui.components.ComPalco
 import br.com.salao.agenda.ui.theme.TemaSalao
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -31,7 +33,10 @@ class ClientesScreenTest {
         .allowMainThreadQueries().build()
     private val repo = SalaoRepository(db)
 
-    @After fun fechar() = db.close()
+    private val vm by lazy { SalaoViewModel(repo) }
+
+    // Só encerra as consultas: fechar o banco com uma em andamento faria o teste seguinte falhar.
+    @After fun encerrar() = vm.viewModelScope.cancel()
 
     /** Um pedido cancelado não aparece na agenda nem no financeiro: a ficha da cliente é o caminho até ele. */
     @Test fun abrePedidoCanceladoPelaCliente() {
@@ -41,7 +46,7 @@ class ClientesScreenTest {
             repo.registrarPagamento(id, 3000, "Pix")
             repo.cancelarAgendamento(id)
         }
-        compose.setContent { TemaSalao { ComPalco { ClientesScreen(SalaoViewModel(repo)) } } }
+        compose.setContent { TemaSalao { ComPalco { ClientesScreen(vm) } } }
         esperar("Ana")
         compose.onNodeWithText("Ana").performClick()
         esperar("18/12/2026 · PED-001")
@@ -60,7 +65,7 @@ class ClientesScreenTest {
             val cli = repo.cadastrarCliente("Ana", "")
             (10..14).forEach { repo.agendar(cli, "Escova", "2026-12-$it", "10:00", 60, 8000) }
         }
-        compose.setContent { TemaSalao { ComPalco { ClientesScreen(SalaoViewModel(repo)) } } }
+        compose.setContent { TemaSalao { ComPalco { ClientesScreen(vm) } } }
         esperar("Ana")
         compose.onNodeWithText("Ana").performClick()
         esperar("Ver todos os 5 pedidos")

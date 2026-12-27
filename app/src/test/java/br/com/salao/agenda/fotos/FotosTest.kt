@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.core.app.ActivityOptionsCompat
+import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import br.com.salao.agenda.contatos.Contato
@@ -35,6 +36,7 @@ import br.com.salao.agenda.ui.components.ComPalco
 import br.com.salao.agenda.ui.theme.TemaSalao
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -63,7 +65,10 @@ class FotosTest {
     private val repo = SalaoRepository(db, fotos = fotos)
     private val pasta = File(app.filesDir, "fotos")
 
-    @After fun fechar() = db.close()
+    private val vm by lazy { SalaoViewModel(repo) }
+
+    // Só encerra as consultas: fechar o banco com uma em andamento faria o teste seguinte falhar.
+    @After fun encerrar() = vm.viewModelScope.cancel()
 
     /** Metade de cima vermelha, metade de baixo azul. */
     private fun imagem(largura: Int, altura: Int, orientacao: Int? = null): String {
@@ -226,7 +231,7 @@ class FotosTest {
         ShadowContentResolver.registerProviderInternal(
             ContactsContract.AUTHORITY, ContatosFalsos(listOf(Triple(1L, "Ana", "11 98765-0001")), mapOf(1L to imagem(50, 50))),
         )
-        compose.setContent { TemaSalao { ComPalco { ClientesScreen(SalaoViewModel(repo)) } } }
+        compose.setContent { TemaSalao { ComPalco { ClientesScreen(vm) } } }
         esperarFoto()
     }
 
@@ -242,7 +247,7 @@ class FotosTest {
         runBlocking { repo.cadastrarCliente("Ana", "") }
         compose.setContent {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides galeria) {
-                TemaSalao { ComPalco { ClientesScreen(SalaoViewModel(repo)) } }
+                TemaSalao { ComPalco { ClientesScreen(vm) } }
             }
         }
         esperar("Ana")
