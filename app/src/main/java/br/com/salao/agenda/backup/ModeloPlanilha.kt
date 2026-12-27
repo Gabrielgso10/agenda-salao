@@ -11,6 +11,7 @@ import br.com.salao.agenda.domain.Dinheiro
 import br.com.salao.agenda.domain.RegraNegocioException
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.format.DateTimeParseException
 
 typealias Linha = List<Any?>
 
@@ -47,30 +48,36 @@ object ModeloPlanilha {
             listOf("aviso", "Backup do app Agenda do Salão. Não edite à mão: a restauração confere cada coluna."),
         ),
         ABA_CLIENTES to listOf(CAB_CLIENTES) + d.clientes.map {
-            listOf(it.id, it.nome, it.telefone, it.observacoes, it.cor, it.cadastradoEm)
+            linha(it.id, it.nome, it.telefone, it.observacoes, it.cor, it.cadastradoEm)
         },
         ABA_SERVICOS to listOf(CAB_SERVICOS) + d.servicos.map {
-            listOf(it.id, it.nome, it.duracaoMin, it.valorCentavos, if (it.ativo) 1 else 0, Dinheiro.formatar(it.valorCentavos))
+            linha(it.id, it.nome, it.duracaoMin, it.valorCentavos, if (it.ativo) 1 else 0, Dinheiro.formatar(it.valorCentavos))
         },
         ABA_AGENDAMENTOS to listOf(CAB_AGENDAMENTOS) + d.agendamentos.map {
-            listOf(
+            linha(
                 it.id, it.clienteId, it.servico, it.data, it.hora, it.duracaoMin, it.valorCentavos, it.observacoes, it.status,
                 it.servicoId ?: "", Dinheiro.formatar(it.valorCentavos),
             )
         },
         ABA_PAGAMENTOS to listOf(CAB_PAGAMENTOS) + d.pagamentos.map {
-            listOf(it.id, it.agendamentoId, it.valorCentavos, it.modalidade, it.data, it.chave, Dinheiro.formatar(it.valorCentavos))
+            linha(it.id, it.agendamentoId, it.valorCentavos, it.modalidade, it.data, it.chave, Dinheiro.formatar(it.valorCentavos))
         },
         ABA_PARCELAS to listOf(CAB_PARCELAS) + d.parcelas.map {
-            listOf(it.id, it.agendamentoId, it.numero, it.valorCentavos, it.vencimento, it.recebidoAntes, Dinheiro.formatar(it.valorCentavos))
+            linha(it.id, it.agendamentoId, it.numero, it.valorCentavos, it.vencimento, it.recebidoAntes, Dinheiro.formatar(it.valorCentavos))
         },
     )
 
+    // O Sheets usa ponto flutuante. Guarde inteiros grandes como texto literal.
+    private fun linha(vararg valores: Any?): Linha =
+        valores.map { if (it is Long && it > MAX_EXATO) it.toString() else it }
+
+    private const val MAX_EXATO = 9_007_199_254_740_991L
+
     fun dasAbas(abas: Map<String, List<Linha>>): DadosBackup {
         val info = abas[ABA_INFO].orEmpty().drop(1).associate { texto(it, 0) to it.getOrNull(1) }
-        val formato = info["formato"]?.let(::numero)
+        val formato = inteiro(info["formato"])
             ?: throw RegraNegocioException("A planilha não parece ser um backup do app.")
-        if (!formato.isFinite() || formato < 1 || formato % 1.0 != 0.0) {
+        if (formato < 1) {
             throw RegraNegocioException("Versão de backup inválida.")
         }
         if (formato > VERSAO_FORMATO) throw RegraNegocioException("Este backup é de uma versão mais nova do app. Atualize o app primeiro.")
@@ -80,12 +87,12 @@ object ModeloPlanilha {
                 Cliente(longo(l, 0), texto(l, 1), texto(l, 2), texto(l, 3), texto(l, 4), texto(l, 5))
             },
             servicos = linhas(abas, ABA_SERVICOS, CAB_SERVICOS) { l ->
-                Servico(longo(l, 0), texto(l, 1), longo(l, 2).toInt(), longo(l, 3), longo(l, 4) != 0L)
+                Servico(longo(l, 0), texto(l, 1), duracao(l, 2), longo(l, 3), longo(l, 4, 0L..1L) == 1L)
             },
             agendamentos = linhas(abas, ABA_AGENDAMENTOS, CAB_AGENDAMENTOS) { l ->
                 Agendamento(
                     id = longo(l, 0), clienteId = longo(l, 1), servico = texto(l, 2), data = data(l, 3), hora = hora(l, 4),
-                    duracaoMin = longo(l, 5).toInt(), valorCentavos = longo(l, 6), observacoes = texto(l, 7), status = status(l, 8),
+                    duracaoMin = duracao(l, 5), valorCentavos = longo(l, 6), observacoes = texto(l, 7), status = status(l, 8),
                     servicoId = longoOuNulo(l, 9),
                 )
             },
@@ -93,9 +100,9 @@ object ModeloPlanilha {
                 Pagamento(longo(l, 0), longo(l, 1), longo(l, 2), texto(l, 3), data(l, 4), texto(l, 5))
             },
             parcelas = linhas(abas, ABA_PARCELAS, CAB_PARCELAS) { l ->
-                Parcela(longo(l, 0), longo(l, 1), longo(l, 2).toInt(), longo(l, 3), data(l, 4), longo(l, 5))
+                Parcela(longo(l, 0), longo(l, 1), longo(l, 2, 1L..24L).toInt(), longo(l, 3), data(l, 4), longo(l, 5, 0L..Long.MAX_VALUE))
             },
-        )
+        ).also { it.validarIntegridade() }
     }
 
     private fun <T> linhas(abas: Map<String, List<Linha>>, aba: String, cabecalho: List<String>, ler: (Linha) -> T): List<T> {
@@ -104,7 +111,8 @@ object ModeloPlanilha {
         if (cab == null || cab.take(cabecalho.size) != cabecalho) {
             throw RegraNegocioException("As colunas da aba $aba foram alteradas. Restauração cancelada para não corromper os dados.")
         }
-        return todas.drop(1).filter { linha -> linha.any { it != null && it.toString().isNotBlank() } }.mapIndexed { i, l ->
+        return todas.drop(1).mapIndexedNotNull { i, l ->
+            if (l.all { it == null || it.toString().isBlank() }) return@mapIndexedNotNull null
             try {
                 ler(l)
             } catch (e: RegraNegocioException) {
@@ -114,29 +122,35 @@ object ModeloPlanilha {
     }
 
     private fun texto(l: Linha, i: Int): String = l.getOrNull(i)?.let { v ->
-        if (v is Number) numero(v)?.let { n -> if (n == Math.floor(n)) n.toLong().toString() else v.toString() } ?: v.toString()
-        else v.toString()
+        if (v is Number) inteiro(v)?.toString() ?: v.toString() else v.toString()
     } ?: ""
 
-    private fun numero(v: Any?): Double? = when (v) {
-        is Number -> v.toDouble()
-        is String -> v.trim().toDoubleOrNull()
-        else -> null
+    private fun inteiro(v: Any?): Long? {
+        if (v == null || v is Boolean) return null
+        if (v is Double && (!v.isFinite() || kotlin.math.abs(v) > MAX_EXATO)) return null
+        return try {
+            v.toString().trim().toBigDecimalOrNull()?.longValueExact()
+        } catch (_: ArithmeticException) {
+            null
+        }
     }
 
-    private fun longo(l: Linha, i: Int): Long {
-        val n = numero(l.getOrNull(i)) ?: throw RegraNegocioException("valor numérico inválido na coluna ${i + 1}.")
-        if (n != Math.floor(n)) throw RegraNegocioException("valor com casas decimais na coluna ${i + 1}.")
-        return n.toLong()
-    }
+    private fun longo(l: Linha, i: Int, faixa: LongRange = 1L..Long.MAX_VALUE): Long =
+        inteiro(l.getOrNull(i))?.takeIf { it in faixa }
+            ?: throw RegraNegocioException("inteiro inválido ou fora dos limites na coluna ${i + 1}.")
+
+    private fun duracao(l: Linha, i: Int) = longo(l, i, 5L..720L).toInt()
 
     /** As telas fazem LocalDate.parse direto; uma data fora do padrão fecharia o app depois da restauração. */
     private fun data(l: Linha, i: Int): String = texto(l, i).also {
         if (runCatching { LocalDate.parse(it) }.isFailure) throw RegraNegocioException("data inválida na coluna ${i + 1}.")
     }
 
-    private fun hora(l: Linha, i: Int): String = texto(l, i).also {
-        if (runCatching { LocalTime.parse(it) }.isFailure) throw RegraNegocioException("horário inválido na coluna ${i + 1}.")
+    // A versão 0.1 aceitava segundos. A agenda atual trabalha com minutos, sem arredondar.
+    private fun hora(l: Linha, i: Int): String = try {
+        LocalTime.parse(texto(l, i)).withSecond(0).withNano(0).toString()
+    } catch (_: DateTimeParseException) {
+        throw RegraNegocioException("horário inválido na coluna ${i + 1}.")
     }
 
     private fun status(l: Linha, i: Int): String = texto(l, i).also {

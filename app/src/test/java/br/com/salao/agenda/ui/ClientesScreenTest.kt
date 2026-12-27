@@ -11,6 +11,7 @@ import androidx.test.core.app.ApplicationProvider
 import br.com.salao.agenda.data.SalaoDatabase
 import br.com.salao.agenda.data.SalaoRepository
 import br.com.salao.agenda.ui.clientes.ClientesScreen
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Rule
@@ -42,6 +43,11 @@ class ClientesScreenTest {
         compose.onNodeWithText("PED-001 · 18/12/2026 · Escova · CANCELADO").performClick()
         esperar("DESFAZER")
         compose.onNodeWithText("PED-001 · CANCELADO").assertIsDisplayed()
+        compose.onNodeWithText("DESFAZER").performClick()
+        esperar("DESFAZER PAGAMENTO")
+        compose.onNodeWithText("DESFAZER PAGAMENTO").performClick()
+        compose.waitUntil(5000) { runBlocking { repo.pagamentos.first() }.isEmpty() }
+        org.junit.Assert.assertTrue(runBlocking { repo.pedidos.first().single().cancelado })
     }
 
     @Test fun mostraOsTresPedidosMaisRecentesAtePedirTodos() {

@@ -120,4 +120,34 @@ class BackupServiceTest {
         assertTrue(erro != null)
         assertEquals(antes, destino.exportar())
     }
+
+    @Test fun rejeitaInconsistenciasAntesDeSubstituirBancoEPermiteRecuperacao() = runTest {
+        val (_, origem) = novoRepo()
+        popular(origem)
+        val dados = origem.exportar()
+        val (_, destino) = novoRepo()
+        destino.cadastrarCliente("Cliente de teste", "")
+        val antes = destino.exportar()
+        val api = PlanilhaFalsa()
+        val id = api.criar("teste", ModeloPlanilha.ABAS)
+        val servico = BackupService(destino, "0.5.4")
+        val pagamento = dados.pagamentos.single()
+        val pedido = dados.agendamentos.single()
+        for (invalido in listOf(
+            dados.copy(pagamentos = listOf(pagamento.copy(valorCentavos = -1))),
+            dados.copy(pagamentos = listOf(pagamento.copy(valorCentavos = pedido.valorCentavos + 1))),
+            dados.copy(parcelas = dados.parcelas.dropLast(1)),
+            dados.copy(parcelas = dados.parcelas.map { it.copy(recebidoAntes = 0) }),
+            dados.copy(agendamentos = listOf(pedido.copy(status = "CANCELADO"))),
+            dados.copy(agendamentos = listOf(pedido.copy(servicoId = 999))),
+        )) {
+            api.substituir(id, ModeloPlanilha.paraAbas(invalido, "t", "v"))
+            val erro = runCatching { servico.restaurar(api, id) }.exceptionOrNull()
+            assertEquals(antes, destino.exportar())
+            assertTrue(erro is br.com.salao.agenda.domain.RegraNegocioException)
+        }
+        api.substituir(id, ModeloPlanilha.paraAbas(dados, "t", "v"))
+        servico.restaurar(api, id)
+        assertEquals(dados, destino.exportar())
+    }
 }

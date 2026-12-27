@@ -93,4 +93,10 @@ class FinanceiroTest {
         assertEquals(listOf(0, 0), Financeiro.porcentagens(listOf(0, 0)))
         assertEquals(emptyList<Int>(), Financeiro.porcentagens(emptyList()))
     }
+
+    @Test fun porcentagensNaoEstouramNaSomaOuNaMultiplicacao() {
+        assertEquals(listOf(100), Financeiro.porcentagens(listOf(Long.MAX_VALUE)))
+        assertEquals(listOf(50, 50), Financeiro.porcentagens(listOf(Long.MAX_VALUE, Long.MAX_VALUE)))
+        assertEquals(listOf(0, 100), Financeiro.porcentagens(listOf(1L, Long.MAX_VALUE - 1)))
+    }
 }

@@ -33,4 +33,14 @@ class AvisoAtrasosTest {
         AvisoAtrasos.agendar(app, recriar = true, agora = LocalDateTime.parse("2026-12-18T09:05"))
         assertEquals(listOf(ms("2026-12-19T09:00")), disparos())
     }
+
+    @Test fun reabrirVariasVezesDepoisDasNovePreservaUmUnicoAlarmeDiario() {
+        AvisoAtrasos.agendar(app, recriar = true, agora = LocalDateTime.parse("2026-12-31T08:59"))
+        for (hora in listOf("09:00", "09:05", "09:30")) {
+            AvisoAtrasos.agendar(app, agora = LocalDateTime.parse("2026-12-31T$hora"))
+        }
+        assertEquals(listOf(ms("2026-12-31T09:00")), disparos())
+        AvisoAtrasos.agendar(app, recriar = true, agora = LocalDateTime.parse("2026-12-31T09:30"))
+        assertEquals(listOf(ms("2027-01-01T09:00")), disparos())
+    }
 }

@@ -3,6 +3,7 @@ package br.com.salao.agenda.domain
 import br.com.salao.agenda.data.Pagamento
 import br.com.salao.agenda.data.Parcela
 import br.com.salao.agenda.data.PedidoResumo
+import java.math.BigInteger
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -102,10 +103,13 @@ object Financeiro {
 
     /** Porcentagens inteiras que somam 100: os pontos perdidos no corte vão para as maiores sobras. */
     fun porcentagens(valores: List<Long>): List<Int> {
-        val total = valores.sum()
-        if (total <= 0) return valores.map { 0 }
-        val cortadas = valores.map { (it * 100 / total).toInt() }.toMutableList()
-        valores.indices.sortedByDescending { valores[it] * 100 % total }
+        // A soma e o produto por 100 podem ultrapassar Long mesmo com entradas válidas.
+        val pesos = valores.map { it.toBigInteger() }
+        val total = pesos.fold(BigInteger.ZERO, BigInteger::add)
+        if (total.signum() <= 0) return valores.map { 0 }
+        val partes = pesos.map { (it * 100.toBigInteger()).divideAndRemainder(total) }
+        val cortadas = partes.map { it[0].toInt() }.toMutableList()
+        partes.indices.sortedByDescending { partes[it][1] }
             .take(100 - cortadas.sum()).forEach { cortadas[it]++ }
         return cortadas
     }

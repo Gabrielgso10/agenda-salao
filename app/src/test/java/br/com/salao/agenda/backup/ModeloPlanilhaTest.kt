@@ -96,4 +96,60 @@ class ModeloPlanilhaTest {
         recusaAoTrocar(ModeloPlanilha.ABA_AGENDAMENTOS, 4, "25:00")
         recusaAoTrocar(ModeloPlanilha.ABA_AGENDAMENTOS, 8, "ativo")
     }
+
+    @Test fun normalizaSegundosDaVersaoInicialSemArredondar() {
+        val pedido = dados.agendamentos.first()
+        for (hora in listOf("10:00:30", "10:00:59.999")) {
+            val antigo = dados.copy(agendamentos = listOf(pedido.copy(hora = hora)))
+            val restaurado = ModeloPlanilha.dasAbas(ModeloPlanilha.paraAbas(antigo, "x", "x"))
+            assertEquals(pedido, restaurado.agendamentos.single())
+        }
+    }
+
+    @Test fun recusaConversaoComEstouroOuArredondamento() {
+        for (v in listOf("9223372036854775808", "1e100", "Infinity", "1.00000000000000001", 9.1e18)) {
+            recusaAoTrocar(ModeloPlanilha.ABA_CLIENTES, 0, v)
+        }
+        recusaAoTrocar(ModeloPlanilha.ABA_SERVICOS, 2, 4294967356L)
+        recusaAoTrocar(ModeloPlanilha.ABA_AGENDAMENTOS, 5, 4294967356L)
+        recusaAoTrocar(ModeloPlanilha.ABA_PARCELAS, 2, 4294967297L)
+    }
+
+    @Test fun recusaValoresForaDasRegrasDoCadastro() {
+        recusaAoTrocar(ModeloPlanilha.ABA_SERVICOS, 3, -1)
+        recusaAoTrocar(ModeloPlanilha.ABA_SERVICOS, 4, 2)
+        recusaAoTrocar(ModeloPlanilha.ABA_AGENDAMENTOS, 6, -1)
+        recusaAoTrocar(ModeloPlanilha.ABA_PAGAMENTOS, 2, -1)
+        recusaAoTrocar(ModeloPlanilha.ABA_PARCELAS, 3, 0)
+        recusaAoTrocar(ModeloPlanilha.ABA_PARCELAS, 5, -1)
+    }
+
+    @Test fun preservaPagamentoHistoricoDePedidoCancelado() {
+        val antigo = dados.copy(pagamentos = dados.pagamentos + Pagamento(2, 2, 2000, "Pix", "2026-12-19", "xyz"))
+        assertEquals(antigo, ModeloPlanilha.dasAbas(comoSheets(ModeloPlanilha.paraAbas(antigo, "x", "x"))))
+    }
+
+    @Test fun preservaCentavosAcimaDaPrecisaoDoSheets() {
+        val pedido = dados.agendamentos.first().copy(valorCentavos = Long.MAX_VALUE)
+        val grande = dados.copy(agendamentos = listOf(pedido), parcelas = emptyList())
+        val abas = comoSheets(ModeloPlanilha.paraAbas(grande, "t", "v"))
+        assertEquals(Long.MAX_VALUE.toString(), abas.getValue("Agendamentos")[1][6])
+        assertEquals(grande, ModeloPlanilha.dasAbas(abas))
+    }
+
+    @Test fun rejeitaTotaisQueEstouramAindaQueCadaPedidoCaibaEmLong() {
+        val pedidos = dados.agendamentos.map { it.copy(valorCentavos = Long.MAX_VALUE) }
+        val abas = ModeloPlanilha.paraAbas(dados.copy(agendamentos = pedidos, parcelas = emptyList()), "t", "v")
+        val erro = runCatching { ModeloPlanilha.dasAbas(abas) }.exceptionOrNull()
+        assertTrue(erro is RegraNegocioException && erro.message!!.contains("total"))
+    }
+
+    @Test fun distingueEntradaInconsistenteDePagamentoPosterior() {
+        val posterior = Pagamento(2, 1, 300, "Pix", "2026-12-19", "xyz")
+        val valido = dados.copy(pagamentos = listOf(posterior) + dados.pagamentos)
+        assertEquals(valido, ModeloPlanilha.dasAbas(ModeloPlanilha.paraAbas(valido, "t", "v")))
+        val parcelas = valido.parcelas.map { it.copy(recebidoAntes = 3100, valorCentavos = 4900) }
+        val abas = ModeloPlanilha.paraAbas(valido.copy(parcelas = parcelas), "t", "v")
+        assertTrue(runCatching { ModeloPlanilha.dasAbas(abas) }.exceptionOrNull() is RegraNegocioException)
+    }
 }

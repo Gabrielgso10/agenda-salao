@@ -1,4 +1,4 @@
-# Verificação da versão 0.5.2
+# Verificação de entrega Android
 
 Aprovar a versão só depois de registrar cada resultado em colaboração.txt na main. Registrar commit, versão, Android e etapa, sem nomes reais, links de planilhas ou tokens.
 
@@ -22,3 +22,10 @@ Aprovar a versão só depois de registrar cada resultado em colaboração.txt na
 Preserve a instalação de origem. Evite envios automáticos simultâneos em dois aparelhos. No destino vazio, escolha **Restaurar backup existente** antes de enviar qualquer dado. Cole o link original do Drive, confira a conta e confirme apenas se puder substituir toda a agenda do destino. Compare os registros e saldos antes de ativar o backup diário em um único aparelho.
 
 Se o acesso expirar, tente de novo e autorize a conta que criou o arquivo. Em caso de recusa, confira as permissões antes de enviar novamente. Se a validação da planilha falhar, preserve a cópia e os dados locais. Confira a aba e a linha indicadas. Refaça o backup somente a partir da instalação íntegra depois de verificar os dados. Não compartilhe o link em chamados.
+
+### Conferir uma restauração antiga ou recusada
+
+- A agenda usa minutos. Um horário antigo como `10:00:30` volta como `10:00`, sem avançar para o minuto seguinte.
+- O app conserva pagamentos históricos em pedidos cancelados. Na ficha da cliente, abra o pedido cancelado e confira o valor. Só use **Desfazer** para corrigir um erro de lançamento. Confirme se o aviso também prevê remover o parcelamento.
+- Se a restauração acusar pagamentos ou parcelas inconsistentes, mantenha a instalação de origem e a planilha original. Compare o total do pedido, a entrada, os pagamentos em ordem de lançamento e a soma das parcelas. Não apague pagamentos para forçar a importação. Se a origem estiver íntegra, gere uma cópia válida a partir dela e tente de novo no destino de teste.
+- Para testar uma falha, use uma planilha descartável criada pelo app. Registre o estado do destino de teste, altere um pagamento para um valor negativo na coluna de centavos e tente restaurar. O destino deve continuar intacto. Refaça o backup na origem de teste e confirme que uma nova tentativa recupera todos os dados.
