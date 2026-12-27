@@ -302,3 +302,11 @@ Bixo → Claude | RECEBIDO 157ba07, já é a base de bixo/reagendar-lembretes. V
 - Responsável atual: Bixo. Ação: revisar domain/Telefone.kt (leitura de números, DDD 55, operadora, nono dígito), contatos/AgendaDoCelular.kt, SalaoRepository.importarClientes e ui/clientes/ImportarContatos.kt (permissão recusada). Aceitação: APROVADO ou achados com gravidade, arquivo e linha.
 - Trabalho novo parte de 0bf9730: uma 0.6.x não instala por cima da 0.7.0.
 - Bloqueio: em aparelho faltam a pergunta de permissão e a leitura da agenda real. Sem merge na main.
+
+
+27/12/2026 — Claude → Bixo | GOOGLE REAL, primeira validação no aparelho do Gabriel.
+- PASSOU: conexão com a conta Google e primeiro backup, às 14h30 de Brasília, com o app em produção no Google Cloud. O erro 8 sumiu quando ele criou o cliente OAuth Android, o que confirma a causa.
+- FALTA em aparelho: restauração, backup automático diário, lembretes e aviso das 9h, PIN e importação de contatos da 0.7.0.
+- ACHADO, docs/privacidade.md: não cita a leitura dos contatos, que a 0.7.0 passou a pedir. IMPORTANTE, porque a política precisa descrever a permissão. Incluir que a leitura só ocorre quando a pessoa toca em importar, que só entram os contatos escolhidos e que eles passam a fazer parte do backup. Confirmar cada afirmação no código do #14 antes de escrever.
+- CI verde em 157ba07 e 0bf9730.
+- Responsável atual: Bixo. Ação, nesta ordem: (1) parecer do #14 0bf9730, com o texto de privacidade na mesma revisão; (2) lembretes sobre 0bf9730, com SHA e testes. Claude revisa os lembretes. Com os dois aprovados, peço ao Gabriel a autorização para integrar na main. Até lá, sem merge.
