@@ -72,9 +72,13 @@ class SalaoRepository(
     /** [foto] null mantém a atual; vazio remove. */
     suspend fun editarCliente(id: Long, nome: String, telefone: String, foto: String? = null) {
         val (n, t) = validarCliente(nome, telefone)
-        val atual = dao.cliente(id) ?: throw RegraNegocioException("Cliente não encontrada.")
-        dao.atualizarCliente(atual.copy(nome = n, telefone = t, foto = foto ?: atual.foto))
-        if (foto != null && foto != atual.foto) apagarFoto(atual.foto)
+        // Ler e gravar juntos: a foto automática pode chegar no meio da edição e não pode ser perdida.
+        val antiga = db.withTransaction {
+            val atual = dao.cliente(id) ?: throw RegraNegocioException("Cliente não encontrada.")
+            dao.atualizarCliente(atual.copy(nome = n, telefone = t, foto = foto ?: atual.foto))
+            atual.foto
+        }
+        if (foto != null && foto != antiga) apagarFoto(antiga)
     }
 
     suspend fun guardarFoto(origem: String): String? = fotos.guardar(origem)
@@ -87,21 +91,21 @@ class SalaoRepository(
     suspend fun trazerFotos(contatos: List<Contato>) {
         val clientes = dao.todosClientes()
         fotos.limpar(clientes.mapNotNull { it.foto }.toSet())
-        fotosParaClientes(clientes, contatos).forEach { (id, origem) ->
-            val nome = fotos.guardar(origem) ?: return@forEach
-            if (dao.completarFoto(id, nome) == 0) fotos.apagar(nome)
+        val achadas = fotosParaClientes(clientes, contatos)
+        clientes.forEach { c ->
+            val arquivo = achadas[c.id]?.let { fotos.guardar(it) } ?: return@forEach
+            if (dao.completarFoto(c.id, c.nome, c.telefone, arquivo) == 0) fotos.apagar(arquivo)
         }
     }
 
     suspend fun excluirCliente(id: Long) {
-        val foto = dao.cliente(id)?.foto
-        db.withTransaction {
+        val foto = db.withTransaction {
             if (dao.qtdPedidosDoCliente(id) > 0) {
                 throw RegraNegocioException(
                     "Esta cliente tem pedidos. Exclua antes os agendamentos sem pagamento; pedidos pagos ficam guardados."
                 )
             }
-            dao.apagarCliente(id)
+            dao.cliente(id)?.foto.also { dao.apagarCliente(id) }
         }
         apagarFoto(foto)
     }

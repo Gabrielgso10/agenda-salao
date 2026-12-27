@@ -24,6 +24,7 @@ import androidx.test.core.app.ApplicationProvider
 import br.com.salao.agenda.contatos.Contato
 import br.com.salao.agenda.contatos.fotosParaClientes
 import br.com.salao.agenda.data.Cliente
+import br.com.salao.agenda.data.GuardaFotos
 import br.com.salao.agenda.data.SalaoDatabase
 import br.com.salao.agenda.data.SalaoRepository
 import br.com.salao.agenda.domain.Telefone
@@ -33,7 +34,9 @@ import br.com.salao.agenda.ui.clientes.ClientesScreen
 import br.com.salao.agenda.ui.components.ComPalco
 import br.com.salao.agenda.ui.theme.TemaSalao
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -141,6 +144,61 @@ class FotosTest {
         repo.trazerFotos(agenda)
         assertEquals("", unica().foto)
         assertTrue(pasta.list()!!.isEmpty())
+    }
+
+    /** Prende a cópia da imagem até o teste mandar seguir, e faz [durante] nesse intervalo. */
+    private fun trazendo(durante: suspend (SalaoRepository) -> Unit) = runBlocking {
+        val copiando = CompletableDeferred<Unit>()
+        val seguir = CompletableDeferred<Unit>()
+        val lento = object : GuardaFotos by fotos {
+            override suspend fun guardar(origem: String): String? {
+                copiando.complete(Unit)
+                seguir.await()
+                return fotos.guardar(origem)
+            }
+        }
+        val repo = SalaoRepository(db, fotos = lento)
+        repo.cadastrarCliente("Ana", "11 98765-0001")
+        val tarefa = launch { repo.trazerFotos(listOf(contato(1, "Ana", "11 98765-0001", imagem(50, 50)))) }
+        copiando.await()
+        durante(repo)
+        seguir.complete(Unit)
+        tarefa.join()
+    }
+
+    @Test fun restaurarDuranteACopiaNaoDaAFotoParaOutraPessoa() {
+        trazendo { repo ->
+            val dados = repo.exportar()
+            repo.importar(dados.copy(clientes = dados.clientes.map { it.copy(nome = "Bia", telefone = "11 98765-0002") }))
+        }
+        assertEquals("Bia", unica().nome)
+        assertNull(unica().foto)
+        assertTrue(pasta.list().orEmpty().isEmpty())
+    }
+
+    @Test fun trocarOTelefoneDuranteACopiaDescartaAFoto() {
+        trazendo { it.editarCliente(unica().id, "Ana", "11 98765-0009") }
+        assertNull(unica().foto)
+        assertTrue(pasta.list().orEmpty().isEmpty())
+    }
+
+    /** O formulário já estava aberto quando a foto chegou; salvar sem mexer na foto não pode apagá-la. */
+    @Test fun salvarOFormularioMantemAFotoQueChegouNesseMeioTempo() = runBlocking {
+        val id = repo.cadastrarCliente("Ana", "11 98765-0001")
+        repo.trazerFotos(listOf(contato(1, "Ana", "11 98765-0001", imagem(50, 50))))
+        val automatica = unica().foto!!
+        repo.editarCliente(id, "Ana Souza", "11 98765-0001", null)
+        assertEquals(automatica, unica().foto)
+        assertTrue(File(pasta, automatica).exists())
+    }
+
+    @Test fun panoramicaExtremaNaoOcupaAMemoriaInteira() {
+        val f = File(app.cacheDir, "panorama.jpg")
+        f.outputStream().use { Bitmap.createBitmap(30_000, 400, Bitmap.Config.RGB_565).compress(Bitmap.CompressFormat.JPEG, 50, it) }
+        val b = Imagem.quadrada(app.contentResolver, Uri.fromFile(f), 384)!!
+        // 400 de altura caberia inteiro; a redução pela metade mostra que o limite de pixels agiu.
+        assertEquals(200, b.width)
+        assertEquals(200, b.height)
     }
 
     /** Depois de restaurar outra planilha, o mesmo id pode ser de outra pessoa. */
