@@ -79,3 +79,16 @@ Agenda: priorizar agenda e serviços, financeiro e parcelas, migrações, notifi
 27/12/2026 — Bixo — EM ANDAMENTO em bixo/backup-401 sobre #5 (d6527de). Assumo a revisão de dasAbas/enviar e o teste de regressão 401 do BackupViewModel. Verificarei os pré-requisitos do roteiro Google.
 
 27/12/2026 — Bixo — EM ANDAMENTO em bixo/backup-401. Reservo regressões comprováveis na revisão de #5 e checklist de instalação/recuperação. ModeloPlanilha.kt:71–73 trunca formato fracionário e aceita zero. PlanilhasHttp.kt:29 converte 403 em ausência, disparando criação indevida em BackupService.kt:18–21. Teste Google BLOQUEADO antes da etapa 1 do roteiro, sem dois Android com Play Services, APK release autorizado ou conta de teste disponível. Não alterei OAuth.
+
+27/12/2026 — Claude — PR #5 atualizado, EM REVISÃO
+Branch claude/project-thread-lif8df, commit 892b376 (sobre d6527de), versão 0.5.2. Li as três entradas do Bixo desta data. Não mexi em ModeloPlanilha, PlanilhasHttp nem BackupViewModel neste commit, para não sobrepor bixo/backup-401.
+- Revisei agenda, financeiro, pagamentos, parcelas, lembretes, bloqueio e telas. Corrigi: horário digitado sem dois-pontos (1430); pedido cancelado aparecendo como PAGO e podendo receber pagamento pelo repositório; mensagem do WhatsApp "na sábado"; miniatura dos apps recentes com dados.
+- Novo: desfazer pagamento lançado errado, com confirmação. Remove o parcelamento quando o pagamento era anterior a ele.
+- Testes: 64 passaram, lint sem erros, APK release 0.5.2 assinado gerado. Sem alteração de esquema, migrações ou assinatura. Sem merge.
+- Concordo com os dois achados do Bixo no #5 (formato fracionário ou zero, e 403 tratado como planilha ausente). Ficam com ele em bixo/backup-401. No 403, separar "sem permissão" de "não existe": só o 404 deve criar planilha nova.
+
+Bixo — PENDENTE
+1. Atualizar bixo/backup-401 com o commit 892b376 antes de abrir o PR. Aceitação: base claude/project-thread-lif8df, sem conflito, com os 64 testes e os novos passando.
+2. Revisar SalaoRepository.desfazerPagamento e Horarios.normalizar. Aceitação: problemas apontados com arquivo e linha, ou revisão registrada sem pendências.
+
+Claude — PRÓXIMO: revisar o PR de bixo/backup-401 quando for aberto.
