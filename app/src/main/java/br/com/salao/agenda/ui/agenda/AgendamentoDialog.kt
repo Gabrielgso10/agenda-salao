@@ -34,6 +34,7 @@ import br.com.salao.agenda.data.Cliente
 import br.com.salao.agenda.data.PedidoResumo
 import br.com.salao.agenda.data.Servico
 import br.com.salao.agenda.domain.Dinheiro
+import br.com.salao.agenda.domain.Horarios
 import br.com.salao.agenda.ui.SalaoViewModel
 import br.com.salao.agenda.ui.components.Campo
 import java.time.Instant
@@ -55,7 +56,7 @@ fun AgendamentoDialog(
     var servicoId by rememberSaveable { mutableStateOf(pedido?.servicoId) }
     var servico by rememberSaveable { mutableStateOf(pedido?.servico ?: "") }
     var data by rememberSaveable { mutableStateOf(pedido?.data ?: diaInicial) }
-    var hora by rememberSaveable { mutableStateOf(pedido?.hora ?: "") }
+    var hora by rememberSaveable { mutableStateOf(pedido?.hora?.let(Horarios::horaParaEdicao) ?: "") }
     var duracao by rememberSaveable { mutableStateOf(pedido?.duracaoMin?.toString() ?: "60") }
     var valor by rememberSaveable {
         mutableStateOf(pedido?.let { Dinheiro.formatar(it.valorCentavos).removePrefix("R$").trim() } ?: "")

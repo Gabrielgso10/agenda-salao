@@ -23,8 +23,15 @@ object Horarios {
         return LocalTime.of(h, m).format(formato)
     }
 
+    /** A versão 0.1 gravava horários ISO com segundos. Não altera o banco ao abrir. */
+    fun horaParaEdicao(hora: String): String = try {
+        LocalTime.parse(hora).format(formato)
+    } catch (_: DateTimeParseException) {
+        hora // permite corrigir o texto no formulário
+    }
+
     fun minutosDoDia(hora: String): Int = try {
-        LocalTime.parse(hora, formato).let { it.hour * 60 + it.minute }
+        LocalTime.parse(hora).let { it.hour * 60 + it.minute }
     } catch (e: DateTimeParseException) {
         throw RegraNegocioException("Horário inválido: $hora")
     }

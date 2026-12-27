@@ -5,8 +5,17 @@ Aprovar a versão só depois de registrar cada resultado em colaboração.txt na
 ## Preparar e instalar
 
 1. Confira a cadeia de PRs e a assinatura da versão que já está instalada. Em máquina de desenvolvimento com JDK 21 e SDK Android 35, execute `bash gradlew testDebugUnitTest lintDebug assembleDebug`. Consulte também o [README](../README.md) para assinatura. O APK de debug é para ambiente descartável.
-2. Em Android 8 ou superior, use um aparelho de teste vazio. Com ADB conectado a esse único aparelho, rode `adb install app/build/outputs/apk/debug/app-debug.apk`. Abra a Agenda do Salão e configure o bloqueio. Não instale o debug sobre o release.
+2. Em Android 8 ou superior, use um aparelho de teste vazio. Com ADB conectado a esse único aparelho, rode `adb install app/build/outputs/apk/debug/app-debug.apk`. Configure o PIN ou padrão nas configurações do Android e abra a Agenda do Salão. Não instale o debug sobre o release.
 3. Para atualizar, confira certificado e versão com `apksigner verify --print-certs arquivo.apk` e os dados do pacote. Use um APK com a mesma assinatura e versão compatível. Faça e confirme um backup antes. Use `adb install -r arquivo.apk` no aparelho de teste. Se o Android recusar a atualização, pare e confira assinatura e versão. Não desinstale nem limpe o armazenamento.
+
+## Atualização e privacidade
+
+O Android não é a via de recuperação da agenda. O manifesto desativa o backup automático e exclui banco, preferências e arquivos internos da transferência. Preserve a instalação original e confirme a cópia do app antes de trocar de aparelho. Um link do Sheets identifica o arquivo, mas não concede acesso.
+
+- Antes de atualizar, anote no aparelho de teste os códigos de dois pedidos, um ativo e um cancelado, o saldo, pagamentos e parcelas. Depois de atualizar, compare os códigos e valores pela ficha da cliente. Feche e reabra o app para verificar a persistência.
+- Se houver um horário antigo como `10:00:30`, a atualização mantém o dado original. A edição mostra `10:00` e salva com precisão de minuto ao confirmar. Confira se um atendimento de uma hora permite outro às `11:00` e recusa `10:30`.
+- Com PIN configurado, confira se a indisponibilidade da biometria mantém a exigência de autenticação. Volte ao app após um minuto em segundo plano. Se o aparelho não tiver bloqueio configurado, confira o aviso antes de continuar.
+- Negue a permissão de notificações e verifique que não aparecem cobranças. Depois conceda a permissão e configure o Android para ocultar conteúdo sensível. Na tela bloqueada, confira que a versão pública não mostra nome, quantidade de parcelas ou valores.
 
 ## Aceitação em aparelho de teste
 

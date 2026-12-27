@@ -1,5 +1,6 @@
 package br.com.salao.agenda.security
 
+import android.app.KeyguardManager
 import android.os.SystemClock
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
@@ -54,7 +55,9 @@ object Autenticador {
     private const val AUTENTICADORES = BIOMETRIC_WEAK or DEVICE_CREDENTIAL
 
     fun celularTemBloqueio(activity: FragmentActivity): Boolean =
-        BiometricManager.from(activity).canAuthenticate(AUTENTICADORES) == BiometricManager.BIOMETRIC_SUCCESS
+        // A indisponibilidade da biometria não invalida um PIN ou padrão configurado.
+        activity.getSystemService(KeyguardManager::class.java).isDeviceSecure ||
+            BiometricManager.from(activity).canAuthenticate(AUTENTICADORES) == BiometricManager.BIOMETRIC_SUCCESS
 
     fun pedir(activity: FragmentActivity, aoLiberar: () -> Unit, aoFalhar: (String) -> Unit) {
         val prompt = BiometricPrompt(

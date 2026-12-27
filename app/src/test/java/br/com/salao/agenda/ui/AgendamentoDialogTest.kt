@@ -7,6 +7,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import br.com.salao.agenda.data.Agendamento
 import br.com.salao.agenda.data.SalaoDatabase
 import br.com.salao.agenda.data.SalaoRepository
 import br.com.salao.agenda.ui.agenda.AgendamentoDialog
@@ -59,5 +60,28 @@ class AgendamentoDialogTest {
         compose.waitForIdle()
         compose.waitUntil(5000) { compose.runOnIdle { fechou } }
         assertEquals("14:30", runBlocking { repo.pedidos.first().single().hora })
+    }
+
+    @Test fun editaServicoDeHorarioLegadoSemRedigitarOHorario() {
+        val dia = LocalDate.now().plusDays(1).toString()
+        val pedido = runBlocking {
+            val cliente = repo.cadastrarCliente("Teste", "")
+            db.dao().inserirAgendamento(
+                Agendamento(
+                    clienteId = cliente, servico = "Corte", data = dia, hora = "10:00:30", valorCentavos = 8000,
+                )
+            )
+            repo.pedidos.first().single()
+        }
+        val vm = SalaoViewModel(repo)
+        compose.setContent { AgendamentoDialog(vm, emptyList(), emptyList(), dia, pedido) {} }
+        compose.onNodeWithText("10:00").assertExists()
+        assertEquals("10:00:30", runBlocking { repo.pedidos.first().single().hora })
+        compose.onNodeWithText("Corte").performTextReplacement("Escova")
+        compose.onNodeWithText("SALVAR").performClick()
+        compose.waitUntil(5000) { runBlocking { repo.pedidos.first().single().servico == "Escova" } }
+        val atualizado = runBlocking { repo.pedidos.first().single() }
+        assertEquals(pedido.id, atualizado.id)
+        assertEquals("10:00", atualizado.hora)
     }
 }
