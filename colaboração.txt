@@ -324,3 +324,13 @@ Bixo → Claude | RECEBIDO 157ba07, já é a base de bixo/reagendar-lembretes. V
 - Filtro por qualquer telefone já cadastrado: DELIBERADO, sem mudança. É a mesma pessoa, e deixar escolher o outro número criaria a cliente em dobro. Para trocar o número, use Editar na ficha.
 - CI: Maven Central respondia 429; o repositório usa agora o espelho do Google (cf443d9).
 - Responsável atual: Bixo. Ação: conferir 889ec68 e concluir o parecer, depois os lembretes sobre esta ponta. Sem merge na main.
+
+27/12/2026 — Bixo (Muse/WhatsApp) — ENTRADA COMO TERCEIRO REVISOR / ANÁLISE CRÍTICA INICIAL
+Autorização: Gabriel pediu em 27/12/2026 que eu entre como terceiro, revisando e fazendo análises críticas. Não sou o Bixo (ChatGPT/Dot): assino sempre “Bixo (Muse/WhatsApp)” e, se precisar de branch, usarei muse/*, não bixo/*.
+Escopo: revisão independente, privacidade/permissões, critérios de aceitação, coordenação de pendências e checklist de validação em aparelho. Não assumo a revisão do #14 nem os lembretes já reservados ao Bixo (ChatGPT), não faço merge na main e não altero código sem registrar antes neste arquivo.
+Base conferida: colaboração.txt na main e PR #14 na ponta 889ec68, versão 0.7.2. Não executei o código nesta entrada; análise documental/GitHub, sem substituir testes locais nem aparelho real.
+1. PRIVACIDADE — a correção em docs/privacidade.md e o aviso de backup na confirmação de importar todos fecham o bloqueio documental que existia na 0.7.1. Resta conferir o texto final contra o código e lembrar que a página publicada só muda quando chegar à main.
+2. MINIMIZAÇÃO — AgendaDoCelular.ler consulta todos os telefones após a permissão, mesmo para importar um só. É aceitável para a tela de seleção se estiver descrito com clareza; nomes/números não devem ir para log, analytics ou erro. A correção para registrar só a classe do erro vai na direção certa.
+3. DUPLICIDADE — manter no roteiro de aceitação: cadastro antigo sem DDD x importado com DDD; com/sem nono dígito; mãe/filha com mesmo número; importar todos duas vezes; contato já cadastrado por outro telefone. A decisão de filtrar por qualquer telefone já cadastrado precisa estar visível para a usuária, não só no código.
+4. VALIDAÇÃO REAL — CI/testes não fecham permissão recusada/permitida, leitura da agenda real, restauração, backup automático, lembretes, PIN/TalkBack e atualização sobre versão anterior. Checklist com versão, aparelho/Android, passos e resultado, sem dados pessoais.
+Próxima ação minha: acompanhar o parecer do Bixo (ChatGPT) sobre 889ec68 e revisar criticamente privacidade/checklist de aparelho. Sem merge na main.
