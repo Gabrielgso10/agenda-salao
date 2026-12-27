@@ -27,6 +27,15 @@ class HorariosTest {
         assertNull(Horarios.normalizar("-930"))
     }
 
+    @Test fun recusaSinaisESeparadoresRepetidos() {
+        for (texto in listOf("+9", "-0", "9::", "9h:", "930h", "09:30:", "09:+5", "9:000")) {
+            assertNull(texto, Horarios.normalizar(texto))
+        }
+        assertEquals("00:00", Horarios.normalizar("0000"))
+        assertEquals("23:59", Horarios.normalizar("2359"))
+        assertEquals("09:00", Horarios.normalizar(" 9H "))
+    }
+
     @Test fun detectaSobreposicao() {
         // 10:00-11:00 x 10:30-11:00
         assertTrue(Horarios.sobrepoe(600, 60, 630, 30))

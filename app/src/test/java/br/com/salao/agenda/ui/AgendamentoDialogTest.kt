@@ -1,0 +1,63 @@
+package br.com.salao.agenda.ui
+
+import android.content.Context
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import br.com.salao.agenda.data.SalaoDatabase
+import br.com.salao.agenda.data.SalaoRepository
+import br.com.salao.agenda.ui.agenda.AgendamentoDialog
+import androidx.compose.ui.test.performTextReplacement
+import kotlinx.coroutines.withTimeout
+import java.time.LocalDate
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class AgendamentoDialogTest {
+    @get:Rule val compose = createComposeRule()
+    private val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), SalaoDatabase::class.java)
+        .allowMainThreadQueries().build()
+    private val repo = SalaoRepository(db)
+
+    @After fun fechar() = db.close()
+
+    @Test fun rejeitaSeparadorDuplicadoEAceitaTecladoNumerico() {
+        val dia = LocalDate.now().plusDays(1).toString()
+        val pedido = runBlocking {
+            val cliente = repo.cadastrarCliente("Teste", "")
+            repo.agendar(cliente, "Corte", dia, "10:00", 60, 8000)
+            repo.pedidos.first().single()
+        }
+        val vm = SalaoViewModel(repo)
+        var fechou = false
+        compose.setContent {
+            AgendamentoDialog(vm, emptyList(), emptyList(), dia, pedido) { fechou = true }
+        }
+        val campo = compose.onNodeWithText("Horário (ex.: 1430 ou 14:30)")
+        campo.performScrollTo().performTextReplacement("9::")
+        compose.onNodeWithText("SALVAR").performClick()
+        compose.waitForIdle()
+        val aviso = runBlocking { withTimeout(3000) { vm.mensagens.first() } }
+        assertEquals("Horário inválido. Use, por exemplo, 14:30.", aviso)
+        assertEquals("10:00", runBlocking { repo.pedidos.first().single().hora })
+
+        campo.performTextReplacement("1430")
+        compose.onNodeWithText("SALVAR").performClick()
+        compose.waitUntil(5000) { runBlocking { repo.pedidos.first().single().hora == "14:30" } }
+        compose.waitForIdle()
+        compose.waitUntil(5000) { compose.runOnIdle { fechou } }
+        assertEquals("14:30", runBlocking { repo.pedidos.first().single().hora })
+    }
+}

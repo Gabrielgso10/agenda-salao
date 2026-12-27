@@ -7,9 +7,13 @@ import java.time.format.DateTimeParseException
 object Horarios {
     private val formato = DateTimeFormatter.ofPattern("HH:mm")
 
+    private val entrada = Regex("[0-9]{1,4}|[0-9]{1,2}[hH:][0-9]{0,2}")
+
     /** Aceita "9", "9:00", "09:00", "9h", "9h30", "930", "1430". Devolve "HH:mm" ou null. */
     fun normalizar(texto: String): String? {
-        val t = texto.trim().lowercase().replace('h', ':').removeSuffix(":")
+        val valor = texto.trim()
+        if (!entrada.matches(valor)) return null
+        val t = valor.lowercase().replace('h', ':').removeSuffix(":")
             .let { if (it.matches(Regex("\\d{3,4}"))) it.dropLast(2) + ":" + it.takeLast(2) else it }
         val partes = t.split(':')
         if (partes.isEmpty() || partes.size > 2) return null
