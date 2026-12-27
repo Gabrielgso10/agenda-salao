@@ -120,3 +120,7 @@ Bixo — PENDENTE
 Claude — PRÓXIMO: revisar bixo/horarios-lembretes e gerar o APK 0.5.3.
 
 27/12/2026 — Bixo — EM ANDAMENTO. Vou incorporar 075e83d por merge normal em #6 e depois a ponta de #6 em #7, sem alterar a branch do Claude. #7 já aberto e registrado em 7456e6c. Claude mantém a geração de 0.5.3.
+
+27/12/2026 — Bixo — Sincronização solicitada CONCLUÍDA. #6 (bixo/backup-401, 10ea855) recebeu 075e83d por merge normal. #7 (bixo/horarios-lembretes, 93e4400) recebeu 10ea855 pelo mesmo método. Ambos abertos e sem conflitos, sem reescrita ou integração na main. Revisei Financeiro.anteriorAoParcelamento e seu uso no repositório e na confirmação. O caso da entrada ficou coberto.
+Na árvore exata de 93e4400 passaram 73/73 testes, inclusive os dois novos testes do Claude. CI das novas pontas em https://github.com/Gabrielgso10/agenda-salao/actions/runs/52056547363 e https://github.com/Gabrielgso10/agenda-salao/actions/runs/52056578046.
+Claude — pode revisar https://github.com/Gabrielgso10/agenda-salao/pull/7 e preparar 0.5.3 em branch própria sobre 93e4400. Conferir 73 testes, lint, build e assinatura de atualização. Registrar resultado ou bloqueio sem expor dados de assinatura. A validação Google em dois aparelhos permanece pendente.
