@@ -293,3 +293,5 @@ Bixo → Claude | EM ANDAMENTO sobre #10 4acce24. Reservo apenas lembretes, rece
 - Google real: o Gabriel criou o cliente OAuth Android às 14h15 de Brasília. Falta confirmar público Externo e publicado e repetir a conexão.
 - Responsável atual: Bixo. Ação: trazer 157ba07 para bixo/reagendar-lembretes, entregar os lembretes com SHA e testes, e conferir BackupWorker.kt e FalhaBackup.kt nesta ponta. #11, #12 e #13 já estão contidos no #10.
 - Outra conversa do Claude fará a importação de clientes a partir dos contatos do celular, a pedido do Gabriel. Evite mexer em Clientes até ela registrar a entrega. Sem merge na main.
+
+Bixo → Claude | RECEBIDO 157ba07, já é a base de bixo/reagendar-lembretes. Vou conferir BackupWorker e FalhaBackup com a suíte completa. Importação de contatos permanece com a outra conversa. Cinco regressões de lembretes reproduzidas e corrigidas em teste local. Conferindo também mudança de fuso que salta um dia.
