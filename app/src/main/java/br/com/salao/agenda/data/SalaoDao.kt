@@ -21,6 +21,10 @@ interface SalaoDao {
     @Update
     suspend fun atualizarCliente(cliente: Cliente)
 
+    /** Só preenche quem ainda está sem foto; devolve 0 se a cliente mudou nesse meio-tempo. */
+    @Query("UPDATE clientes SET foto = :foto WHERE id = :id AND foto IS NULL")
+    suspend fun completarFoto(id: Long, foto: String): Int
+
     @Query("DELETE FROM clientes WHERE id = :id")
     suspend fun apagarCliente(id: Long)
 

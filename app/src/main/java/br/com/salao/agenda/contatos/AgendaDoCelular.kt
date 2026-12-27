@@ -8,21 +8,21 @@ import java.text.Collator
 import java.util.Locale
 
 /** Contato do celular com pelo menos um telefone que serve para o cadastro. O primeiro é o sugerido. */
-data class Contato(val id: Long, val nome: String, val telefones: List<Telefone>)
+data class Contato(val id: Long, val nome: String, val telefones: List<Telefone>, val foto: String? = null)
 
 /** Uma linha da agenda do celular: cada telefone de um contato vem separado. */
-data class LinhaContato(val contatoId: Long, val nome: String, val numero: String, val principal: Boolean = false)
+data class LinhaContato(val contatoId: Long, val nome: String, val numero: String, val principal: Boolean = false, val foto: String? = null)
 
 object AgendaDoCelular {
     /** Só lê; nada é alterado na agenda do celular. Precisa da permissão READ_CONTACTS. */
     fun ler(resolver: ContentResolver): List<Contato> {
-        val colunas = arrayOf(Phone.CONTACT_ID, Phone.DISPLAY_NAME_PRIMARY, Phone.NUMBER, Phone.IS_SUPER_PRIMARY)
+        val colunas = arrayOf(Phone.CONTACT_ID, Phone.DISPLAY_NAME_PRIMARY, Phone.NUMBER, Phone.IS_SUPER_PRIMARY, Phone.PHOTO_URI)
         val cursor = resolver.query(Phone.CONTENT_URI, colunas, null, null, null)
             ?: error("A agenda do celular não respondeu.")
         val linhas = cursor.use { c ->
             buildList {
                 while (c.moveToNext()) {
-                    add(LinhaContato(c.getLong(0), c.getString(1).orEmpty(), c.getString(2).orEmpty(), c.getInt(3) != 0))
+                    add(LinhaContato(c.getLong(0), c.getString(1).orEmpty(), c.getString(2).orEmpty(), c.getInt(3) != 0, c.getString(4)))
                 }
             }
         }
@@ -36,8 +36,9 @@ object AgendaDoCelular {
                 val nome = doContato.first().nome.trim().replace(Regex("\\s+"), " ")
                 // Sem nome salvo, o Android devolve o próprio número no lugar dele.
                 if (nome.length < 2 || nome.none(Char::isLetter)) return@mapNotNull null
-                telefonesDe(doContato).takeIf { it.isNotEmpty() }?.let { Contato(id, nome, it) }
+                telefonesDe(doContato).takeIf { it.isNotEmpty() }?.let { Contato(id, nome, it, doContato.firstNotNullOfOrNull { l -> l.foto }) }
             }
+            .sortedByDescending { it.foto != null }
             // O mesmo contato salvo no chip e na conta Google aparece uma vez só.
             .distinctBy { c -> c.nome.semAcentos() to c.telefones.map { it.chave("") }.toSet() }
             .sortedWith { a, b -> ordem.compare(a.nome, b.nome) }

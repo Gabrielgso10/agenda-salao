@@ -3,6 +3,7 @@ package br.com.salao.agenda.ui
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import br.com.salao.agenda.contatos.Contato
 import br.com.salao.agenda.data.Cliente
 import br.com.salao.agenda.data.NovaCliente
 import br.com.salao.agenda.data.PedidoResumo
@@ -15,6 +16,7 @@ import br.com.salao.agenda.domain.Dinheiro
 import br.com.salao.agenda.domain.Horarios
 import br.com.salao.agenda.domain.RegraNegocioException
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,6 +24,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 class SalaoViewModel(private val repo: SalaoRepository) : ViewModel() {
     val clientes: StateFlow<List<Cliente>> =
@@ -62,8 +67,38 @@ class SalaoViewModel(private val repo: SalaoRepository) : ViewModel() {
         viewModelScope.launch { _mensagens.send(msg) }
     }
 
-    fun cadastrarCliente(nome: String, telefone: String, aoConcluir: () -> Unit) =
-        executar("Cliente cadastrada.", aoConcluir) { repo.cadastrarCliente(nome, telefone) }
+    fun cadastrarCliente(nome: String, telefone: String, foto: String?, aoConcluir: () -> Unit) =
+        executar("Cliente cadastrada.", aoConcluir) { repo.cadastrarCliente(nome, telefone, foto?.ifEmpty { null }) }
+
+    /** Copia a imagem escolhida para o app; ela só vai para a ficha quando a pessoa salvar. */
+    fun guardarFoto(origem: String, aoGuardar: (String) -> Unit) {
+        viewModelScope.launch {
+            val nome = repo.guardarFoto(origem)
+            if (nome != null) aoGuardar(nome) else _mensagens.send("Não foi possível usar essa imagem. Escolha outra.")
+        }
+    }
+
+    private val trazendoFotos = Mutex()
+    private var fotosConferidas = false
+
+    /** Uma vez por abertura do app, traz dos contatos as fotos que faltam. Em segundo plano e sem avisos. */
+    fun conferirFotos(lerContatos: () -> List<Contato>) {
+        if (fotosConferidas) return
+        fotosConferidas = true
+        trazerFotos(lerContatos)
+    }
+
+    fun trazerFotos(lerContatos: () -> List<Contato>) {
+        viewModelScope.launch {
+            try {
+                trazendoFotos.withLock { repo.trazerFotos(withContext(Dispatchers.IO) { lerContatos() }) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("SalaoViewModel", "Falha ao trazer fotos: ${e.javaClass.simpleName}")
+            }
+        }
+    }
 
     /** [aoTerminar] recebe se deu certo, para a tela fechar ou liberar uma nova tentativa. */
     fun importarClientes(novas: List<NovaCliente>, aoTerminar: (Boolean) -> Unit) {
@@ -94,8 +129,8 @@ class SalaoViewModel(private val repo: SalaoRepository) : ViewModel() {
         }
     }
 
-    fun editarCliente(id: Long, nome: String, telefone: String, aoConcluir: () -> Unit) =
-        executar("Cliente atualizada.", aoConcluir) { repo.editarCliente(id, nome, telefone) }
+    fun editarCliente(id: Long, nome: String, telefone: String, foto: String?, aoConcluir: () -> Unit) =
+        executar("Cliente atualizada.", aoConcluir) { repo.editarCliente(id, nome, telefone, foto) }
 
     fun excluirCliente(id: Long) = executar("Cliente excluída.") { repo.excluirCliente(id) }
 

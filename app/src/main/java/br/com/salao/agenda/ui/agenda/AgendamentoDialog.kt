@@ -49,6 +49,7 @@ import br.com.salao.agenda.ui.components.EscolherData
 import br.com.salao.agenda.ui.components.EstiloBotao
 import br.com.salao.agenda.ui.components.Ficha
 import br.com.salao.agenda.ui.components.Folha
+import br.com.salao.agenda.ui.components.fotoDaCliente
 import br.com.salao.agenda.ui.theme.Blush
 import br.com.salao.agenda.ui.theme.Movimento
 import br.com.salao.agenda.ui.theme.PainelAlto
@@ -159,7 +160,7 @@ private fun EscolhaCliente(clientes: List<Cliente>, escolhidaId: Long?, aoEscolh
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Avatar(escolhida.nome, tamanho = 40.dp)
+                Avatar(escolhida.nome, tamanho = 40.dp, foto = fotoDaCliente(escolhida.id))
                 Text(escolhida.nome, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Botao("Trocar", onClick = { aoEscolher(null) }, estilo = EstiloBotao.TEXTO)
             }
@@ -174,7 +175,7 @@ private fun EscolhaCliente(clientes: List<Cliente>, escolhidaId: Long?, aoEscolh
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Avatar(c.nome, tamanho = 40.dp)
+                        Avatar(c.nome, tamanho = 40.dp, foto = fotoDaCliente(c.id))
                         Text(c.nome, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }

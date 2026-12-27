@@ -2,6 +2,7 @@ package br.com.salao.agenda.ui.clientes
 
 import android.Manifest
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -50,6 +51,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -104,6 +106,18 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** Com a permissão já dada, completa as fotos de quem foi cadastrado ou importado sem uma. Não pede nada. */
+@Composable
+fun FotosQueFaltam(vm: SalaoViewModel) {
+    val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        if (podeLerContatos(context)) vm.conferirFotos { AgendaDoCelular.ler(context.contentResolver) }
+    }
+}
+
+private fun podeLerContatos(context: Context) =
+    ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+
 /** Devolve a ação que começa a importação: pede a permissão, se faltar, e abre a escolha dos contatos. */
 @Composable
 fun importacaoDeContatos(vm: SalaoViewModel, clientes: List<Cliente>, origem: () -> Rect?): () -> Unit {
@@ -143,8 +157,7 @@ fun importacaoDeContatos(vm: SalaoViewModel, clientes: List<Cliente>, origem: ()
     }
 
     return {
-        val concedida = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
-        if (concedida) escolhendo = true else pedido.launch(Manifest.permission.READ_CONTACTS)
+        if (podeLerContatos(context)) escolhendo = true else pedido.launch(Manifest.permission.READ_CONTACTS)
     }
 }
 
@@ -159,7 +172,10 @@ private fun EscolherContatos(vm: SalaoViewModel, clientes: List<Cliente>, origem
     val resolver = LocalContext.current.contentResolver
     val leitura by produceState<Leitura>(Leitura.Lendo) {
         value = try {
-            Leitura.Pronta(withContext(Dispatchers.IO) { AgendaDoCelular.ler(resolver) })
+            val lidos = withContext(Dispatchers.IO) { AgendaDoCelular.ler(resolver) }
+            // Quem já é cliente ganha a foto mesmo que nada seja importado agora.
+            vm.trazerFotos { lidos }
+            Leitura.Pronta(lidos)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -215,7 +231,12 @@ private fun EscolherContatos(vm: SalaoViewModel, clientes: List<Cliente>, origem
                 if (enviando) return
                 enviando = true
                 vm.importarClientes(lista.map { (c, t) -> NovaCliente(c.nome, t.texto(ddd)) }) { deuCerto ->
-                    if (deuCerto) fechar() else enviando = false
+                    if (deuCerto) {
+                        vm.trazerFotos { contatos }
+                        fechar()
+                    } else {
+                        enviando = false
+                    }
                 }
             }
             AnimatedVisibility(faltaDdd, enter = expandVertically(Movimento.amplo()) + fadeIn(), exit = shrinkVertically(Movimento.amplo()) + fadeOut()) {
@@ -393,7 +414,7 @@ private fun LinhaDeContato(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Avatar(c.nome, Modifier.graphicsLayer { alpha = if (cadastrada) 0.5f else 1f })
+            Avatar(c.nome, Modifier.graphicsLayer { alpha = if (cadastrada) 0.5f else 1f }, foto = c.foto)
             Column(Modifier.weight(1f)) {
                 Text(
                     c.nome, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,

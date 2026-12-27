@@ -205,13 +205,13 @@ class ImportarContatosTest {
 }
 
 /** Responde como a agenda do Android; com a lista nula, recusa como se a permissão tivesse sido retirada. */
-class ContatosFalsos(private val contatos: List<Triple<Long, String, String>>?) : ContentProvider() {
+class ContatosFalsos(private val contatos: List<Triple<Long, String, String>>?, private val fotos: Map<Long, String> = emptyMap()) : ContentProvider() {
     override fun onCreate() = true
     override fun query(uri: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): Cursor {
         val lista = contatos ?: throw SecurityException("Contato Sigiloso 11 98765-0001")
         return MatrixCursor(p!!).apply {
             lista.forEach { (id, nome, numero) ->
-                addRow(p.map { when (it) { Phone.CONTACT_ID -> id; Phone.DISPLAY_NAME_PRIMARY -> nome; Phone.NUMBER -> numero; else -> 0 } })
+                addRow(p.map { when (it) { Phone.CONTACT_ID -> id; Phone.DISPLAY_NAME_PRIMARY -> nome; Phone.NUMBER -> numero; Phone.PHOTO_URI -> fotos[id]; else -> 0 } })
             }
         }
     }

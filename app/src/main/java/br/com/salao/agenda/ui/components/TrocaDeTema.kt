@@ -1,6 +1,7 @@
 package br.com.salao.agenda.ui.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -20,9 +21,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.layer.GraphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
-import br.com.salao.agenda.ui.theme.Movimento
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.hypot
 import kotlin.math.max
@@ -37,7 +36,11 @@ import kotlinx.coroutines.withTimeoutOrNull
  * quando ele é bloqueado. Se não der para fotografar, a troca é imediata.
  */
 @Stable
-class TrocaDeTema internal constructor(private val escopo: CoroutineScope, internal val camada: GraphicsLayer) {
+class TrocaDeTema internal constructor(
+    private val escopo: CoroutineScope,
+    internal val camada: GraphicsLayer,
+    private val revelar: suspend (GraphicsLayer) -> ImageBitmap = { it.toImageBitmap() },
+) {
     internal var gravar by mutableStateOf(false)
     internal var foto by mutableStateOf<ImageBitmap?>(null)
     internal val avanco = Animatable(0f)
@@ -59,7 +62,7 @@ class TrocaDeTema internal constructor(private val escopo: CoroutineScope, inter
                 foto = tirada
                 aplicar()
                 withFrameNanos { }
-                avanco.animateTo(1f, tween(680, easing = Movimento.saida))
+                avanco.animateTo(1f, tween(720, easing = FastOutSlowInEasing))
             } finally {
                 if (foto === tirada) foto = null
             }
@@ -71,7 +74,7 @@ class TrocaDeTema internal constructor(private val escopo: CoroutineScope, inter
             gravar = true
             // O primeiro quadro percebe o pedido; no segundo a gravação já foi desenhada.
             repeat(2) { withFrameNanos { } }
-            camada.toImageBitmap()
+            revelar(camada)
         }
     } catch (e: CancellationException) {
         throw e
@@ -91,12 +94,9 @@ fun rememberTrocaDeTema(): TrocaDeTema {
 
 /** Vai na raiz da tela, antes do fundo. */
 fun Modifier.revelarTema(troca: TrocaDeTema) = drawWithContent {
-    if (troca.gravar) {
-        troca.camada.record { this@drawWithContent.drawContent() }
-        drawLayer(troca.camada)
-    } else {
-        drawContent()
-    }
+    // Grava à parte, sem desenhar a camada na tela: uma tela em software não aceitaria.
+    if (troca.gravar) troca.camada.record { this@drawWithContent.drawContent() }
+    drawContent()
     troca.foto?.let { foto ->
         val furo = Path().apply { addOval(circulo(troca.centro, size, troca.avanco.value)) }
         clipPath(furo, ClipOp.Difference) { drawImage(foto) }

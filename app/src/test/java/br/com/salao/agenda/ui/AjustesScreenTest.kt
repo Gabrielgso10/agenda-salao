@@ -5,18 +5,23 @@ import android.app.NotificationManager
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -42,6 +47,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper.idleMainLooper
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h914dp")
@@ -62,6 +68,13 @@ class AjustesScreenTest {
         }
         compose.onNodeWithText("Ajustes").performClick()
         compose.onNodeWithText("Configurações").assertIsDisplayed()
+    }
+
+    /** Rola até o item e um pouco além, para ele não ficar atrás da barra de abas. */
+    private fun naTela(texto: String): SemanticsNodeInteraction {
+        val item = compose.onNodeWithText(texto).performScrollTo()
+        compose.onRoot().performTouchInput { swipeUp(startY = height * 0.6f, endY = height * 0.45f, durationMillis = 1_000) }
+        return item
     }
 
     private fun lembretesMarcados() = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms.count {
@@ -98,26 +111,26 @@ class AjustesScreenTest {
         }
         assertEquals(1, lembretesMarcados())
         abrirAjustes()
-        compose.onNodeWithText("Lembrete de atendimento").performScrollTo().assertIsOn().performClick().assertIsOff()
-        compose.waitUntil(5_000) { lembretesMarcados() == 0 }
+        naTela("Lembrete de atendimento").assertIsOn().performClick().assertIsOff()
+        compose.waitUntil(5_000) { idleMainLooper(); lembretesMarcados() == 0 }
         compose.onNodeWithText("1 hora antes").assertDoesNotExist()
-        compose.onNodeWithText("Lembrete de atendimento").performClick()
-        compose.waitUntil(5_000) { lembretesMarcados() == 1 }
-        compose.onNodeWithText("1 hora antes").performScrollTo().performClick().assertIsSelected()
+        naTela("Lembrete de atendimento").performClick().assertIsOn()
+        compose.waitUntil(5_000) { idleMainLooper(); lembretesMarcados() == 1 }
+        naTela("1 hora antes").performClick().assertIsSelected()
         assertEquals(60, preferencias.ajustes.value.antecedenciaMin)
     }
 
     @Test fun avisaQuandoAsNotificacoesEstaoDesligadasNoCelular() {
         shadowOf(app.getSystemService(NotificationManager::class.java)).setNotificationsEnabled(false)
         abrirAjustes()
-        compose.onNodeWithText("Ligar notificações").performScrollTo().performClick()
+        naTela("Ligar notificações").performClick()
         assertEquals("android.settings.APP_NOTIFICATION_SETTINGS", shadowOf(compose.activity).nextStartedActivity.action)
     }
 
     @Test fun editaMensagemComPreviaEVoltaAoOriginal() {
         abrirAjustes()
-        compose.onNodeWithText("Confirmar horário").performScrollTo().performClick()
-        val campo = compose.onNodeWithText("Mensagem")
+        naTela("Confirmar horário").performClick()
+        val campo = compose.onNode(hasSetTextAction())
         campo.performTextClearance()
         compose.onNodeWithText("Salvar").assertIsNotEnabled()
         campo.performTextInput("Oi {apelido}")
@@ -131,7 +144,7 @@ class AjustesScreenTest {
         compose.waitForIdle()
         assertEquals("Oi, {nome}", preferencias.ajustes.value.modeloConfirmacao)
 
-        compose.onNodeWithText("Confirmar horário").performScrollTo().performClick()
+        naTela("Confirmar horário").performClick()
         compose.onNodeWithText("Voltar ao texto original").performScrollTo().performClick()
         compose.onNodeWithText("Salvar").performClick()
         compose.waitForIdle()
@@ -140,7 +153,7 @@ class AjustesScreenTest {
 
     @Test fun abreOBackupEVoltaParaAsConfiguracoes() {
         abrirAjustes()
-        compose.onNodeWithText("Backup na planilha Google").performScrollTo().performClick()
+        naTela("Backup na planilha Google").performClick()
         compose.onNodeWithText("Restaurar backup existente").assertIsDisplayed()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()

@@ -68,6 +68,8 @@ import br.com.salao.agenda.ui.backup.BackupScreen
 import br.com.salao.agenda.ui.clientes.ClientesScreen
 import br.com.salao.agenda.ui.components.Avisos
 import br.com.salao.agenda.ui.components.ComPalco
+import br.com.salao.agenda.ui.components.LocalFotos
+import br.com.salao.agenda.ui.components.fotosDe
 import br.com.salao.agenda.ui.components.rememberTrocaDeTema
 import br.com.salao.agenda.ui.components.revelarTema
 import br.com.salao.agenda.ui.financeiro.FinanceiroScreen
@@ -139,12 +141,15 @@ fun SalaoApp(vm: SalaoViewModel, preferencias: Preferencias = (LocalContext.curr
     val ajustes by preferencias.ajustes.collectAsStateWithLifecycle()
     val modelos = remember(ajustes) { ModelosWhatsApp(ajustes.modeloConfirmacao, ajustes.modeloCobranca) }
     val troca = rememberTrocaDeTema()
+    val clientes by vm.clientes.collectAsStateWithLifecycle()
+    val fotos = remember(clientes) { fotosDe(clientes) }
 
     CompositionLocalProvider(
         LocalContentColor provides Tinta,
         LocalTextStyle provides MaterialTheme.typography.bodyLarge,
         LocalCoresServicos provides cores,
         LocalModelosWhatsApp provides modelos,
+        LocalFotos provides fotos,
     ) {
         Box(Modifier.fillMaxSize().revelarTema(troca).background(Fundo)) {
             ComPalco(avisos = { Avisos(snackbar, Modifier.align(Alignment.TopCenter)) }) {

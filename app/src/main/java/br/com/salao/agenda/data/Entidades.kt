@@ -15,6 +15,8 @@ data class Cliente(
     val observacoes: String = "",
     val cor: String = "#DCD1F0",
     val cadastradoEm: String,
+    /** Arquivo da foto. Null: nunca teve, pode vir dos contatos. Vazio: foi removida e não deve voltar sozinha. */
+    val foto: String? = null,
 )
 
 @Entity(tableName = "servicos")

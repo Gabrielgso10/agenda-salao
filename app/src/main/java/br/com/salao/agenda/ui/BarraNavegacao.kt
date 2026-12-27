@@ -31,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -46,9 +47,11 @@ import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import br.com.salao.agenda.ui.theme.Blush
 import br.com.salao.agenda.ui.theme.Fundo
@@ -92,6 +95,8 @@ internal val ABAS = listOf(
 @Composable
 internal fun BarraNavegacao(rotaAtual: String?, aoEscolher: (String) -> Unit, modifier: Modifier = Modifier) {
     val vibrar = LocalHapticFeedback.current
+    // Com cinco abas, letra muito ampliada cortaria os nomes. O leitor de tela não depende do tamanho.
+    val densidade = LocalDensity.current.let { Density(it.density, it.fontScale.coerceAtMost(1.2f)) }
     val indice = ABAS.indexOfFirst { it.rota == rotaAtual }.coerceAtLeast(0)
     val anterior = remember { intArrayOf(indice) }
     val indoDireita = indice >= anterior[0]
@@ -153,7 +158,9 @@ internal fun BarraNavegacao(rotaAtual: String?, aoEscolher: (String) -> Unit, mo
                     aba.icone, contentDescription = null, tint = cor,
                     modifier = Modifier.size(24.dp).graphicsLayer { aba.gesto(this, impulso.value) },
                 )
-                Text(aba.rotulo, color = cor, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                CompositionLocalProvider(LocalDensity provides densidade) {
+                    Text(aba.rotulo, color = cor, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }

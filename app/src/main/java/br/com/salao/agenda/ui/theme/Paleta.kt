@@ -175,7 +175,7 @@ enum class TemaCor(
             clara = true,
             fundo = Color(0xFFFCF2EE), painel = Color(0xFFFFFFFF), painelAlto = Color(0xFFF7EAE4), painelTopo = Color(0xFFF2E2DB),
             traco = Color(0xFFDFCDC5), contorno = Color(0xFF8D7C75),
-            destaque = Color(0xFFB14420), sobreDestaque = Color(0xFFFFFFFF),
+            destaque = Color(0xFFA93F1C), sobreDestaque = Color(0xFFFFFFFF),
             destaqueSuave = Color(0xFFFED3C5), sobreDestaqueSuave = Color(0xFF571E0B),
             tinta = Color(0xFF281B15), tintaSuave = Color(0xFF64524B),
         ),
