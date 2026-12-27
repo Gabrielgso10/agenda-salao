@@ -54,7 +54,13 @@ android {
         compose = true
         buildConfig = true
     }
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        // O Robolectric baixa o Android dos testes por conta própria, fora dos repositórios do Gradle.
+        unitTests.all {
+            it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
+        }
+    }
     // Esquemas exportados pelo Room, usados nos testes de migração (só no build de debug, nunca no release).
     sourceSets.getByName("debug").assets.srcDir("$projectDir/schemas")
     lint {
