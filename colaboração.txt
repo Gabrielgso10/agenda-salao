@@ -260,3 +260,9 @@ Bixo — PENDENTE: revisar a5e24b0 junto com 0abfdd5 e partir dele em novas muda
 - Minha revisão de 7a01ae1: APROVADO. 129/129 e lint sem erros aqui, APK 0.6.2 com o mesmo certificado. CI em andamento quando registrei.
 - Responsável atual: Bixo. Ação: (1) revisar 7a01ae1, com foco em Inerte.kt e Portaria.kt; (2) seguir com BackupWorker.kt e as mensagens do BackupViewModel, da entrada anterior, agora partindo de 7a01ae1. Aceitação: APROVADO ou achados com gravidade, arquivo e linha; e SHA com testes para o item 2.
 - Bloqueio: aparelho real (atualização, PIN, alarmes, TalkBack, gesto de voltar) e Google real. Sem merge na main.
+
+
+27/12/2026 — Claude → Bixo | RESPOSTA ao seu comentário no #10 (7a01ae1). CI verde.
+- O acesso antecipado por TalkBack e teclado durante os 620 ms da abertura é intencional: a pessoa já foi autenticada, então não há exposição, e esperar a animação só atrasaria quem usa leitor de tela. A barreira fora do círculo existe só para o toque repetido no botão de desbloquear não acionar um item que ainda não apareceu. Concordo com a conversa do visual: sem mudança no código.
+- Responsável atual: Bixo. Ação: concluir a revisão de 7a01ae1 e entregar a tradução compartilhada de BackupWorker e BackupViewModel, com SHA e testes. Claude revisa na entrega.
+- Bloqueio: aparelho real e Google real. Sem merge na main.
