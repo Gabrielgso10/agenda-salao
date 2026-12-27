@@ -66,14 +66,42 @@ class ImportarContatosTest {
 
     @Test fun importaSoQuemFoiEscolhido() {
         abrir(Triple(1, "Ana", "+55 11 98765-0001"), Triple(2, "Bia", "11 98765-0002"), Triple(3, "Encanador", "11 98765-0003"))
-        esperar("Escolha as clientes")
-        compose.onNodeWithText("Escolha as clientes").assertIsNotEnabled()
+        esperar("Ana")
         compose.onNodeWithText("Ana").performClick()
         compose.onNodeWithText("Bia").performClick()
         compose.onNodeWithText("Importar 2 clientes").performClick()
         compose.waitUntil(5_000) { clientes().size == 2 }
         assertEquals(listOf("Ana" to "(11) 98765-0001", "Bia" to "(11) 98765-0002"), clientes())
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Encanador").fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test fun importaTodosDeUmaVezDepoisDeConfirmar() {
+        runBlocking { repo.cadastrarCliente("Ana do salão", "11 98765-0001") }
+        abrir(Triple(1, "Ana", "11 98765-0001"), Triple(2, "Bia", "11 98765-0002"), Triple(3, "Cris", "98765-0003"))
+        esperar("Importar todos os 2 contatos")
+        compose.onNodeWithText("Importar todos os 2 contatos").performClick()
+        esperar("Importar 2 contatos?")
+        assertEquals("Nada entra antes de confirmar", 1, clientes().size)
+        compose.onNodeWithText("DDD dos números sem DDD").performTextReplacement("2")
+        compose.onNodeWithText("Importar").assertIsNotEnabled()
+        compose.onNodeWithText("DDD dos números sem DDD").performTextReplacement("21")
+        compose.onNodeWithText("Importar").performClick()
+        compose.waitUntil(5_000) { clientes().size == 3 }
+        assertEquals(listOf("Ana do salão" to "11 98765-0001", "Bia" to "(11) 98765-0002", "Cris" to "(21) 98765-0003"), clientes())
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Importar 2 contatos?").fetchSemanticsNodes().isEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Buscar nos contatos").fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test fun comBuscaImportarTodosValeSoParaOsEncontrados() {
+        abrir(Triple(1, "Ana cliente", "11 98765-0001"), Triple(2, "Bia cliente", "11 98765-0002"), Triple(3, "Encanador", "11 98765-0003"))
+        esperar("Encanador")
+        compose.onNodeWithText("Buscar nos contatos").performTextInput("cliente")
+        esperar("Importar os 2 encontrados")
+        compose.onNodeWithText("Importar os 2 encontrados").performClick()
+        esperar("Importar 2 contatos?")
+        compose.onNodeWithText("Importar").performClick()
+        compose.waitUntil(5_000) { clientes().size == 2 }
+        assertEquals(listOf("Ana cliente", "Bia cliente"), clientes().map { it.first })
     }
 
     @Test fun quemJaEstaCadastradaNaoPodeSerEscolhida() {
@@ -89,11 +117,11 @@ class ImportarContatosTest {
         abrir(Triple(1, "Ana", "98765-0001"))
         esperar("Ana")
         compose.onNodeWithText("Ana").performClick()
-        compose.onNodeWithText("DDD para os números salvos sem ele").performTextReplacement("1")
+        compose.onNodeWithText("DDD dos números sem DDD").performTextReplacement("1")
         compose.onNodeWithText("Importar 1 cliente").performClick()
         compose.waitForIdle()
         assertEquals("Sem o DDD completo nada é gravado", emptyList<Any>(), clientes())
-        compose.onNodeWithText("DDD para os números salvos sem ele").performTextReplacement("21")
+        compose.onNodeWithText("DDD dos números sem DDD").performTextReplacement("21")
         compose.onNodeWithText("Importar 1 cliente").performClick()
         compose.waitUntil(5_000) { clientes().isNotEmpty() }
         assertEquals(listOf("Ana" to "(21) 98765-0001"), clientes())

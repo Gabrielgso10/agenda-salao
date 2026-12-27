@@ -39,6 +39,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.GroupAdd
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
@@ -184,7 +185,10 @@ private fun EscolherContatos(vm: SalaoViewModel, clientes: List<Cliente>, origem
     var marcados by rememberSaveable { mutableStateOf(emptyMap<Long, Int>()) }
     var enviando by remember { mutableStateOf(false) }
 
+    var confirmarTodos by rememberSaveable { mutableStateOf(false) }
+
     val visiveis = remember(contatos, busca) { filtrar(contatos, busca) }
+    val livres = remember(visiveis, cadastradas) { visiveis.filter { it.id !in cadastradas } }
     val escolhidos = remember(contatos, marcados, cadastradas) {
         contatos.filter { it.id in marcados && it.id !in cadastradas }
             .map { it to (it.telefones.getOrNull(marcados.getValue(it.id)) ?: it.telefones.first()) }
@@ -193,37 +197,64 @@ private fun EscolherContatos(vm: SalaoViewModel, clientes: List<Cliente>, origem
 
     Folha(
         titulo = "Importar dos contatos",
-        subtitulo = "Escolha quem é cliente do salão",
+        subtitulo = "Marque quem é cliente ou importe todos",
         origem = origem,
         corOrigem = PainelTopo,
         aoFechar = aoFechar,
         rolavel = false,
         rodape = if (contatos.isEmpty()) null else { fechar ->
+            fun importar(lista: List<Pair<Contato, Telefone>>) {
+                if (enviando) return
+                enviando = true
+                vm.importarClientes(lista.map { (c, t) -> NovaCliente(c.nome, t.texto(ddd)) }) { deuCerto ->
+                    if (deuCerto) fechar() else enviando = false
+                }
+            }
             AnimatedVisibility(faltaDdd, enter = expandVertically(Movimento.amplo()) + fadeIn(), exit = shrinkVertically(Movimento.amplo()) + fadeOut()) {
-                Campo(
-                    ddd, { dddDigitado = it.filter(Char::isDigit).take(2) }, "DDD para os números salvos sem ele",
-                    KeyboardType.Number, icone = Icons.Rounded.Phone, erro = !Telefone.dddValido(ddd),
+                CampoDdd(ddd) { dddDigitado = it }
+            }
+            if (escolhidos.isEmpty()) {
+                // Nada marcado: o botão oferece todos os que estão na lista, ou só os encontrados pela busca.
+                Botao(
+                    when {
+                        livres.isEmpty() && visiveis.isEmpty() -> "Nenhum contato para importar"
+                        livres.isEmpty() -> "Todos já estão cadastrados"
+                        livres.size == 1 -> "Importar 1 contato"
+                        busca.isBlank() -> "Importar todos os ${livres.size} contatos"
+                        else -> "Importar os ${livres.size} encontrados"
+                    },
+                    onClick = { confirmarTodos = true },
+                    estilo = EstiloBotao.SUAVE,
+                    icone = Icons.Rounded.GroupAdd,
+                    enabled = livres.isNotEmpty() && !enviando,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                Botao(
+                    if (escolhidos.size == 1) "Importar 1 cliente" else "Importar ${escolhidos.size} clientes",
+                    onClick = {
+                        if (faltaDdd && !Telefone.dddValido(ddd)) vm.avisar("Informe o DDD com dois números, ex.: 11.") else importar(escolhidos)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
-            Botao(
-                when (escolhidos.size) {
-                    0 -> "Escolha as clientes"
-                    1 -> "Importar 1 cliente"
-                    else -> "Importar ${escolhidos.size} clientes"
-                },
-                onClick = {
-                    if (faltaDdd && !Telefone.dddValido(ddd)) {
-                        vm.avisar("Informe o DDD com dois números, ex.: 11.")
-                    } else if (!enviando) {
-                        enviando = true
-                        vm.importarClientes(escolhidos.map { (c, t) -> NovaCliente(c.nome, t.texto(ddd)) }) { deuCerto ->
-                            if (deuCerto) fechar() else enviando = false
-                        }
-                    }
-                },
-                enabled = escolhidos.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth(),
-            )
+            if (confirmarTodos) {
+                val todos = livres.map { it to it.telefones.first() }
+                val algumSemDdd = todos.any { it.second is Telefone.SemDdd }
+                Confirmacao(
+                    titulo = if (todos.size == 1) "Importar 1 contato?" else "Importar ${todos.size} contatos?",
+                    texto = "Todos entram como clientes, inclusive família, empresas e serviços. " +
+                        "Para tirar alguém depois, é preciso excluir um por um.",
+                    acao = "Importar",
+                    acaoLiberada = todos.isNotEmpty() && (!algumSemDdd || Telefone.dddValido(ddd)),
+                    aoConfirmar = { fecharPergunta ->
+                        fecharPergunta()
+                        importar(todos)
+                    },
+                    aoFechar = { confirmarTodos = false },
+                    extra = if (algumSemDdd) ({ CampoDdd(ddd) { dddDigitado = it } }) else null,
+                )
+            }
         },
     ) {
         when {
@@ -236,7 +267,6 @@ private fun EscolherContatos(vm: SalaoViewModel, clientes: List<Cliente>, origem
                 Vazio("Nenhum contato com telefone", "Só aparecem aqui os contatos salvos com nome e número.", Desenho.CLIENTES)
             else -> {
                 CampoBusca(busca) { busca = it }
-                val livres = visiveis.filter { it.id !in cadastradas }
                 Resumo(
                     quantidade = visiveis.size,
                     todosMarcados = livres.isNotEmpty() && livres.all { it.id in marcados },
@@ -276,6 +306,14 @@ private fun filtrar(contatos: List<Contato>, busca: String): List<Contato> {
         c.nome.semAcentos().contains(nome) ||
             (digitos.isNotEmpty() && c.telefones.any { t -> t.texto("").filter(Char::isDigit).contains(digitos) })
     }
+}
+
+@Composable
+private fun CampoDdd(ddd: String, aoMudar: (String) -> Unit) {
+    Campo(
+        ddd, { aoMudar(it.filter(Char::isDigit).take(2)) }, "DDD dos números sem DDD",
+        KeyboardType.Number, icone = Icons.Rounded.Phone, erro = !Telefone.dddValido(ddd),
+    )
 }
 
 @Composable
