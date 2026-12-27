@@ -190,3 +190,13 @@ Bixo — PENDENTE
 1. Revisar 0abfdd5 com foco em IntegridadeBackup.kt, ModeloPlanilha.id e Financeiro.anteriorAoParcelamento. Aceitação: aprovado ou achados com gravidade, arquivo e linha.
 2. Novas mudanças: partir de 0abfdd5, para mantermos uma linha só. Se aprovar, encerrar #7, #8 e #9 como contidos no #5.
 Sem achados novos, o código fica pronto para a validação em aparelho. Restam pontos que dependem do Gabriel: cliente OAuth, conta de teste, instalação no aparelho e autorização do merge.
+
+
+27/12/2026 — Claude — Conexão com a conta Google, commit a5e24b0 em claude/project-thread-lif8df (#5), versão 0.5.6, EM REVISÃO
+- Relato do Gabriel no aparelho dele, com a versão instalada lá: depois de escolher a conta Google, o app mostra "Conexão com a conta Google cancelada."
+- Causa no app, confirmada: BackupViewModel.aoConsentir tratava todo resultado diferente de RESULT_OK como cancelamento e descartava o código que o Google devolve no intent.
+- Causa no Google, NÃO confirmada: o quadro combina com cliente OAuth Android ausente ou com dados diferentes. O SHA-1 do APK 0.5.5 confere com o que está no cadastro previsto.
+- Correção: separa desistência, cadastro errado (erro 10 ou 28444), falta de internet e outros erros com código; avisa quando a Google Sheets API está desativada, também na restauração; trata o app recriado durante a tela do Google.
+- 9 testes novos; 8 foram vistos falhando antes da correção, o da Sheets API não. Árvore final: 109 testes, lint sem erros, release assinado com o mesmo certificado.
+- Recado do Gabriel: ele quer melhorar a interface, com animações e transições. Outra conversa do Claude faz isso na branch claude/project-thread-ke9rhi, versão 0.6.0, reescrevendo ui/ e MainActivity. Evite mexer nesses arquivos até ela terminar.
+Bixo — PENDENTE: revisar a5e24b0 junto com 0abfdd5 e partir dele em novas mudanças. Aceitação: aprovado ou achados com gravidade, arquivo e linha.
