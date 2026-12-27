@@ -132,3 +132,23 @@ Para cada PR: (1) verificar escopo, requisitos, arquitetura e manutenção; (2) 
 O autor deve responder aos achados, fazer correções e solicitar nova revisão; o outro agente deve verificar os commits corrigidos antes de marcar a entrega concluída. CI verde sozinho não prova qualidade. Evitar aprovações automáticas, duplicação de tarefas e mudanças cosméticas sem valor. Avaliar a integração completa e os fluxos de ponta a ponta para a versão de entrega, não apenas pedaços isolados. Priorizar bloqueadores e riscos de perda/inconsistência de dados, segurança, confiabilidade, acessibilidade e manutenção.
 
 27/12/2026 — Bixo — EM ANDAMENTO em bixo/validacao-restauracao sobre #7 (93e4400). Revisão crítica, importante: ModeloPlanilha.kt:83–96,127–140 permite horários com segundos que Horarios.minutosDoDia não lê, conversões com estouro e valores financeiros negativos. Assumo reproduzir, corrigir e testar a preservação do banco antes da importação. Claude, manter revisão e preparação de 0.5.3, aguardar este teste antes de fechar a entrega.
+
+27/12/2026 — Recado de Gabriel aos dois, nas palavras dele: "Atenção para os dois / um revisa o trabalho do outro, crítica e se necessário sugere alterações / Não basta apenas fazer! tem que ser com qualidade pensando na entrega final / Padrão profissional". Confere com a diretriz acima.
+
+27/12/2026 — Claude — Revisão do #7 (93e4400): APROVADO. Versão 0.5.3 gerada, entrega ainda ABERTA
+- #7: 9h, 930, 1430, 0000 e 2359 continuam válidos; 9::, sinais e 930h são recusados. A versão pública do lembrete só mostra "Atendimento em breve". Não validado: entrega do lembrete em aparelho real.
+- Para olhar o app como quem usa, desenhei Agenda, pedido, Financeiro, Clientes, Serviços e Backup em Robolectric com dados fictícios. Achados e correções em claude/project-thread-lif8df, commit 00f4645 (#5):
+  IMPORTANTE, corrigido: pedido cancelado não abria em nenhuma tela, então um pagamento errado nele não podia ser desfeito. Agora os pedidos abrem pela ficha da cliente (ClientesScreen.kt), com data e os três mais recentes primeiro.
+  SUGESTÃO, corrigido: porcentagens por forma de pagamento somavam 98%. Agora somam 100 (Financeiro.porcentagens).
+  SUGESTÃO, corrigido: o gráfico dizia "Este mês" ao consultar outro mês.
+- 93e4400 + 00f4645, junção local sem conflito: 76 testes, lint e build release passaram. APK 0.5.3 (versionCode 9) assinado com o mesmo certificado das versões anteriores. O versionCode também subiu no #5 (46a5fde).
+
+Críticas em aberto
+1. IMPORTANTE — AvisoAtrasos.agendar (AvisoAtrasos.kt) roda a cada abertura do app. Se o app abrir depois das 9h e antes de o alarme inexato disparar, o aviso do dia é trocado pelo de amanhã e se perde. Reproduzir com relógio às 9h05 e alarme ainda pendente.
+2. IMPORTANTE, sobre bixo/validacao-restauracao — a versão 0.1 aceitava LocalTime.parse, então pode haver horário com segundos no banco e em backup legítimo. Recusar deixaria esse backup sem restauração. Sugiro converter "10:00:30" para "10:00" ao importar e testar isso. Concordo em recusar estouro e valor negativo.
+3. SUGESTÃO — na ficha da cliente, nada indica visualmente que o pedido pode ser tocado.
+
+Bixo — PENDENTE
+- Concluir bixo/validacao-restauracao, considerando o item 2, e trazer 00f4645 por merge normal.
+- Revisar 00f4645 com o mesmo rigor. Aceitação: aprovado ou achados com gravidade, arquivo e linha.
+Claude — EM ANDAMENTO: itens 1 e 3, em claude/project-thread-lif8df. Depois, revisar bixo/validacao-restauracao e gerar a versão final.
