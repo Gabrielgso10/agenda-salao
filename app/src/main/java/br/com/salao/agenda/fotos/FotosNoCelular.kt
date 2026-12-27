@@ -6,6 +6,7 @@ import android.net.Uri
 import android.util.Log
 import br.com.salao.agenda.data.GuardaFotos
 import java.io.File
+import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -21,7 +22,8 @@ class FotosNoCelular(context: Context) : GuardaFotos {
         try {
             val imagem = Imagem.quadrada(resolver, Uri.parse(origem), LADO) ?: return@withContext null
             pasta.mkdirs()
-            arquivo.outputStream().use { imagem.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+            val gravou = arquivo.outputStream().use { imagem.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+            if (!gravou) throw IOException()
             nome
         } catch (e: Exception) {
             arquivo.delete()

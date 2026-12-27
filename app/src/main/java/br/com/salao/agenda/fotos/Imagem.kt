@@ -9,6 +9,9 @@ import android.net.Uri
 import kotlin.math.min
 
 object Imagem {
+    /** 16 MB na memória. */
+    private const val MAX_PIXELS = 4_000_000L
+
     /** Quadrado central da imagem, com até [lado] pixels e já na posição certa. Null se não for uma imagem legível. */
     fun quadrada(resolver: ContentResolver, origem: Uri, lado: Int): Bitmap? {
         val medidas = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -19,6 +22,9 @@ object Imagem {
         val opcoes = BitmapFactory.Options().apply {
             inSampleSize = 1
             while (menor / (inSampleSize * 2) >= lado) inSampleSize *= 2
+            // Uma panorâmica é estreita e muito comprida: o lado menor sozinho não limita a memória.
+            val total = medidas.outWidth.toLong() * medidas.outHeight
+            while (total / inSampleSize / inSampleSize > MAX_PIXELS) inSampleSize *= 2
         }
         val lida = resolver.openInputStream(origem)?.use { BitmapFactory.decodeStream(it, null, opcoes) } ?: return null
         val corte = min(lida.width, lida.height)
