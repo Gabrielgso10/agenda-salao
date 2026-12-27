@@ -67,10 +67,11 @@ fun abrirWhatsApp(context: Context, vm: SalaoViewModel, link: String) {
 fun PedidoDialog(vm: SalaoViewModel, p: PedidoResumo, aoEditar: (() -> Unit)?, aoFechar: () -> Unit) {
     val context = LocalContext.current
     val todasParcelas by vm.parcelas.collectAsStateWithLifecycle()
+    val parcelas = todasParcelas.filter { it.agendamentoId == p.id }
     val todosPagamentos by vm.pagamentos.collectAsStateWithLifecycle()
     val pagamentos = todosPagamentos.filter { it.agendamentoId == p.id }
     var desfazerId by rememberSaveable { mutableStateOf<Long?>(null) }
-    val situacoes = Financeiro.situacoes(todasParcelas.filter { it.agendamentoId == p.id }, p.recebido, LocalDate.now())
+    val situacoes = Financeiro.situacoes(parcelas, p.recebido, LocalDate.now())
     var pagar by rememberSaveable { mutableStateOf(false) }
     var excluir by rememberSaveable { mutableStateOf(false) }
     var cancelar by rememberSaveable { mutableStateOf(false) }
@@ -160,7 +161,11 @@ fun PedidoDialog(vm: SalaoViewModel, p: PedidoResumo, aoEditar: (() -> Unit)?, a
             text = {
                 Text(
                     "O pagamento de ${Dinheiro.formatar(pg.valorCentavos)} (${pg.modalidade}) será apagado e o valor sai do caixa. " +
-                        "Use só para corrigir um lançamento errado."
+                        "Use só para corrigir um lançamento errado." +
+                        if (Financeiro.anteriorAoParcelamento(pg, pagamentos, parcelas)) {
+                            "\n\nO parcelamento deste pedido também será removido, porque foi calculado com este pagamento. " +
+                                "Depois, parcele o saldo de novo."
+                        } else ""
                 )
             },
             confirmButton = {

@@ -223,9 +223,11 @@ class SalaoRepository(
     suspend fun desfazerPagamento(id: Long) = db.withTransaction {
         val pagamento = dao.pagamento(id) ?: throw RegraNegocioException("Pagamento não encontrado.")
         val pedidoId = pagamento.agendamentoId
+        val refazerParcelas = Financeiro.anteriorAoParcelamento(
+            pagamento, dao.pagamentosDoPedido(pedidoId), dao.parcelasDoPedido(pedidoId),
+        )
         dao.apagarPagamento(id)
-        val recebidoAntes = dao.recebidoAntesDasParcelas(pedidoId)
-        if (recebidoAntes != null && dao.recebidoDoPedido(pedidoId) < recebidoAntes) dao.apagarParcelas(pedidoId)
+        if (refazerParcelas) dao.apagarParcelas(pedidoId)
     }
 
     // ---------- Parcelas ----------
