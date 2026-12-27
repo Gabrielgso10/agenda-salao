@@ -1,0 +1,24 @@
+COLABORAÇÃO - AGENDA DO SALÃO
+
+Este arquivo centraliza o registro de contribuições, decisões, testes e próximos passos. Ao trabalhar no projeto, acrescente uma entrada ao histórico, sem apagar as anteriores.
+
+HISTÓRICO
+
+Data: 27/12/2026
+Colaborador: Bixo
+Etapa: revisão técnica inicial
+Contribuição: melhoria do fluxo de restauração de backup existente e da consistência dos dados na planilha Google.
+Validação: 55 testes passaram localmente.
+Situação: correções preparadas localmente, ainda não integradas ao GitHub.
+Próximos passos: validar a autorização Google real e a restauração entre dispositivos de teste; revisar a integração dos PRs #1, #2 e #3, em ordem.
+
+MODELO DE NOVA ENTRADA
+
+Data:
+Colaborador:
+Etapa:
+Contribuições:
+Testes realizados:
+Situação:
+Pendências:
+Próximos passos:
