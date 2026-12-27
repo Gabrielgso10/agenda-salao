@@ -34,8 +34,11 @@ sealed interface Telefone {
 
         /** Devolve null para o que não serve de contato de cliente: 190, *144, 0800 e números incompletos. */
         fun ler(texto: String): Telefone? {
-            val digitos = texto.filter(Char::isDigit)
-            val internacional = texto.trimStart().startsWith("+") || digitos.startsWith("00")
+            val digitos = semRamal(texto).filter(Char::isDigit)
+            val comMais = texto.trimStart().startsWith("+")
+            // 00 pode vir seguido da operadora (00 15 1 202...) ou direto do país; só o Brasil dá para reconhecer sem dúvida.
+            if (!comMais && digitos.startsWith("00") && !digitos.startsWith("0055")) return null
+            val internacional = comMais || digitos.startsWith("00")
             var n = digitos.removePrefix("00")
             if (internacional && !n.startsWith("55")) return n.takeIf { it.length in 10..13 }?.let(::DeFora)
             // Com 10 ou 11 dígitos, 55 é o DDD de Santa Maria, não o código do Brasil.
@@ -50,6 +53,13 @@ sealed interface Telefone {
                 n.length > 2 && dddValido(n.take(2)) && assinante(n.drop(2)) -> Completo(n.take(2), n.drop(2))
                 else -> null
             }
+        }
+
+        /** "3265-4321 ramal 12" e "3265-4321/22" valem só até o fim do primeiro número. */
+        private fun semRamal(texto: String): String {
+            val inicio = texto.indexOfFirst(Char::isDigit).coerceAtLeast(0)
+            val fim = (inicio until texto.length).firstOrNull { texto[it].isLetter() || texto[it] in ",;/#*" } ?: texto.length
+            return texto.substring(0, fim)
         }
 
         private fun assinante(n: String) = (n.length == 9 && n[0] == '9') || (n.length == 8 && n[0] in '2'..'9')

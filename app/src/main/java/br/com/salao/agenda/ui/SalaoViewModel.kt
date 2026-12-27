@@ -74,7 +74,7 @@ class SalaoViewModel(private val repo: SalaoRepository) : ViewModel() {
                 _mensagens.send(resumoDaImportacao(r))
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                if (e !is RegraNegocioException) Log.e("SalaoViewModel", "Falha ao importar contatos", e)
+                if (e !is RegraNegocioException) Log.e("SalaoViewModel", "Falha ao importar contatos: ${e.javaClass.simpleName}")
                 aoTerminar(false)
                 _mensagens.send((e as? RegraNegocioException)?.message ?: "Não foi possível importar. Tente de novo.")
             }

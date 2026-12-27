@@ -2,7 +2,7 @@
 
 App Android para a dona do salão controlar agenda, clientes e recebimentos. Funciona sem internet; os dados ficam só no celular.
 
-**Versão atual:** 0.7.1 (importação de clientes dos contatos do celular)
+**Versão atual:** 0.7.2 (importação de clientes dos contatos do celular)
 
 ## O que já faz
 - Cadastro de clientes com busca; exclusão só para quem não tem pedidos.

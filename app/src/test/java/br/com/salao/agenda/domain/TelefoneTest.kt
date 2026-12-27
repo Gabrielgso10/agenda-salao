@@ -16,6 +16,22 @@ class TelefoneTest {
         assertEquals("(11) 3265-4321", texto("+55 11 3265-4321"))
     }
 
+    /** Sem o corte, os dígitos do ramal formariam outro telefone válido, de outra pessoa. */
+    @Test fun ramalNaoEntraNoNumero() {
+        assertEquals("(21) 3265-4321", texto("3265-4321 ramal 12"))
+        assertEquals("(11) 3265-4321", texto("(11) 3265-4321 r. 5"))
+        assertEquals("(11) 3265-4321", texto("11 3265-4321/22"))
+        assertEquals("(11) 3265-4321", texto("1132654321,,12"))
+        assertEquals("(11) 3265-4321", texto("Tel 11 3265-4321;12"))
+    }
+
+    /** 00 15 1 202... tem a operadora no meio; sem o + não dá para saber qual é o país. */
+    @Test fun discagemInternacionalAmbiguaEDescartada() {
+        assertNull(Telefone.ler("00 15 1 202 555-0123"))
+        assertNull(Telefone.ler("00 1 202 555-0123"))
+        assertEquals("(11) 98765-4321", texto("00 55 11 98765-4321"))
+    }
+
     /** 55 também é DDD, no Rio Grande do Sul. */
     @Test fun naoConfundeODdd55ComOCodigoDoBrasil() {
         assertEquals("(55) 98765-4321", texto("55 98765-4321"))

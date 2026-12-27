@@ -163,7 +163,8 @@ private fun EscolherContatos(vm: SalaoViewModel, clientes: List<Cliente>, origem
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e("ImportarContatos", "Falha ao ler os contatos", e)
+            // Só o tipo do erro: a mensagem vem do provedor e poderia trazer dados de um contato.
+            Log.e("ImportarContatos", "Falha ao ler os contatos: ${e.javaClass.simpleName}")
             Leitura.Falhou
         }
     }
@@ -243,7 +244,7 @@ private fun EscolherContatos(vm: SalaoViewModel, clientes: List<Cliente>, origem
                 val algumSemDdd = todos.any { it.second is Telefone.SemDdd }
                 Confirmacao(
                     titulo = if (todos.size == 1) "Importar 1 contato?" else "Importar ${todos.size} contatos?",
-                    texto = "Todos entram como clientes, inclusive família, empresas e serviços. " +
+                    texto = "Todos entram como clientes, inclusive família, empresas e serviços, e passam a fazer parte do backup no Google, se você usar. " +
                         "Para tirar alguém depois, é preciso excluir um por um.",
                     acao = "Importar",
                     acaoLiberada = todos.isNotEmpty() && (!algumSemDdd || Telefone.dddValido(ddd)),

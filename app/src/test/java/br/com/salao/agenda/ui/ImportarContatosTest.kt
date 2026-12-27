@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -43,6 +44,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowContentResolver
+import org.robolectric.shadows.ShadowLog
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h914dp")
@@ -161,6 +163,9 @@ class ImportarContatosTest {
         esperar("Importar dos contatos")
         compose.onNodeWithText("Importar dos contatos").performClick()
         esperar("Não foi possível ler os contatos")
+        val registro = ShadowLog.getLogsForTag("ImportarContatos").single()
+        assertEquals("Falha ao ler os contatos: SecurityException", registro.msg)
+        assertNull("O texto do provedor não pode ir para o registro do celular", registro.throwable)
     }
 
     @Test fun recusarAPermissaoExplicaEOfereceOCaminho() {
@@ -193,7 +198,7 @@ class ImportarContatosTest {
 class ContatosFalsos(private val contatos: List<Triple<Long, String, String>>?) : ContentProvider() {
     override fun onCreate() = true
     override fun query(uri: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): Cursor {
-        val lista = contatos ?: throw SecurityException("sem permissão")
+        val lista = contatos ?: throw SecurityException("Contato Sigiloso 11 98765-0001")
         return MatrixCursor(p!!).apply {
             lista.forEach { (id, nome, numero) ->
                 addRow(p.map { when (it) { Phone.CONTACT_ID -> id; Phone.DISPLAY_NAME_PRIMARY -> nome; Phone.NUMBER -> numero; else -> 0 } })
