@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import br.com.salao.agenda.data.Pagamento
 import br.com.salao.agenda.data.SalaoDatabase
 import br.com.salao.agenda.data.SalaoRepository
+import java.io.IOException
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -37,6 +38,7 @@ class BackupServiceTest {
     private class PlanilhaFalsa : PlanilhasApi {
         val planilhas = mutableMapOf<String, MutableMap<String, List<Linha>>>()
         var criadas = 0
+        var falharAoGravar = false
         override suspend fun criar(titulo: String, abas: List<String>): String {
             val id = "planilha-${++criadas}"
             planilhas[id] = abas.associateWith { emptyList<Linha>() }.toMutableMap()
@@ -47,6 +49,7 @@ class BackupServiceTest {
             abas.forEach { p.putIfAbsent(it, emptyList()) }
         }
         override suspend fun substituir(id: String, conteudo: Map<String, List<Linha>>) {
+            if (falharAoGravar) throw IOException("sem internet")
             conteudo.forEach { (aba, linhas) -> planilhas.getValue(id)[aba] = linhas }
         }
         override suspend fun ler(id: String, abas: List<String>) =
@@ -86,6 +89,19 @@ class BackupServiceTest {
         val novo = servico.enviar(api, primeiro, "t3")
         assertNotEquals(primeiro, novo)
         assertEquals(2, api.criadas)
+    }
+
+    @Test fun falhaDepoisDeCriarReaproveitaAMesmaPlanilha() = runTest {
+        val (_, repo) = novoRepo()
+        popular(repo)
+        val api = PlanilhaFalsa()
+        val servico = BackupService(repo, "0.5.0")
+        var salvo: String? = null
+        api.falharAoGravar = true
+        assertTrue(runCatching { servico.enviar(api, salvo, "t1") { salvo = it } }.exceptionOrNull() is IOException)
+        api.falharAoGravar = false
+        assertEquals("planilha-1", servico.enviar(api, salvo, "t2") { salvo = it })
+        assertEquals(1, api.criadas)
     }
 
     @Test fun restauracaoInconsistenteNaoAlteraNada() = runTest {

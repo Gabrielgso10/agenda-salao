@@ -3,10 +3,13 @@ package br.com.salao.agenda.backup
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
+import com.google.android.gms.auth.api.identity.ClearTokenRequest
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.tasks.await
 
 /**
@@ -39,6 +42,17 @@ object ContaGoogle {
     fun tokenDoConsentimento(context: Context, dados: Intent?): String =
         Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(dados).accessToken
             ?: throw IllegalStateException("O Google não devolveu o acesso.")
+
+    /** Tira do cache do Play Services um token que o Google recusou (401); sem isso ele seria devolvido de novo. */
+    suspend fun descartarToken(context: Context, token: String) {
+        try {
+            Identity.getAuthorizationClient(context).clearToken(ClearTokenRequest.builder().setToken(token).build()).await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("Backup", "Não foi possível descartar o token recusado", e)
+        }
+    }
 
     /** Token sem interação (para o backup automático). Null se a pessoa precisar autorizar de novo. */
     suspend fun tokenSilencioso(context: Context): String? =

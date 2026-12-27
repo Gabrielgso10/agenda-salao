@@ -6,8 +6,11 @@ import br.com.salao.agenda.data.DadosBackup
 import br.com.salao.agenda.data.Pagamento
 import br.com.salao.agenda.data.Parcela
 import br.com.salao.agenda.data.Servico
+import br.com.salao.agenda.data.StatusAgendamento
 import br.com.salao.agenda.domain.Dinheiro
 import br.com.salao.agenda.domain.RegraNegocioException
+import java.time.LocalDate
+import java.time.LocalTime
 
 typealias Linha = List<Any?>
 
@@ -78,16 +81,16 @@ object ModeloPlanilha {
             },
             agendamentos = linhas(abas, ABA_AGENDAMENTOS, CAB_AGENDAMENTOS) { l ->
                 Agendamento(
-                    id = longo(l, 0), clienteId = longo(l, 1), servico = texto(l, 2), data = texto(l, 3), hora = texto(l, 4),
-                    duracaoMin = longo(l, 5).toInt(), valorCentavos = longo(l, 6), observacoes = texto(l, 7), status = texto(l, 8),
+                    id = longo(l, 0), clienteId = longo(l, 1), servico = texto(l, 2), data = data(l, 3), hora = hora(l, 4),
+                    duracaoMin = longo(l, 5).toInt(), valorCentavos = longo(l, 6), observacoes = texto(l, 7), status = status(l, 8),
                     servicoId = longoOuNulo(l, 9),
                 )
             },
             pagamentos = linhas(abas, ABA_PAGAMENTOS, CAB_PAGAMENTOS) { l ->
-                Pagamento(longo(l, 0), longo(l, 1), longo(l, 2), texto(l, 3), texto(l, 4), texto(l, 5))
+                Pagamento(longo(l, 0), longo(l, 1), longo(l, 2), texto(l, 3), data(l, 4), texto(l, 5))
             },
             parcelas = linhas(abas, ABA_PARCELAS, CAB_PARCELAS) { l ->
-                Parcela(longo(l, 0), longo(l, 1), longo(l, 2).toInt(), longo(l, 3), texto(l, 4), longo(l, 5))
+                Parcela(longo(l, 0), longo(l, 1), longo(l, 2).toInt(), longo(l, 3), data(l, 4), longo(l, 5))
             },
         )
     }
@@ -122,6 +125,21 @@ object ModeloPlanilha {
         val n = numero(l.getOrNull(i)) ?: throw RegraNegocioException("valor numérico inválido na coluna ${i + 1}.")
         if (n != Math.floor(n)) throw RegraNegocioException("valor com casas decimais na coluna ${i + 1}.")
         return n.toLong()
+    }
+
+    /** As telas fazem LocalDate.parse direto; uma data fora do padrão fecharia o app depois da restauração. */
+    private fun data(l: Linha, i: Int): String = texto(l, i).also {
+        if (runCatching { LocalDate.parse(it) }.isFailure) throw RegraNegocioException("data inválida na coluna ${i + 1}.")
+    }
+
+    private fun hora(l: Linha, i: Int): String = texto(l, i).also {
+        if (runCatching { LocalTime.parse(it) }.isFailure) throw RegraNegocioException("horário inválido na coluna ${i + 1}.")
+    }
+
+    private fun status(l: Linha, i: Int): String = texto(l, i).also {
+        if (it != StatusAgendamento.ATIVO && it != StatusAgendamento.CANCELADO) {
+            throw RegraNegocioException("situação inválida na coluna ${i + 1}.")
+        }
     }
 
     private fun longoOuNulo(l: Linha, i: Int): Long? {

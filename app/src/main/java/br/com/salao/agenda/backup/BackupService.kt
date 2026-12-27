@@ -6,8 +6,11 @@ class BackupService(
     private val repo: SalaoRepository,
     private val versaoApp: String,
 ) {
-    /** Envia tudo para a planilha. Cria uma planilha nova se [planilhaId] for nulo ou não existir mais. Devolve o id usado. */
-    suspend fun enviar(api: PlanilhasApi, planilhaId: String?, agoraIso: String): String {
+    /**
+     * Envia tudo para a planilha. Cria uma planilha nova se [planilhaId] for nulo ou não existir mais. Devolve o id usado.
+     * [aoCriar] recebe o id assim que a planilha nasce: se a gravação falhar, a próxima tentativa usa a mesma.
+     */
+    suspend fun enviar(api: PlanilhasApi, planilhaId: String?, agoraIso: String, aoCriar: (String) -> Unit = {}): String {
         val id = planilhaId?.let {
             try {
                 api.garantirAbas(it, ModeloPlanilha.ABAS)
@@ -15,7 +18,7 @@ class BackupService(
             } catch (e: PlanilhaInacessivelException) {
                 null
             }
-        } ?: api.criar(TITULO, ModeloPlanilha.ABAS)
+        } ?: api.criar(TITULO, ModeloPlanilha.ABAS).also(aoCriar)
         api.substituir(id, ModeloPlanilha.paraAbas(repo.exportar(), agoraIso, versaoApp))
         return id
     }

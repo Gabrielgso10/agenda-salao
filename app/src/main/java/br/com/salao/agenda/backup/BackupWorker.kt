@@ -28,10 +28,14 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             return Result.success()
         }
         return try {
-            val id = app.backupService.enviar(PlanilhasHttp { token }, prefs.estado.value.planilhaId, LocalDateTime.now().withNano(0).toString())
+            val id = app.backupService.enviar(
+                PlanilhasHttp { token }, prefs.estado.value.planilhaId, LocalDateTime.now().withNano(0).toString(),
+                aoCriar = prefs::registrarPlanilhaCriada,
+            )
             prefs.registrarSucesso(id, LocalDateTime.now().withNano(0).toString())
             Result.success()
         } catch (e: Exception) {
+            if (e is PlanilhasHttp.ErroHttp && e.codigo == 401) ContaGoogle.descartarToken(applicationContext, token)
             prefs.registrarErro("Falha no backup automático: ${e.message}")
             if (runAttemptCount < 3) Result.retry() else Result.success()
         }

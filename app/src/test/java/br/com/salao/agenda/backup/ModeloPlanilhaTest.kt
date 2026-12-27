@@ -64,4 +64,27 @@ class ModeloPlanilhaTest {
         val e = runCatching { ModeloPlanilha.dasAbas(abas) }.exceptionOrNull()
         assertTrue(e is RegraNegocioException && e.message!!.contains("linha 2"))
     }
+
+    private fun recusaAoTrocar(aba: String, coluna: Int, valor: Any?) {
+        val abas = ModeloPlanilha.paraAbas(dados, "x", "x").toMutableMap()
+        val linhas = abas.getValue(aba)
+        abas[aba] = listOf(linhas[0], linhas[1].toMutableList().also { it[coluna] = valor }) + linhas.drop(2)
+        val e = runCatching { ModeloPlanilha.dasAbas(abas) }.exceptionOrNull()
+        assertTrue("$aba[$coluna]=$valor: $e", e is RegraNegocioException && e.message!!.contains("Aba $aba, linha 2"))
+    }
+
+    /** Ao redigitar uma data, o Google Planilhas troca o texto por um número de série (ex.: 46374). */
+    @Test fun recusaDatasQueFechariamOApp() {
+        for (valor in listOf(46374.0, "18/12/2026", "")) {
+            recusaAoTrocar(ModeloPlanilha.ABA_AGENDAMENTOS, 3, valor)
+            recusaAoTrocar(ModeloPlanilha.ABA_PAGAMENTOS, 4, valor)
+            recusaAoTrocar(ModeloPlanilha.ABA_PARCELAS, 4, valor)
+        }
+    }
+
+    @Test fun recusaHoraEStatusInvalidos() {
+        recusaAoTrocar(ModeloPlanilha.ABA_AGENDAMENTOS, 4, 0.4166)
+        recusaAoTrocar(ModeloPlanilha.ABA_AGENDAMENTOS, 4, "25:00")
+        recusaAoTrocar(ModeloPlanilha.ABA_AGENDAMENTOS, 8, "ativo")
+    }
 }

@@ -31,6 +31,12 @@ class PreferenciasBackup(context: Context) {
         _estado.value = ler()
     }
 
+    /** Planilha recém-criada, ainda sem nenhum envio completo. */
+    fun registrarPlanilhaCriada(id: String) {
+        prefs.edit { putString("planilhaId", id); remove("ultimoBackup") }
+        _estado.value = ler()
+    }
+
     fun registrarRestauracao(id: String) {
         prefs.edit {
             if (id != estado.value.planilhaId) remove("ultimoBackup")

@@ -11,6 +11,7 @@ import br.com.salao.agenda.backup.BackupWorker
 import br.com.salao.agenda.backup.ContaGoogle
 import br.com.salao.agenda.backup.EstadoBackup
 import br.com.salao.agenda.backup.PlanilhaInacessivelException
+import br.com.salao.agenda.backup.PlanilhasApi
 import br.com.salao.agenda.backup.PlanilhasHttp
 import br.com.salao.agenda.domain.RegraNegocioException
 import java.io.IOException
@@ -86,11 +87,19 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private suspend fun executar(acao: Acao, token: String) {
-        val api = PlanilhasHttp { token }
+        try {
+            executar(acao, PlanilhasHttp { token })
+        } catch (e: PlanilhasHttp.ErroHttp) {
+            if (e.codigo == 401) ContaGoogle.descartarToken(app, token)
+            throw e
+        }
+    }
+
+    private suspend fun executar(acao: Acao, api: PlanilhasApi) {
         val agora = LocalDateTime.now().withNano(0).toString()
         when (acao) {
             Acao.Backup -> {
-                val id = app.backupService.enviar(api, estado.value.planilhaId, agora)
+                val id = app.backupService.enviar(api, estado.value.planilhaId, agora, aoCriar = prefs::registrarPlanilhaCriada)
                 prefs.registrarSucesso(id, agora)
                 _mensagens.send("Backup salvo na planilha.")
             }
