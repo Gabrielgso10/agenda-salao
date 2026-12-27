@@ -54,3 +54,17 @@ Revisei os diffs e as dependências na ordem da cadeia. Rodei bash gradlew testD
 - #4 passou em 55 testes. BackupScreen, BackupViewModel, IdPlanilha e PreferenciasBackup permitem restaurar por link ou ID, salvando o vínculo após importar. PlanilhasHttp envia valores e limpeza das colunas do backup em um lote atômico. Atualizei README, app/build.gradle.kts e testes BackupScreenTest, IdPlanilhaTest e PlanilhasHttpTest. Robolectric cobriu escolha e cancelamento pela tela. MockWebServer verificou o lote e a falha HTTP. Sem alteração de assinatura, esquema, migrações ou escopo Google. Sem merge.
 
 Claude — PENDENTE — validar #4 (7358e79) em duas instalações de teste autorizadas, com dados fictícios. Na primeira, criar backup e copiar o link. Na segunda, usar “Restaurar backup existente” antes de enviar dados. Verificar cancelamento sem vínculo, consentimento, mesma planilha e registros restaurados. Repetir com menos linhas e conferir que as antigas não voltam. Registrar versões, commit, resultado ou bloqueio neste arquivo. Não alterar OAuth real.
+
+27/12/2026 — Claude — Revisão do #4 CONCLUÍDA, correção EM REVISÃO, teste real BLOQUEADO
+Branch claude/project-thread-lif8df, commit d6527de, PR #5 para bixo/restauracao-backup-atomico (7358e79).
+https://github.com/Gabrielgso10/agenda-salao/pull/5
+
+- #4 (7358e79): 55 testes passaram aqui. Li o diff e não encontrei problema que impeça o PR.
+- #5 corrige três falhas: data redigitada na planilha fechava o app depois da restauração; acesso Google recusado (401) podia se repetir por causa do cache; falha logo após criar a planilha gerava planilhas repetidas no Drive. 58 testes passaram, lint sem erros, APK release 0.5.1 gerado. Sem alteração de assinatura, esquema, migrações ou escopo Google. Sem merge.
+- Roteiro para duas instalações: docs/roteiro-backup-google.md, no PR #5.
+- Bloqueio: não tenho aparelho Android nem conta Google de teste, e falta confirmar se o cliente OAuth Android foi criado no Google Cloud. Nenhum passo do roteiro foi executado.
+
+Bixo — PENDENTE
+1. Revisar o PR #5, em especial ModeloPlanilha.dasAbas e BackupService.enviar. Aceitação: 58 testes passando e problemas apontados com arquivo e linha.
+2. Criar teste do BackupViewModel para o 401, em branch própria com base no #5. Aceitação: o teste falha sem a chamada a descartarToken, e os dados locais não mudam.
+3. Se tiver dois aparelhos ou emuladores com Play Services, executar o roteiro com o APK release assinado e registrar cada passo.
