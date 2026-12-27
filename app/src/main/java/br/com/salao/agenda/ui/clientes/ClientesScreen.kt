@@ -1,6 +1,14 @@
 package br.com.salao.agenda.ui.clientes
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -8,19 +16,26 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,19 +44,47 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.salao.agenda.data.Cliente
+import br.com.salao.agenda.data.PedidoResumo
+import br.com.salao.agenda.domain.Dinheiro
+import br.com.salao.agenda.ui.FOLGA_DA_BARRA
 import br.com.salao.agenda.ui.SalaoViewModel
+import br.com.salao.agenda.ui.components.Avatar
+import br.com.salao.agenda.ui.components.Botao
+import br.com.salao.agenda.ui.components.BotaoFlutuante
+import br.com.salao.agenda.ui.components.CHAVE_BOTAO
 import br.com.salao.agenda.ui.components.Campo
 import br.com.salao.agenda.ui.components.Cartao
+import br.com.salao.agenda.ui.components.Confirmacao
+import br.com.salao.agenda.ui.components.Desenho
+import br.com.salao.agenda.ui.components.EstiloBotao
+import br.com.salao.agenda.ui.components.Etiqueta
+import br.com.salao.agenda.ui.components.Folha
+import br.com.salao.agenda.ui.components.Origens
 import br.com.salao.agenda.ui.components.Vazio
+import br.com.salao.agenda.ui.components.coresDoCampo
+import br.com.salao.agenda.ui.components.origem
 import br.com.salao.agenda.ui.pedido.PedidoDialog
-import br.com.salao.agenda.ui.theme.Verde
+import br.com.salao.agenda.ui.pedido.corDaSituacao
+import br.com.salao.agenda.ui.pedido.lembrarPedido
+import br.com.salao.agenda.ui.pedido.situacaoPorExtenso
+import br.com.salao.agenda.ui.theme.Ambar
+import br.com.salao.agenda.ui.theme.Blush
+import br.com.salao.agenda.ui.theme.Movimento
+import br.com.salao.agenda.ui.theme.PainelAlto
+import br.com.salao.agenda.ui.theme.TintaSuave
 import br.com.salao.agenda.ui.theme.Vermelho
+import br.com.salao.agenda.ui.theme.entrada
+import br.com.salao.agenda.ui.theme.rememberCascata
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -56,104 +99,194 @@ fun ClientesScreen(vm: SalaoViewModel) {
     var novo by rememberSaveable { mutableStateOf(false) }
     var excluir by remember { mutableStateOf<Cliente?>(null) }
     var editandoId by rememberSaveable { mutableStateOf<Long?>(null) }
-
     var abertoId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var expandidas by remember { mutableStateOf(emptySet<Long>()) }
+    var expandidaId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val origens = remember { Origens() }
 
-    val filtradas = clientes.filter {
-        busca.isBlank() || it.nome.contains(busca.trim(), ignoreCase = true) || it.telefone.contains(busca.trim())
+    val porCliente = remember(pedidos) { pedidos.groupBy { it.clienteId } }
+    val filtradas = remember(clientes, busca) {
+        clientes.filter { busca.isBlank() || it.nome.contains(busca.trim(), ignoreCase = true) || it.telefone.contains(busca.trim()) }
     }
+    val lista = rememberLazyListState()
+    val cascata = rememberCascata(clientes.isNotEmpty())
 
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        Column(Modifier.fillMaxSize()) {
             OutlinedTextField(
                 value = busca,
                 onValueChange = { busca = it },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                trailingIcon = {
+                    AnimatedVisibility(busca.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
+                        IconButton(onClick = { busca = "" }) { Icon(Icons.Rounded.Close, contentDescription = "Limpar busca") }
+                    }
+                },
                 placeholder = { Text("Buscar por nome ou telefone") },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                shape = CircleShape,
+                colors = coresDoCampo(),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             )
             if (filtradas.isEmpty()) {
-                Vazio(if (clientes.isEmpty()) "Nenhuma cliente cadastrada ainda." else "Nenhuma cliente encontrada.")
+                if (clientes.isEmpty()) {
+                    Vazio("Suas clientes ficam aqui", "Cadastre a primeira para começar a agendar.", Desenho.CLIENTES, Modifier.entrada(cascata, 4))
+                } else {
+                    Vazio("Nenhuma cliente encontrada", "Confira o nome ou o telefone digitado.", Desenho.CLIENTES)
+                }
             }
-            LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
-                items(filtradas, key = { it.id }) { c ->
-                    val seus = pedidos.filter { it.clienteId == c.id }
-                    Cartao {
-                        Text(c.nome, fontWeight = FontWeight.Bold)
-                        if (c.telefone.isNotBlank()) Text(c.telefone)
-                        Text(if (seus.isEmpty()) "Nenhum pedido" else "${seus.size} pedido(s) · toque em um para abrir")
-                        val expandida = c.id in expandidas
-                        (if (expandida) seus else seus.take(PEDIDOS_RECENTES)).forEach { p ->
-                            Text(
-                                "${p.codigo} · ${LocalDate.parse(p.data).format(DATA)} · ${p.servico} · ${p.situacao}",
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                    .clickable(onClickLabel = "Abrir pedido") { abertoId = p.id }
-                                    .wrapContentHeight(Alignment.CenterVertically),
-                                color = when {
-                                    p.cancelado -> Color.Unspecified
-                                    p.quitado -> Verde
-                                    else -> Vermelho
-                                },
-                            )
-                        }
-                        if (!expandida && seus.size > PEDIDOS_RECENTES) {
-                            TextButton(onClick = { expandidas = expandidas + c.id }) { Text("VER TODOS OS ${seus.size} PEDIDOS") }
-                        }
-                        Row {
-                            TextButton(onClick = { editandoId = c.id }) { Text("EDITAR") }
-                            TextButton(onClick = { excluir = c }) { Text("EXCLUIR", color = Vermelho) }
-                        }
+            LazyColumn(
+                state = lista,
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = FOLGA_DA_BARRA),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                itemsIndexed(filtradas, key = { _, c -> c.id }) { i, c ->
+                    Box(Modifier.animateItem().entrada(cascata, i)) {
+                        CartaoCliente(
+                            c,
+                            porCliente[c.id].orEmpty(),
+                            expandida = expandidaId == c.id,
+                            origens = origens,
+                            aoAlternar = { expandidaId = if (expandidaId == c.id) null else c.id },
+                            aoAbrir = { abertoId = it },
+                            aoEditar = { editandoId = c.id },
+                            aoExcluir = { excluir = c },
+                        )
                     }
                 }
             }
         }
-        ExtendedFloatingActionButton(
-            onClick = { novo = true },
-            icon = { Icon(Icons.Default.Add, contentDescription = null) },
-            text = { Text("Nova cliente") },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+        BotaoFlutuante(
+            "Nova cliente", Icons.Rounded.PersonAdd, onClick = { novo = true }, origens = origens, lista = lista,
+            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding(),
         )
     }
 
-    if (novo) ClienteDialog(vm, cliente = null, aoFechar = { novo = false })
-    clientes.firstOrNull { it.id == editandoId }?.let { ClienteDialog(vm, it, aoFechar = { editandoId = null }) }
+    if (novo) ClienteDialog(vm, cliente = null, origem = { origens.de(CHAVE_BOTAO) }, aoFechar = { novo = false })
+    clientes.firstOrNull { it.id == editandoId }?.let { c ->
+        ClienteDialog(vm, c, origem = { origens.de("cliente-${c.id}") }, aoFechar = { editandoId = null })
+    }
 
-    pedidos.firstOrNull { it.id == abertoId }?.let { p -> PedidoDialog(vm, p, aoEditar = null, aoFechar = { abertoId = null }) }
+    lembrarPedido(pedidos, abertoId)?.let { p ->
+        PedidoDialog(vm, p, aoEditar = null, origem = { origens.de(p.id) }, aoFechar = { abertoId = null })
+    }
 
     excluir?.let { c ->
-        AlertDialog(
-            onDismissRequest = { excluir = null },
-            title = { Text("Excluir cliente?") },
-            text = { Text("${c.nome} só pode ser excluída se não tiver pedidos. Pagamentos e histórico ficam protegidos.") },
-            confirmButton = {
-                TextButton(onClick = { vm.excluirCliente(c.id); excluir = null }) { Text("EXCLUIR", color = Vermelho) }
-            },
-            dismissButton = { TextButton(onClick = { excluir = null }) { Text("CANCELAR") } },
+        Confirmacao(
+            titulo = "Excluir cliente?",
+            texto = "${c.nome} só pode ser excluída se não tiver pedidos. Pagamentos e histórico ficam protegidos.",
+            acao = "Excluir",
+            perigo = true,
+            aoConfirmar = { fechar -> vm.excluirCliente(c.id); fechar() },
+            aoFechar = { excluir = null },
         )
     }
 }
 
 @Composable
-private fun ClienteDialog(vm: SalaoViewModel, cliente: Cliente?, aoFechar: () -> Unit) {
+private fun CartaoCliente(
+    c: Cliente,
+    pedidos: List<PedidoResumo>,
+    expandida: Boolean,
+    origens: Origens,
+    aoAlternar: () -> Unit,
+    aoAbrir: (Long) -> Unit,
+    aoEditar: () -> Unit,
+    aoExcluir: () -> Unit,
+) {
+    val giro by animateFloatAsState(if (expandida) 180f else 0f, Movimento.agil(), label = "seta")
+    val devendo = pedidos.sumOf { it.saldo }
+    Cartao(
+        Modifier.origem(origens, "cliente-${c.id}").semantics { stateDescription = if (expandida) "Aberta" else "Fechada" },
+        aoTocar = aoAlternar,
+        rotuloToque = if (expandida) "Fechar ficha" else "Abrir ficha",
+        margem = 14.dp,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Avatar(c.nome)
+            Column(Modifier.weight(1f)) {
+                Text(c.nome, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    listOf(
+                        c.telefone,
+                        when (pedidos.size) {
+                            0 -> "Nenhum pedido"
+                            1 -> "1 pedido"
+                            else -> "${pedidos.size} pedidos"
+                        },
+                    ).filter { it.isNotBlank() }.joinToString(" · "),
+                    style = MaterialTheme.typography.bodyMedium, color = TintaSuave, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Icon(Icons.Rounded.ExpandMore, contentDescription = null, tint = TintaSuave, modifier = Modifier.graphicsLayer { rotationZ = giro })
+        }
+        if (devendo > 0) Etiqueta("Falta receber ${Dinheiro.formatar(devendo)}", Ambar, Modifier.padding(start = 60.dp, top = 8.dp))
+        AnimatedVisibility(
+            expandida,
+            enter = expandVertically(Movimento.amplo()) + fadeIn(),
+            exit = shrinkVertically(Movimento.amplo()) + fadeOut(),
+        ) {
+            FichaCliente(pedidos, origens, aoAbrir, aoEditar, aoExcluir)
+        }
+    }
+}
+
+@Composable
+private fun FichaCliente(pedidos: List<PedidoResumo>, origens: Origens, aoAbrir: (Long) -> Unit, aoEditar: () -> Unit, aoExcluir: () -> Unit) {
+    var todos by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        pedidos.forEachIndexed { i, p ->
+            AnimatedVisibility(todos || i < PEDIDOS_RECENTES) { LinhaPedido(p, origens) { aoAbrir(p.id) } }
+        }
+        if (!todos && pedidos.size > PEDIDOS_RECENTES) {
+            Botao("Ver todos os ${pedidos.size} pedidos", onClick = { todos = true }, estilo = EstiloBotao.TEXTO, modifier = Modifier.fillMaxWidth())
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Botao("Editar", onClick = aoEditar, estilo = EstiloBotao.SUAVE, icone = Icons.Rounded.Edit, modifier = Modifier.weight(1f))
+            Botao("Excluir", onClick = aoExcluir, estilo = EstiloBotao.TEXTO, corTexto = Vermelho, modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun LinhaPedido(p: PedidoResumo, origens: Origens, aoAbrir: () -> Unit) {
+    Row(
+        Modifier.origem(origens, p.id).fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .background(PainelAlto)
+            .clickable(onClickLabel = "Abrir pedido", onClick = aoAbrir)
+            .heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(p.servico, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${LocalDate.parse(p.data).format(DATA)} · ${p.codigo}", style = MaterialTheme.typography.bodySmall, color = TintaSuave)
+        }
+        Etiqueta(situacaoPorExtenso(p), corDaSituacao(p))
+    }
+}
+
+@Composable
+private fun ClienteDialog(vm: SalaoViewModel, cliente: Cliente?, origem: () -> Rect?, aoFechar: () -> Unit) {
     var nome by rememberSaveable { mutableStateOf(cliente?.nome ?: "") }
     var telefone by rememberSaveable { mutableStateOf(cliente?.telefone ?: "") }
-    AlertDialog(
-        onDismissRequest = aoFechar,
-        title = { Text(if (cliente == null) "Nova cliente" else "Editar cliente") },
-        text = {
-            Column {
-                Campo(nome, { nome = it }, "Nome completo")
-                Campo(telefone, { telefone = it }, "Telefone com DDD (WhatsApp)", KeyboardType.Phone)
-            }
+    Folha(
+        titulo = if (cliente == null) "Nova cliente" else "Editar cliente",
+        // A inicial aparece e muda enquanto o nome é digitado.
+        lateral = { Avatar(nome, tamanho = 52.dp) },
+        origem = origem,
+        corOrigem = if (cliente == null) Blush else PainelAlto,
+        aoFechar = aoFechar,
+        rodape = { fechar ->
+            Botao(
+                "Salvar",
+                onClick = {
+                    if (cliente == null) vm.cadastrarCliente(nome, telefone, fechar) else vm.editarCliente(cliente.id, nome, telefone, fechar)
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
         },
-        confirmButton = {
-            TextButton(onClick = {
-                if (cliente == null) vm.cadastrarCliente(nome, telefone, aoFechar)
-                else vm.editarCliente(cliente.id, nome, telefone, aoFechar)
-            }) { Text("SALVAR") }
-        },
-        dismissButton = { TextButton(onClick = aoFechar) { Text("CANCELAR") } },
-    )
+    ) {
+        Campo(nome, { nome = it }, "Nome completo", icone = Icons.Rounded.Person)
+        Campo(telefone, { telefone = it }, "Telefone com DDD (WhatsApp)", KeyboardType.Phone, icone = Icons.Rounded.Phone)
+    }
 }

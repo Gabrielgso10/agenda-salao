@@ -1,7 +1,9 @@
 package br.com.salao.agenda
 
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -19,6 +21,7 @@ import br.com.salao.agenda.security.Autenticador
 import br.com.salao.agenda.security.EstadoBloqueio
 import br.com.salao.agenda.ui.AvisoSemBloqueio
 import br.com.salao.agenda.ui.PedirPermissaoNotificacao
+import br.com.salao.agenda.ui.Portaria
 import br.com.salao.agenda.ui.SalaoApp
 import br.com.salao.agenda.ui.SalaoViewModel
 import br.com.salao.agenda.ui.TelaBloqueio
@@ -33,7 +36,8 @@ class MainActivity : FragmentActivity() {
     private var avisoSemBloqueioVisto = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        // O app é sempre escuro: ícones claros nas barras do sistema, mesmo com o celular no modo claro.
+        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
         // A miniatura dos apps recentes não mostra clientes nem valores; prints normais continuam liberados.
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
@@ -41,28 +45,31 @@ class MainActivity : FragmentActivity() {
             TemaSalao {
                 val estado by bloqueio.estado.collectAsStateWithLifecycle()
                 var mensagem by rememberSaveable { mutableStateOf<String?>(null) }
-                when (estado) {
-                    EstadoBloqueio.LIBERADO -> {
-                        PedirPermissaoNotificacao()
-                        SalaoApp(salao)
-                    }
-                    EstadoBloqueio.CELULAR_SEM_BLOQUEIO -> AvisoSemBloqueio {
-                        avisoSemBloqueioVisto = true
+                val desbloquear = {
+                    if (Autenticador.celularTemBloqueio(this)) {
+                        Autenticador.pedir(this, aoLiberar = { mensagem = null; bloqueio.liberar() }, aoFalhar = { mensagem = it })
+                    } else if (avisoSemBloqueioVisto) {
                         bloqueio.liberar()
+                    } else {
+                        bloqueio.celularSemBloqueio()
                     }
-                    EstadoBloqueio.BLOQUEADO -> {
-                        val desbloquear = {
-                            if (Autenticador.celularTemBloqueio(this)) {
-                                Autenticador.pedir(this, aoLiberar = { mensagem = null; bloqueio.liberar() }, aoFalhar = { mensagem = it })
-                            } else if (avisoSemBloqueioVisto) {
+                }
+                Portaria(
+                    liberado = estado == EstadoBloqueio.LIBERADO,
+                    bloqueio = {
+                        if (estado == EstadoBloqueio.BLOQUEADO) LaunchedEffect(Unit) { desbloquear() }
+                        if (estado == EstadoBloqueio.CELULAR_SEM_BLOQUEIO) {
+                            AvisoSemBloqueio {
+                                avisoSemBloqueioVisto = true
                                 bloqueio.liberar()
-                            } else {
-                                bloqueio.celularSemBloqueio()
                             }
+                        } else {
+                            TelaBloqueio(mensagem, desbloquear)
                         }
-                        LaunchedEffect(Unit) { desbloquear() }
-                        TelaBloqueio(mensagem, desbloquear)
-                    }
+                    },
+                ) {
+                    PedirPermissaoNotificacao()
+                    SalaoApp(salao)
                 }
             }
         }
