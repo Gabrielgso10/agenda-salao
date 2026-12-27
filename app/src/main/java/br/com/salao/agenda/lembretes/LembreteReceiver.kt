@@ -25,6 +25,8 @@ class LembreteReceiver : BroadcastReceiver() {
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
         val id = intent.getLongExtra(EXTRA_ID, 0L)
+        // Alarmes inexatos podem chegar depois do atendimento em modo de economia de bateria.
+        if (intent.getLongExtra(EXTRA_INICIO, Long.MAX_VALUE) <= System.currentTimeMillis()) return
         val abrir = PendingIntent.getActivity(
             context, 0,
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
@@ -51,15 +53,20 @@ class LembreteReceiver : BroadcastReceiver() {
 
     companion object {
         const val EXTRA_ID = "id"
+        const val EXTRA_INICIO = "inicio"
         const val EXTRA_TITULO = "titulo"
         const val EXTRA_TEXTO = "texto"
     }
 }
 
-/** O Android apaga os alarmes ao reiniciar ou atualizar o app; aqui eles são recriados. */
+/** Os horários da agenda são locais e precisam acompanhar o relógio do aparelho. */
 class ReagendarLembretesReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        when (intent.action) {
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
+            Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> Unit
+            else -> return
+        }
         val pendente = goAsync()
         val app = context.applicationContext as SalaoApplication
         CoroutineScope(Dispatchers.IO).launch {

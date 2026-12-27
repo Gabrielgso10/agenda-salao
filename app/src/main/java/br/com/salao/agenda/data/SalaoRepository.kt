@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.Flow
 /** Único ponto de acesso aos dados. Todas as regras de negócio ficam aqui, não na tela. */
 class SalaoRepository(
     private val db: SalaoDatabase,
-    private val clock: Clock = Clock.systemDefaultZone(),
+    private val clock: Clock? = null,
     private val lembretes: Lembretes = Lembretes.Nenhum,
 ) {
     private val dao = db.dao()
@@ -25,7 +25,9 @@ class SalaoRepository(
     val pagamentos: Flow<List<Pagamento>> = dao.pagamentos()
     val parcelas: Flow<List<Parcela>> = dao.parcelas()
 
-    private fun hoje(): String = LocalDate.now(clock).toString()
+    // Um Clock.systemDefaultZone() guardado na abertura manteria o fuso antigo.
+    private fun dataAtual() = LocalDate.now(clock ?: Clock.systemDefaultZone())
+    private fun hoje(): String = dataAtual().toString()
 
     // ---------- Clientes ----------
 
@@ -166,6 +168,8 @@ class SalaoRepository(
             if (valorCentavos != atual.valorCentavos) dao.apagarParcelas(id)
             novo to dao.cliente(atual.clienteId)
         }
+        // A notificação antiga pode já estar na bandeja, com horário ou serviço desatualizado.
+        lembretes.cancelar(id)
         lembretes.agendar(editado, cliente?.nome ?: "")
     }
 
@@ -190,10 +194,14 @@ class SalaoRepository(
         lembretes.cancelar(id)
     }
 
-    /** Usado depois que o celular reinicia: o Android apaga os alarmes, então eles são recriados. */
+    /** Recria alarmes após reinício, atualização ou mudança no relógio local. */
     suspend fun reagendarLembretesFuturos() {
-        dao.agendamentosAtivosDesde(hoje()).forEach { ag ->
-            lembretes.agendar(ag, dao.cliente(ag.clienteId)?.nome ?: "")
+        val data = dataAtual()
+        val hoje = data.toString()
+        // De UTC−12 a UTC+14 o calendário pode avançar duas datas. O alarme antigo ainda pode estar ativo.
+        dao.agendamentosAtivosDesde(data.minusDays(2).toString()).forEach { ag ->
+            if (ag.data < hoje) lembretes.cancelar(ag.id)
+            else lembretes.agendar(ag, dao.cliente(ag.clienteId)?.nome ?: "")
         }
     }
 
@@ -245,7 +253,7 @@ class SalaoRepository(
         } catch (e: DateTimeParseException) {
             throw RegraNegocioException("Data de vencimento inválida.")
         }
-        if (primeiro.isBefore(LocalDate.now(clock))) throw RegraNegocioException("O primeiro vencimento não pode ser no passado.")
+        if (primeiro.isBefore(dataAtual())) throw RegraNegocioException("O primeiro vencimento não pode ser no passado.")
         val recebido = dao.recebidoDoPedido(pedidoId)
         val saldo = pedido.valorCentavos - recebido
         if (saldo <= 0) throw RegraNegocioException("Este pedido já está pago.")
@@ -268,7 +276,7 @@ class SalaoRepository(
 
     /** Para o aviso diário de cobranças atrasadas. */
     suspend fun parcelasAtrasadas(): List<Pair<PedidoResumo, SituacaoParcela>> =
-        Financeiro.atrasadas(dao.todosPedidos(), dao.todasParcelas(), LocalDate.now(clock))
+        Financeiro.atrasadas(dao.todosPedidos(), dao.todasParcelas(), dataAtual())
 
     // ---------- Backup ----------
 

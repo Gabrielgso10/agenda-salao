@@ -26,6 +26,17 @@ O Android não é a via de recuperação da agenda. O manifesto desativa o backu
 - [ ] Executar os 15 passos do [roteiro Google](roteiro-backup-google.md) com duas instalações release de teste. Conferir também se o backup diário funciona com internet e bateria suficiente.
 - [ ] Confirmar revisão cruzada, testes, lint e geração de APK no CI do commit escolhido antes de integrar.
 
+### Conferir alarmes e cobranças sem dados reais
+
+Use um aparelho de teste com data e hora automáticas inicialmente. Anote versão do app, Android, fuso, horário previsto e horário observado. Restaure as configurações ao final. Os alarmes são inexatos. No Android 12 ou posterior, a entrega pode demorar até uma hora ou mais com restrições de bateria. No modo Doze há também um intervalo mínimo entre disparos do mesmo app. Não é necessário liberar alarmes exatos.
+
+1. Com as notificações e o canal habilitados, crie dois atendimentos fictícios para amanhã, às 14h e às 16h. Mova o primeiro para 15h e cancele o segundo. Reinicie e desbloqueie o aparelho. Antes de abrir o app, confira se restou um lembrete de atendimento programado para 14h30 e um alarme diário de cobrança. Em um aparelho de laboratório, confira as entradas do pacote em `adb shell dumpsys alarm`. Não compartilhe a saída completa.
+2. Mude para outro fuso com uma hora de diferença. O atendimento continua às 15h locais. Confira se o instante do alarme mudou uma hora e se a cobrança continua programada para as próximas 9h locais. Ajuste a hora manualmente e repita a conferência. Atualize com APK de mesmo certificado e código de versão superior, sem desinstalar. Não deve haver duplicação.
+3. Receba um lembrete e cancele o atendimento. O aviso deve sair da bandeja. Compare entrega normal e com economia de bateria. Um disparo que só chega depois do início deve ser descartado. Se faltarem menos de 30 minutos ao criar ou remarcar o atendimento, não há novo alarme.
+4. Registre parcela fictícia com vencimento hoje. No dia seguinte, com o saldo aberto, confira a cobrança após as 9h e a privacidade da versão pública. Quite a parcela e confira que não há nova cobrança no próximo ciclo. No Android 13 ou posterior, repita com a permissão negada e verifique a ausência de notificações.
+
+Referências Android sobre [alarmes inexatos](https://developer.android.com/develop/background-work/services/alarms/schedule), [eventos de relógio e fuso](https://developer.android.com/develop/background-work/background-tasks/broadcasts/broadcast-exceptions), [Doze](https://developer.android.com/training/monitoring-device-state/doze-standby) e [permissão de notificações](https://developer.android.com/develop/ui/views/notifications/notification-permission).
+
 ## Recuperar sem perder a cópia
 
 Preserve a instalação de origem. Evite envios automáticos simultâneos em dois aparelhos. No destino vazio, escolha **Restaurar backup existente** antes de enviar qualquer dado. Cole o link original do Drive, confira a conta e confirme apenas se puder substituir toda a agenda do destino. Compare os registros e saldos antes de ativar o backup diário em um único aparelho.

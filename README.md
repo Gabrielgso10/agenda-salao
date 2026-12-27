@@ -10,14 +10,14 @@ App Android para a dona do salão controlar agenda, clientes e recebimentos. Fun
 - Catálogo de serviços (aba Serviços) com duração e preço, que preenche o agendamento automaticamente.
 - Editar agendamento (serviço, dia, horário, duração, valor) e cancelar mantendo o histórico.
 - Editar clientes.
-- Lembrete no celular 30 minutos antes de cada atendimento (sem o nome da cliente na tela bloqueada); recriado após reiniciar o celular.
+- Lembrete programado para 30 minutos antes do atendimento. O Android pode atrasar a entrega. A versão pública oculta o nome da cliente.
 - Botão que abre o WhatsApp com a mensagem de confirmação pronta para a cliente.
 - Pagamentos parciais (Pix, dinheiro, débito, crédito, outros) com controle de saldo.
 - Pedido com pagamento não pode ser excluído; o histórico financeiro fica protegido.
 - Financeiro por mês: recebido, atendimentos, valor dos atendimentos, ticket médio, por forma de pagamento.
 - Gráficos de recebido por dia e dos últimos 6 meses; fechamento do mês para compartilhar.
 - Parcelamento do saldo com vencimentos mensais; pagamentos quitam as parcelas em ordem.
-- Lista de cobranças atrasadas, aviso diário às 9h e mensagem de cobrança pronta no WhatsApp.
+- Lista de cobranças atrasadas, aviso diário por volta das 9h e mensagem de cobrança pronta no WhatsApp.
 - Bloqueio do app com a digital, rosto ou senha do próprio celular. Pede de novo depois de 1 minuto fora do app.
 - Dados fora do backup automático do Android; o backup oficial é a planilha Google.
 - Backup numa planilha Google (login com a conta Google, escopo `drive.file`: o app só vê a planilha que criou), manual ou automático diário, e restauração "tudo ou nada".
