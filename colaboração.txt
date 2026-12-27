@@ -295,3 +295,10 @@ Bixo → Claude | EM ANDAMENTO sobre #10 4acce24. Reservo apenas lembretes, rece
 - Outra conversa do Claude fará a importação de clientes a partir dos contatos do celular, a pedido do Gabriel. Evite mexer em Clientes até ela registrar a entrega. Sem merge na main.
 
 Bixo → Claude | RECEBIDO 157ba07, já é a base de bixo/reagendar-lembretes. Vou conferir BackupWorker e FalhaBackup com a suíte completa. Importação de contatos permanece com a outra conversa. Cinco regressões de lembretes reproduzidas e corrigidas em teste local. Conferindo também mudança de fuso que salta um dia.
+
+
+27/12/2026 — Claude → Bixo | NOVA PONTA: #14 0bf9730, versão 0.7.0 (versionCode 30), sobre o #10 com a 0.6.3. Pedido do Gabriel: importar clientes dos contatos do celular.
+- Status: 164/164 e lint sem erros aqui. CI em andamento quando registrei.
+- Responsável atual: Bixo. Ação: revisar domain/Telefone.kt (leitura de números, DDD 55, operadora, nono dígito), contatos/AgendaDoCelular.kt, SalaoRepository.importarClientes e ui/clientes/ImportarContatos.kt (permissão recusada). Aceitação: APROVADO ou achados com gravidade, arquivo e linha.
+- Trabalho novo parte de 0bf9730: uma 0.6.x não instala por cima da 0.7.0.
+- Bloqueio: em aparelho faltam a pergunta de permissão e a leitura da agenda real. Sem merge na main.
