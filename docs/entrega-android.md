@@ -1,0 +1,24 @@
+# Verificação da versão 0.5.2
+
+Aprovar a versão só depois de registrar cada resultado em colaboração.txt na main. Registrar commit, versão, Android e etapa, sem nomes reais, links de planilhas ou tokens.
+
+## Preparar e instalar
+
+1. Confira a cadeia de PRs e a assinatura da versão que já está instalada. Em máquina de desenvolvimento com JDK 21 e SDK Android 35, execute `bash gradlew testDebugUnitTest lintDebug assembleDebug`. Consulte também o [README](../README.md) para assinatura. O APK de debug é para ambiente descartável.
+2. Em Android 8 ou superior, use um aparelho de teste vazio. Com ADB conectado a esse único aparelho, rode `adb install app/build/outputs/apk/debug/app-debug.apk`. Abra a Agenda do Salão e configure o bloqueio. Não instale o debug sobre o release.
+3. Para atualizar, confira certificado e versão com `apksigner verify --print-certs arquivo.apk` e os dados do pacote. Use um APK com a mesma assinatura e versão compatível. Faça e confirme um backup antes. Use `adb install -r arquivo.apk` no aparelho de teste. Se o Android recusar a atualização, pare e confira assinatura e versão. Não desinstale nem limpe o armazenamento.
+
+## Aceitação em aparelho de teste
+
+- [ ] Abrir, bloquear, desbloquear e reiniciar. Permitir e negar notificações em Android 13 ou mais recente. A agenda deve continuar acessível.
+- [ ] Cadastrar cliente e serviço fictícios. Marcar dois horários, rejeitar uma sobreposição, reagendar e cancelar. Verificar substituição e cancelamento dos lembretes e privacidade na tela bloqueada.
+- [ ] Em atendimento de R$ 100,00 registrar R$ 20,00 e parcelar o saldo em três vezes. Conferir R$ 26,68, R$ 26,66 e R$ 26,66 e o fechamento do mês.
+- [ ] Atualizar uma instalação de teste mais antiga e comparar clientes, serviços, atendimentos, pagamentos e saldo. Verificar reagendamento após reiniciar.
+- [ ] Executar os 15 passos do [roteiro Google](roteiro-backup-google.md) com duas instalações release de teste. Conferir também se o backup diário funciona com internet e bateria suficiente.
+- [ ] Confirmar revisão cruzada, testes, lint e geração de APK no CI do commit escolhido antes de integrar.
+
+## Recuperar sem perder a cópia
+
+Preserve a instalação de origem. Evite envios automáticos simultâneos em dois aparelhos. No destino vazio, escolha **Restaurar backup existente** antes de enviar qualquer dado. Cole o link original do Drive, confira a conta e confirme apenas se puder substituir toda a agenda do destino. Compare os registros e saldos antes de ativar o backup diário em um único aparelho.
+
+Se o acesso expirar, tente de novo e autorize a conta que criou o arquivo. Em caso de recusa, confira as permissões antes de enviar novamente. Se a validação da planilha falhar, preserve a cópia e os dados locais. Confira a aba e a linha indicadas. Refaça o backup somente a partir da instalação íntegra depois de verificar os dados. Não compartilhe o link em chamados.

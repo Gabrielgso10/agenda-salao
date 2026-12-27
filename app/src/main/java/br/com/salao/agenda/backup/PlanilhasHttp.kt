@@ -26,7 +26,7 @@ class PlanilhasHttp(
         val atual = try {
             chamar("GET", "$base/${enc(id)}?fields=sheets.properties.title", null)
         } catch (e: ErroHttp) {
-            if (e.codigo == 404 || e.codigo == 403) throw PlanilhaInacessivelException("Planilha não encontrada.")
+            if (e.codigo == 404) throw PlanilhaInacessivelException("Planilha não encontrada.")
             throw e
         }
         val existentes = atual.optJSONArray("sheets")?.let { arr ->

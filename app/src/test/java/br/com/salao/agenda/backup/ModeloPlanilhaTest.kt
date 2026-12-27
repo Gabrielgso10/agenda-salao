@@ -28,6 +28,15 @@ class ModeloPlanilhaTest {
         linhas.map { l -> l.map { v -> if (v is Number) v.toDouble() else v }.dropLastWhile { it == "" } }
     }
 
+    @Test fun recusaFormatoInvalidoSemTruncarNumero() {
+        val abas = ModeloPlanilha.paraAbas(dados, "x", "x").toMutableMap()
+        for (versao in listOf(0, -1, 1.5, "NaN")) {
+            abas[ModeloPlanilha.ABA_INFO] = listOf(listOf("chave", "valor"), listOf("formato", versao))
+            val erro = runCatching { ModeloPlanilha.dasAbas(abas) }.exceptionOrNull()
+            assertTrue("formato $versao", erro is RegraNegocioException)
+        }
+    }
+
     @Test fun idaEVoltaPreservaTudo() {
         val abas = ModeloPlanilha.paraAbas(dados, "2026-12-18T10:00", "0.5.0")
         assertEquals(dados, ModeloPlanilha.dasAbas(comoSheets(abas)))

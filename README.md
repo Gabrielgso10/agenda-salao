@@ -70,3 +70,5 @@ Cole o link copiado no Google Drive ou o ID da planilha criada pelo app. Confirm
 dos dados locais e autorize a mesma conta Google que criou a planilha. O link não concede acesso.
 A conexão é salva após a importação. A restauração não envia dados nem liga o backup diário.
 Para trocar a planilha conectada, desconecte a atual primeiro.
+
+Consulte o [checklist de instalação, validação e recuperação](docs/entrega-android.md).

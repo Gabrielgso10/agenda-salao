@@ -24,7 +24,19 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 
-class BackupViewModel(application: Application) : AndroidViewModel(application) {
+class BackupViewModel internal constructor(
+    application: Application,
+    private val autorizar: suspend () -> ContaGoogle.Resultado,
+    private val criarApi: (String) -> PlanilhasApi,
+    private val descartarToken: suspend (String) -> Unit,
+) : AndroidViewModel(application) {
+    constructor(application: Application) : this(
+        application,
+        { ContaGoogle.autorizar(application) },
+        { token -> PlanilhasHttp { token } },
+        { token -> ContaGoogle.descartarToken(application, token) },
+    )
+
     private val app = application as SalaoApplication
     private val prefs = app.preferenciasBackup
     val estado: StateFlow<EstadoBackup> = prefs.estado
@@ -54,7 +66,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             _ocupado.value = true
             try {
-                when (val r = ContaGoogle.autorizar(app)) {
+                when (val r = autorizar()) {
                     is ContaGoogle.Resultado.Token -> executar(acao, r.valor)
                     is ContaGoogle.Resultado.PrecisaConsentimento -> {
                         pendente = acao
@@ -88,9 +100,9 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
 
     private suspend fun executar(acao: Acao, token: String) {
         try {
-            executar(acao, PlanilhasHttp { token })
+            executar(acao, criarApi(token))
         } catch (e: PlanilhasHttp.ErroHttp) {
-            if (e.codigo == 401) ContaGoogle.descartarToken(app, token)
+            if (e.codigo == 401) descartarToken(token)
             throw e
         }
     }

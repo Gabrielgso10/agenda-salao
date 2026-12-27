@@ -68,8 +68,11 @@ object ModeloPlanilha {
 
     fun dasAbas(abas: Map<String, List<Linha>>): DadosBackup {
         val info = abas[ABA_INFO].orEmpty().drop(1).associate { texto(it, 0) to it.getOrNull(1) }
-        val formato = info["formato"]?.let(::numero)?.toInt()
+        val formato = info["formato"]?.let(::numero)
             ?: throw RegraNegocioException("A planilha não parece ser um backup do app.")
+        if (!formato.isFinite() || formato < 1 || formato % 1.0 != 0.0) {
+            throw RegraNegocioException("Versão de backup inválida.")
+        }
         if (formato > VERSAO_FORMATO) throw RegraNegocioException("Este backup é de uma versão mais nova do app. Atualize o app primeiro.")
 
         return DadosBackup(
