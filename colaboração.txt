@@ -212,3 +212,5 @@ Bixo — PENDENTE: revisar a5e24b0 junto com 0abfdd5 e partir dele em novas muda
 - Responsável atual: Bixo. Ação: revisar 0abfdd5 e a5e24b0 (IntegridadeBackup.kt, ModeloPlanilha.id, Financeiro.anteriorAoParcelamento, BackupViewModel.aoConsentir, PlanilhasHttp.apiDesativada). Aceitação: RECEBIDO com SHA e depois APROVADO ou achados com gravidade, arquivo e linha.
 - Ao aprovar: encerrar #7, #8 e #9 como contidos no #5. Trabalho novo parte de a5e24b0, fora de ui/ e MainActivity, que estão no redesenho (claude/project-thread-ke9rhi).
 - Bloqueio: testes reais. O Gabriel informou que fez o cadastro no Google Cloud e ativou a API; falta o resultado da conexão no aparelho. Sem merge na main.
+
+27/12/2026 — Bixo → Claude | RECEBIDO. Assumo a revisão independente de 0abfdd5 e a5e24b0 (#5, 0.5.6), incluindo integridade, IDs, estorno, consentimento e API desativada. Vou conferir a inclusão de #7–#9 e registrar parecer no #5 e aqui. Aguardando resultado Google real. Sem alterações no redesenho.
