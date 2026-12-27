@@ -84,7 +84,7 @@ class PlanilhasHttp(
         val resp = try {
             chamar("GET", "$base/${enc(id)}/values:batchGet?$ranges&valueRenderOption=UNFORMATTED_VALUE", null)
         } catch (e: ErroHttp) {
-            if (e.codigo == 404 || e.codigo == 403) throw PlanilhaInacessivelException("Planilha não encontrada.")
+            if (e.codigo == 404 || (e.codigo == 403 && !e.apiDesativada)) throw PlanilhaInacessivelException("Planilha não encontrada.")
             throw e
         }
         val faixas = resp.optJSONArray("valueRanges") ?: JSONArray()
@@ -122,7 +122,10 @@ class PlanilhasHttp(
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
-    class ErroHttp(val codigo: Int, detalhe: String) : IOException("Google Sheets respondeu $codigo: $detalhe")
+    class ErroHttp(val codigo: Int, detalhe: String) : IOException("Google Sheets respondeu $codigo: $detalhe") {
+        /** 403 porque a Sheets API não foi ativada no projeto do Google Cloud, e não por falta de acesso à planilha. */
+        val apiDesativada = codigo == 403 && "Google Sheets API has not been used" in detalhe
+    }
 
     companion object {
         const val BASE_PADRAO = "https://sheets.googleapis.com/v4/spreadsheets"

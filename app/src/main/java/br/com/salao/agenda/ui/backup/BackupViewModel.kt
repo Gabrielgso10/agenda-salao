@@ -14,6 +14,8 @@ import br.com.salao.agenda.backup.PlanilhaInacessivelException
 import br.com.salao.agenda.backup.PlanilhasApi
 import br.com.salao.agenda.backup.PlanilhasHttp
 import br.com.salao.agenda.domain.RegraNegocioException
+import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.CommonStatusCodes
 import java.io.IOException
 import java.time.LocalDateTime
 import kotlinx.coroutines.channels.Channel
@@ -86,13 +88,23 @@ class BackupViewModel internal constructor(
         pendente = null
         viewModelScope.launch {
             try {
-                if (!ok || acao == null) {
-                    _mensagens.send("Conexão com a conta Google cancelada.")
-                } else {
-                    executar(acao, ContaGoogle.tokenDoConsentimento(app, dados))
+                when {
+                    // Mesmo sem RESULT_OK, o Google manda em "dados" o motivo da recusa; só a falta dele é desistência.
+                    !ok && dados == null -> _mensagens.send(CONEXAO_NAO_CONCLUIDA)
+                    // O app foi recriado enquanto a tela do Google estava aberta: o pedido original se perdeu.
+                    ok && acao == null -> _mensagens.send("A tela do Google foi concluída. Toque de novo no botão para continuar.")
+                    else -> {
+                        val token = ContaGoogle.tokenDoConsentimento(app, dados)
+                        if (acao != null) executar(acao, token)
+                    }
                 }
             } catch (e: Exception) {
-                falhou(e)
+                if (e is ApiException && e.statusCode == CommonStatusCodes.CANCELED) {
+                    Log.w("Backup", "Consentimento não concluído", e)
+                    _mensagens.send(CONEXAO_NAO_CONCLUIDA)
+                } else {
+                    falhou(e)
+                }
             }
             _ocupado.value = false
         }
@@ -129,12 +141,30 @@ class BackupViewModel internal constructor(
         val msg = when (e) {
             is RegraNegocioException -> e.message ?: "Não foi possível concluir."
             is PlanilhaInacessivelException -> "A planilha de backup não foi encontrada. Confira o link e use a mesma conta Google."
-            is PlanilhasHttp.ErroHttp -> if (e.codigo == 401) "A conta Google precisa ser reconectada. Tente de novo." else "O Google recusou a operação (erro ${e.codigo})."
+            is ApiException -> mensagemDoGoogle(e)
+            is PlanilhasHttp.ErroHttp -> when {
+                e.codigo == 401 -> "A conta Google precisa ser reconectada. Tente de novo."
+                e.apiDesativada -> "A Google Sheets API está desativada no Google Cloud. Ative, espere alguns minutos e tente de novo."
+                else -> "O Google recusou a operação (erro ${e.codigo})."
+            }
             is IOException -> "Sem conexão com a internet. Tente de novo."
             else -> "Não foi possível falar com a conta Google. Confira a configuração e tente de novo."
         }
         prefs.registrarErro(msg)
         _mensagens.send(msg)
+    }
+
+    private fun mensagemDoGoogle(e: ApiException): String {
+        val detalhe = e.status.statusMessage.orEmpty()
+        return when {
+            e.statusCode == CommonStatusCodes.DEVELOPER_ERROR || CONSOLE_MAL_CONFIGURADO in detalhe -> {
+                val codigo = if (CONSOLE_MAL_CONFIGURADO in detalhe) CONSOLE_MAL_CONFIGURADO else "${e.statusCode}"
+                "O Google não reconheceu este app (erro $codigo). Confira no Google Cloud o cliente OAuth do tipo Android: pacote e SHA-1."
+            }
+            e.statusCode == CommonStatusCodes.NETWORK_ERROR || e.statusCode == CommonStatusCodes.TIMEOUT ->
+                "Não foi possível falar com o Google. Confira a internet e tente de novo."
+            else -> "O Google não concluiu a conexão (erro ${e.statusCode}). Tente de novo."
+        }
     }
 
     fun definirAutomatico(ligado: Boolean) {
@@ -146,5 +176,14 @@ class BackupViewModel internal constructor(
         BackupWorker.configurar(app, false)
         prefs.desconectar()
         viewModelScope.launch { _mensagens.send("Planilha desconectada. Os dados no celular não mudaram.") }
+    }
+
+    private companion object {
+        /** O Google às vezes também encerra assim quando o cadastro do app está errado, sem dizer o motivo. */
+        const val CONEXAO_NAO_CONCLUIDA = "A conexão com a conta Google não foi concluída. " +
+            "Se você não cancelou, confira o cadastro do app no Google Cloud."
+
+        /** Código que o Play Services põe na mensagem quando não encontra o cliente OAuth do app. */
+        const val CONSOLE_MAL_CONFIGURADO = "28444"
     }
 }

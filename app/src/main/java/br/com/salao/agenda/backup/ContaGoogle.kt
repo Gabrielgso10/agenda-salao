@@ -4,6 +4,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult
+import br.com.salao.agenda.domain.RegraNegocioException
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.ClearTokenRequest
@@ -38,10 +40,14 @@ object ContaGoogle {
         }
     }
 
-    /** Lê o resultado da tela de consentimento do Google. */
-    fun tokenDoConsentimento(context: Context, dados: Intent?): String =
-        Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(dados).accessToken
+    /** Lê o resultado da tela de consentimento do Google. Recusa ou desistência vira ApiException com o código do Google. */
+    fun tokenDoConsentimento(context: Context, dados: Intent?): String {
+        if (dados?.action == StartIntentSenderForResult.ACTION_INTENT_SENDER_REQUEST) {
+            throw RegraNegocioException("Não foi possível abrir a tela da conta Google. Tente de novo.")
+        }
+        return Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(dados).accessToken
             ?: throw IllegalStateException("O Google não devolveu o acesso.")
+    }
 
     /** Tira do cache do Play Services um token que o Google recusou (401); sem isso ele seria devolvido de novo. */
     suspend fun descartarToken(context: Context, token: String) {

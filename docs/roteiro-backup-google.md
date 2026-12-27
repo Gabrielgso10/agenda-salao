@@ -16,7 +16,7 @@ Use só dados fictícios e uma conta Google de teste. **Não desinstale o app do
 | # | Aparelho | Ação | Esperado |
 |---|---|---|---|
 | 1 | A | Cadastrar as clientes "Teste Um" e "Teste Dois", 1 serviço, 3 agendamentos futuros, 1 pagamento parcial e 1 parcelamento em 2x | Tudo aparece nas telas |
-| 2 | A | Backup > Conectar conta Google e fazer backup, e **cancelar** o consentimento | "Conexão com a conta Google cancelada."; nenhuma planilha conectada nem criada no Drive |
+| 2 | A | Backup > Conectar conta Google e fazer backup, e **cancelar** o consentimento | "A conexão com a conta Google não foi concluída…"; nenhuma planilha conectada nem criada no Drive |
 | 3 | A | Repetir e autorizar | "Backup salvo na planilha."; uma única planilha no Drive, com 6 abas |
 | 4 | A | Abrir a planilha no Drive e copiar o link | - |
 | 5 | B | Cadastrar a cliente "Descartável" | - |
