@@ -80,8 +80,22 @@ class MigracoesTest {
     }
 
     @Test
+    fun migraDe3Para4SemFotoParaQuemJaExistia() {
+        helper.createDatabase(nomeBanco, 3).use { db ->
+            db.execSQL("INSERT INTO clientes (id, nome, telefone, observacoes, cor, cadastradoEm) VALUES (1, 'Ana', '11 98765-0001', 'alergia', '#DCD1F0', '2026-12-18')")
+        }
+        val db = helper.runMigrationsAndValidate(nomeBanco, 4, true, Migracoes.DE_3_PARA_4)
+        db.query("SELECT nome, telefone, observacoes, foto FROM clientes").use { c ->
+            c.moveToFirst()
+            assertEquals(listOf("Ana", "11 98765-0001", "alergia"), (0..2).map(c::getString))
+            assertTrue(c.isNull(3))
+        }
+        db.close()
+    }
+
+    @Test
     fun migraDe1AteAVersaoAtual() {
         helper.createDatabase(nomeBanco, 1).close()
-        helper.runMigrationsAndValidate(nomeBanco, 3, true, *Migracoes.TODAS).close()
+        helper.runMigrationsAndValidate(nomeBanco, 4, true, *Migracoes.TODAS).close()
     }
 }

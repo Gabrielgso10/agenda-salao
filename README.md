@@ -2,11 +2,12 @@
 
 App Android para a dona do salão controlar agenda, clientes e recebimentos. Funciona sem internet; os dados ficam só no celular.
 
-**Versão atual:** 0.7.2 (importação de clientes dos contatos do celular)
+**Versão atual:** 0.7.3 (foto das clientes, vinda dos contatos ou da galeria)
 
 ## O que já faz
 - Cadastro de clientes com busca; exclusão só para quem não tem pedidos.
 - Importar clientes dos contatos do celular: a pessoa escolhe quem entra ou importa todos de uma vez, quem já está cadastrada aparece marcada e números sem DDD recebem o DDD indicado. O app só lê os contatos, e a permissão é pedida no primeiro uso.
+- Foto da cliente vinda do contato do celular, inclusive para quem já estava cadastrada, ou escolhida na galeria. O WhatsApp não permite que outros apps leiam a foto de perfil. As fotos não vão para a planilha de backup.
 - Agenda por dia, com bloqueio de horários que se sobrepõem levando em conta a duração do atendimento.
 - Catálogo de serviços (aba Serviços) com duração e preço, que preenche o agendamento automaticamente.
 - Editar agendamento (serviço, dia, horário, duração, valor) e cancelar mantendo o histórico.
@@ -36,6 +37,7 @@ app/src/main/java/br/com/salao/agenda/
   contatos/   leitura dos contatos do celular para importar clientes
   data/       entidades, DAO, banco Room, migrações e SalaoRepository (regras de negócio)
   domain/     dinheiro (centavos), horários e erros de regra de negócio
+  fotos/      leitura, corte e cópia das fotos das clientes
   lembretes/  alarmes e notificações dos atendimentos
   security/   bloqueio por digital/PIN
   ui/         telas em Jetpack Compose (agenda, financeiro, clientes, tema, componentes)

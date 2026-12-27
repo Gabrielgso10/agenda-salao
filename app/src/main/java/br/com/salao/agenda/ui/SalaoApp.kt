@@ -61,6 +61,8 @@ import br.com.salao.agenda.ui.backup.BackupScreen
 import br.com.salao.agenda.ui.clientes.ClientesScreen
 import br.com.salao.agenda.ui.components.Avisos
 import br.com.salao.agenda.ui.components.ComPalco
+import br.com.salao.agenda.ui.components.LocalFotos
+import br.com.salao.agenda.ui.components.fotosDe
 import br.com.salao.agenda.ui.financeiro.FinanceiroScreen
 import br.com.salao.agenda.ui.servicos.ServicosScreen
 import br.com.salao.agenda.ui.theme.Fundo
@@ -117,12 +119,15 @@ fun SalaoApp(vm: SalaoViewModel) {
     val rota = nav.currentBackStackEntryAsState().value?.destination?.route ?: ABAS.first().rota
 
     val servicos by vm.servicos.collectAsStateWithLifecycle()
+    val clientes by vm.clientes.collectAsStateWithLifecycle()
+    val fotos = remember(clientes) { fotosDe(clientes) }
     val cores = remember(servicos) { servicos.associate { it.nome.trim().lowercase() to esmaltePorOrdem(it.id) } }
 
     CompositionLocalProvider(
         LocalContentColor provides Tinta,
         LocalTextStyle provides MaterialTheme.typography.bodyLarge,
         LocalCoresServicos provides cores,
+        LocalFotos provides fotos,
     ) {
         Box(Modifier.fillMaxSize().background(Fundo)) {
             ComPalco(avisos = { Avisos(snackbar, Modifier.align(Alignment.TopCenter)) }) {

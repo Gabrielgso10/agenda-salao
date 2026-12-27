@@ -77,6 +77,7 @@ import br.com.salao.agenda.ui.components.Folha
 import br.com.salao.agenda.ui.components.NumeroRolante
 import br.com.salao.agenda.ui.components.TituloSecao
 import br.com.salao.agenda.ui.components.visto
+import br.com.salao.agenda.ui.components.fotoDaCliente
 import br.com.salao.agenda.ui.theme.Ambar
 import br.com.salao.agenda.ui.theme.Blush
 import br.com.salao.agenda.ui.theme.PainelAlto
@@ -146,7 +147,7 @@ fun PedidoDialog(
     Folha(
         titulo = p.nome,
         subtitulo = p.servico,
-        lateral = { Avatar(p.nome, tamanho = 52.dp) },
+        lateral = { Avatar(p.nome, tamanho = 52.dp, foto = fotoDaCliente(p.clienteId)) },
         origem = origem,
         aoFechar = aoFechar,
     ) { fechar ->

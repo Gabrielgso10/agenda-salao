@@ -27,5 +27,12 @@ object Migracoes {
         }
     }
 
-    val TODAS: Array<Migration> = arrayOf(DE_1_PARA_2, DE_2_PARA_3)
+    /** v0.7.3: foto da cliente. */
+    val DE_3_PARA_4 = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE clientes ADD COLUMN foto TEXT DEFAULT NULL")
+        }
+    }
+
+    val TODAS: Array<Migration> = arrayOf(DE_1_PARA_2, DE_2_PARA_3, DE_3_PARA_4)
 }

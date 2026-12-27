@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [Cliente::class, Servico::class, Agendamento::class, Pagamento::class, Cobranca::class, Parcela::class],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class SalaoDatabase : RoomDatabase() {

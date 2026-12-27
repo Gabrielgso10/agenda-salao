@@ -1,6 +1,8 @@
 package br.com.salao.agenda.data
 
 import androidx.room.withTransaction
+import br.com.salao.agenda.contatos.Contato
+import br.com.salao.agenda.contatos.fotosParaClientes
 import br.com.salao.agenda.domain.Financeiro
 import br.com.salao.agenda.domain.Horarios
 import br.com.salao.agenda.domain.SituacaoParcela
@@ -22,6 +24,7 @@ class SalaoRepository(
     private val db: SalaoDatabase,
     private val clock: Clock = Clock.systemDefaultZone(),
     private val lembretes: Lembretes = Lembretes.Nenhum,
+    private val fotos: GuardaFotos = GuardaFotos.Nenhum,
 ) {
     private val dao = db.dao()
 
@@ -45,9 +48,10 @@ class SalaoRepository(
         return nomeLimpo to telefone.trim()
     }
 
-    suspend fun cadastrarCliente(nome: String, telefone: String): Long {
+    /** [foto] é o nome devolvido por [guardarFoto]. */
+    suspend fun cadastrarCliente(nome: String, telefone: String, foto: String? = null): Long {
         val (n, t) = validarCliente(nome, telefone)
-        return dao.inserirCliente(Cliente(nome = n, telefone = t, cadastradoEm = hoje()))
+        return dao.inserirCliente(Cliente(nome = n, telefone = t, cadastradoEm = hoje(), foto = foto))
     }
 
     /**
@@ -65,19 +69,41 @@ class SalaoRepository(
         ResultadoImportacao(cadastradas = lista.size, repetidas = novas.size - lista.size)
     }
 
-    suspend fun editarCliente(id: Long, nome: String, telefone: String) {
+    /** [foto] null mantém a atual; vazio remove. */
+    suspend fun editarCliente(id: Long, nome: String, telefone: String, foto: String? = null) {
         val (n, t) = validarCliente(nome, telefone)
         val atual = dao.cliente(id) ?: throw RegraNegocioException("Cliente não encontrada.")
-        dao.atualizarCliente(atual.copy(nome = n, telefone = t))
+        dao.atualizarCliente(atual.copy(nome = n, telefone = t, foto = foto ?: atual.foto))
+        if (foto != null && foto != atual.foto) apagarFoto(atual.foto)
     }
 
-    suspend fun excluirCliente(id: Long) = db.withTransaction {
-        if (dao.qtdPedidosDoCliente(id) > 0) {
-            throw RegraNegocioException(
-                "Esta cliente tem pedidos. Exclua antes os agendamentos sem pagamento; pedidos pagos ficam guardados."
-            )
+    suspend fun guardarFoto(origem: String): String? = fotos.guardar(origem)
+
+    private suspend fun apagarFoto(nome: String?) {
+        if (!nome.isNullOrEmpty()) fotos.apagar(nome)
+    }
+
+    /** Copia dos contatos a foto de quem ainda não tem, inclusive quem foi importado antes de o app ter fotos. */
+    suspend fun trazerFotos(contatos: List<Contato>) {
+        val clientes = dao.todosClientes()
+        fotos.limpar(clientes.mapNotNull { it.foto }.toSet())
+        fotosParaClientes(clientes, contatos).forEach { (id, origem) ->
+            val nome = fotos.guardar(origem) ?: return@forEach
+            if (dao.completarFoto(id, nome) == 0) fotos.apagar(nome)
         }
-        dao.apagarCliente(id)
+    }
+
+    suspend fun excluirCliente(id: Long) {
+        val foto = dao.cliente(id)?.foto
+        db.withTransaction {
+            if (dao.qtdPedidosDoCliente(id) > 0) {
+                throw RegraNegocioException(
+                    "Esta cliente tem pedidos. Exclua antes os agendamentos sem pagamento; pedidos pagos ficam guardados."
+                )
+            }
+            dao.apagarCliente(id)
+        }
+        apagarFoto(foto)
     }
 
     // ---------- Serviços ----------
@@ -310,13 +336,15 @@ class SalaoRepository(
     suspend fun importar(dados: DadosBackup) {
         val antigos = dao.agendamentosAtivosDesde(hoje()).map { it.id }
         db.withTransaction {
+            // A planilha não guarda fotos. Fica a de quem volta igual; para os outros, o mesmo id pode ser de outra pessoa.
+            val comFoto = dao.todosClientes().filter { it.foto != null }.associateBy { Triple(it.id, it.nome, it.telefone) }
             dao.apagarTodasParcelas()
             dao.apagarTodasCobrancas()
             dao.apagarTodosPagamentos()
             dao.apagarTodosAgendamentos()
             dao.apagarTodosServicos()
             dao.apagarTodosClientes()
-            dao.inserirClientes(dados.clientes)
+            dao.inserirClientes(dados.clientes.map { it.copy(foto = comFoto[Triple(it.id, it.nome, it.telefone)]?.foto) })
             dao.inserirServicos(dados.servicos)
             dao.inserirAgendamentos(dados.agendamentos)
             dao.inserirPagamentos(dados.pagamentos)

@@ -65,6 +65,7 @@ import br.com.salao.agenda.ui.components.NumeroRolante
 import br.com.salao.agenda.ui.components.Origens
 import br.com.salao.agenda.ui.components.TituloSecao
 import br.com.salao.agenda.ui.components.origem
+import br.com.salao.agenda.ui.components.fotoDaCliente
 import br.com.salao.agenda.ui.pedido.PedidoDialog
 import br.com.salao.agenda.ui.pedido.abrirWhatsApp
 import br.com.salao.agenda.ui.pedido.lembrarPedido
@@ -222,7 +223,7 @@ fun FinanceiroScreen(vm: SalaoViewModel) {
                 val chave = "atraso-${s.parcela.id}"
                 Cartao(Modifier.animateItem().origem(origens, chave), aoTocar = { abrir(pedido.id, chave) }, rotuloToque = "Abrir pedido", margem = 14.dp) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Avatar(pedido.nome)
+                        Avatar(pedido.nome, foto = fotoDaCliente(pedido.clienteId))
                         Column(Modifier.weight(1f)) {
                             Text(pedido.nome, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("${s.parcela.numero}ª parcela, venceu ${s.vencimento.format(DD_MM)}", style = MaterialTheme.typography.bodyMedium, color = TintaSuave)
@@ -245,7 +246,7 @@ fun FinanceiroScreen(vm: SalaoViewModel) {
                 val chave = "aberto-${p.id}"
                 Cartao(Modifier.animateItem().origem(origens, chave), aoTocar = { abrir(p.id, chave) }, rotuloToque = "Abrir pedido", margem = 14.dp) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Avatar(p.nome)
+                        Avatar(p.nome, foto = fotoDaCliente(p.clienteId))
                         Column(Modifier.weight(1f)) {
                             Text(p.nome, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
