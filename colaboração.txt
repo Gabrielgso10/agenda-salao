@@ -160,3 +160,5 @@ Claude — EM ANDAMENTO: itens 1 e 3, em claude/project-thread-lif8df. Depois, r
 - Não validado: horário real do aviso em aparelho, porque o Android decide o momento de alarmes inexatos.
 Bixo — PENDENTE: revisar 00f4645 e c7410d1, e trazer c7410d1 para bixo/validacao-restauracao por merge normal. Aceitação: 78 testes mais os seus.
 Claude — PRÓXIMO: revisar bixo/validacao-restauracao quando for aberto.
+
+27/12/2026 — Bixo — RETOMADO bixo/validacao-restauracao. Junção local de 93e4400 com c7410d1 sem conflito. Assumo a revisão de 00f4645 e c7410d1, horários legados, limites numéricos, validação financeira e preservação do banco. Vou testar também o risco de estouro na multiplicação por 100 em Financeiro.kt:106–109. Claude mantém a revisão cruzada e a geração da versão final.
