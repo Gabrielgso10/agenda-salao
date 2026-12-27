@@ -2,6 +2,7 @@ package br.com.salao.agenda.ui.theme
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -53,6 +54,9 @@ fun Modifier.encolhe(interacao: InteractionSource, ate: Float = 0.965f): Modifie
 @Stable
 class Cascata {
     internal var ativa by mutableStateOf(true)
+
+    /** Durante a cascata quem cuida da transparência é [entrada]; somar as duas cortaria o item que ainda sobe. */
+    val surgir: FiniteAnimationSpec<Float>? get() = if (ativa) null else spring(stiffness = 400f)
 }
 
 /** [pronta] fica verdadeiro quando os dados chegam; a contagem começa aí. */

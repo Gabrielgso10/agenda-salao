@@ -40,6 +40,7 @@ import br.com.salao.agenda.data.Servico
 import br.com.salao.agenda.domain.Dinheiro
 import br.com.salao.agenda.ui.FOLGA_DA_BARRA
 import br.com.salao.agenda.ui.SalaoViewModel
+import br.com.salao.agenda.ui.SombraDaBarra
 import br.com.salao.agenda.ui.components.Botao
 import br.com.salao.agenda.ui.components.BotaoFlutuante
 import br.com.salao.agenda.ui.components.CHAVE_BOTAO
@@ -57,7 +58,8 @@ import br.com.salao.agenda.ui.theme.Painel
 import br.com.salao.agenda.ui.theme.TintaSuave
 import br.com.salao.agenda.ui.theme.Vermelho
 import br.com.salao.agenda.ui.theme.entrada
-import br.com.salao.agenda.ui.theme.esmalteDe
+import br.com.salao.agenda.ui.theme.esmalteDoServico
+import br.com.salao.agenda.ui.theme.esmaltePorOrdem
 import br.com.salao.agenda.ui.theme.rememberCascata
 
 @Composable
@@ -82,10 +84,10 @@ fun ServicosScreen(vm: SalaoViewModel) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             itemsIndexed(servicos, key = { _, s -> s.id }) { i, s ->
-                Box(Modifier.animateItem().entrada(cascata, i)) {
+                Box(Modifier.animateItem(fadeInSpec = cascata.surgir).entrada(cascata, i)) {
                     Cartao(Modifier.origem(origens, s.id), aoTocar = { editandoId = s.id }, rotuloToque = "Editar serviço", margem = 14.dp) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            Vidrinho(esmalteDe(s.nome))
+                            Vidrinho(esmalteDoServico(s.nome))
                             Column(Modifier.weight(1f)) {
                                 Text(s.nome, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Text("${s.duracaoMin} min", style = MaterialTheme.typography.bodyMedium, color = TintaSuave)
@@ -96,18 +98,20 @@ fun ServicosScreen(vm: SalaoViewModel) {
                 }
             }
         }
+        SombraDaBarra()
         BotaoFlutuante(
             "Novo serviço", Icons.Rounded.Add, onClick = { novo = true }, origens = origens, lista = lista,
             modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding(),
         )
     }
 
-    if (novo) ServicoDialog(vm, servico = null, origem = { origens.de(CHAVE_BOTAO) }, aoFechar = { novo = false })
+    val proximoId = (servicos.maxOfOrNull { it.id } ?: 0) + 1
+    if (novo) ServicoDialog(vm, servico = null, proximoId, origem = { origens.de(CHAVE_BOTAO) }, aoFechar = { novo = false })
     // Ao remover, o serviço sai da lista antes de a folha terminar de fechar.
     val ultimo = remember { arrayOfNulls<Servico>(1) }
     servicos.firstOrNull { it.id == editandoId }?.let { ultimo[0] = it }
     ultimo[0]?.takeIf { it.id == editandoId }?.let { s ->
-        ServicoDialog(vm, s, origem = { origens.de(s.id) }, aoFechar = { editandoId = null })
+        ServicoDialog(vm, s, proximoId, origem = { origens.de(s.id) }, aoFechar = { editandoId = null })
     }
 }
 
@@ -124,7 +128,9 @@ private fun Vidrinho(cor: Color) {
 }
 
 @Composable
-private fun ServicoDialog(vm: SalaoViewModel, servico: Servico?, origem: () -> Rect?, aoFechar: () -> Unit) {
+private fun ServicoDialog(vm: SalaoViewModel, servico: Servico?, proximoId: Long, origem: () -> Rect?, aoFechar: () -> Unit) {
+    // Um serviço novo já mostra a cor que vai receber na lista.
+    val cor = esmaltePorOrdem(servico?.id ?: proximoId)
     var nome by rememberSaveable { mutableStateOf(servico?.nome ?: "") }
     var duracao by rememberSaveable { mutableStateOf(servico?.duracaoMin?.toString() ?: "60") }
     var valor by rememberSaveable {
@@ -134,8 +140,7 @@ private fun ServicoDialog(vm: SalaoViewModel, servico: Servico?, origem: () -> R
     val fecharFolha = remember { arrayOfNulls<() -> Unit>(1) }
     Folha(
         titulo = if (servico == null) "Novo serviço" else "Editar serviço",
-        // A cor do vidro acompanha o nome digitado.
-        lateral = { Vidrinho(esmalteDe(nome)) },
+        lateral = { Vidrinho(cor) },
         origem = origem,
         corOrigem = if (servico == null) Blush else Painel,
         aoFechar = aoFechar,

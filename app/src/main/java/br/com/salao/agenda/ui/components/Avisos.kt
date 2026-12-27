@@ -146,7 +146,7 @@ fun Celebracao(titulo: String, detalhe: String, aoTerminar: () -> Unit) {
         Box(
             Modifier
                 .fillMaxSize()
-                .drawBehind { drawRect(Fundo, alpha = 0.9f * fundo.value.coerceIn(0f, 1f)) }
+                .drawBehind { drawRect(Fundo, alpha = 0.965f * fundo.value.coerceIn(0f, 1f)) }
                 .pointerInput(Unit) { detectTapGestures { terminar() } },
             contentAlignment = Alignment.Center,
         ) {

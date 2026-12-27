@@ -11,6 +11,8 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import br.com.salao.agenda.SalaoApplication
 import br.com.salao.agenda.ui.backup.BackupScreen
+import br.com.salao.agenda.ui.components.ComPalco
+import br.com.salao.agenda.ui.theme.TemaSalao
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
@@ -26,16 +28,16 @@ class BackupScreenTest {
     @Test fun celularNovoPermiteEscolherBackupSemGravar() {
         val app = ApplicationProvider.getApplicationContext<SalaoApplication>()
         val snackbar = SnackbarHostState()
-        compose.setContent { BackupScreen(snackbar) }
+        compose.setContent { TemaSalao { ComPalco { BackupScreen(snackbar) } } }
         compose.onNodeWithText("Restaurar backup existente").performClick()
-        val confirmar = compose.onNodeWithText("RESTAURAR")
+        val confirmar = compose.onNodeWithText("Restaurar")
         confirmar.assertIsNotEnabled()
         val campo = compose.onNode(hasSetTextAction())
         campo.performTextReplacement("https://outro.example/abc")
         confirmar.assertIsNotEnabled()
         campo.performTextReplacement("https://docs.google.com/spreadsheets/d/abc/edit")
         confirmar.assertIsEnabled()
-        compose.onNodeWithText("CANCELAR").performClick()
+        compose.onNodeWithText("Cancelar").performClick()
         compose.waitForIdle()
         assertNull(app.preferenciasBackup.estado.value.planilhaId)
     }

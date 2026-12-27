@@ -6,6 +6,7 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
@@ -41,6 +42,15 @@ val Esmaltes = listOf(
 )
 
 fun esmalteDe(nome: String): Color = Esmaltes[Math.floorMod(nome.trim().lowercase().hashCode(), Esmaltes.size)]
+
+/** Cor de cada serviço do catálogo, em sequência, para os primeiros oito nunca se repetirem. */
+val LocalCoresServicos = staticCompositionLocalOf<Map<String, Color>> { emptyMap() }
+
+fun esmaltePorOrdem(id: Long): Color = Esmaltes[Math.floorMod(id - 1, Esmaltes.size.toLong()).toInt()]
+
+/** Serviço avulso, fora do catálogo, recebe uma cor tirada do próprio nome. */
+@Composable
+fun esmalteDoServico(nome: String): Color = LocalCoresServicos.current[nome.trim().lowercase()] ?: esmalteDe(nome)
 
 /** Ordem fixa, conferida para daltonismo sobre [Painel]. */
 private val CoresModalidade = mapOf(

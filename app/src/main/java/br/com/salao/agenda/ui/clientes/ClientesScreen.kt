@@ -58,6 +58,7 @@ import br.com.salao.agenda.data.PedidoResumo
 import br.com.salao.agenda.domain.Dinheiro
 import br.com.salao.agenda.ui.FOLGA_DA_BARRA
 import br.com.salao.agenda.ui.SalaoViewModel
+import br.com.salao.agenda.ui.SombraDaBarra
 import br.com.salao.agenda.ui.components.Avatar
 import br.com.salao.agenda.ui.components.Botao
 import br.com.salao.agenda.ui.components.BotaoFlutuante
@@ -140,7 +141,7 @@ fun ClientesScreen(vm: SalaoViewModel) {
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 itemsIndexed(filtradas, key = { _, c -> c.id }) { i, c ->
-                    Box(Modifier.animateItem().entrada(cascata, i)) {
+                    Box(Modifier.animateItem(fadeInSpec = cascata.surgir).entrada(cascata, i)) {
                         CartaoCliente(
                             c,
                             porCliente[c.id].orEmpty(),
@@ -155,6 +156,7 @@ fun ClientesScreen(vm: SalaoViewModel) {
                 }
             }
         }
+        SombraDaBarra()
         BotaoFlutuante(
             "Nova cliente", Icons.Rounded.PersonAdd, onClick = { novo = true }, origens = origens, lista = lista,
             modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding(),

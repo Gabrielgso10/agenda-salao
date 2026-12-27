@@ -124,7 +124,7 @@ fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel())
             Text(it, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         }
         Column(
-            Modifier.padding(top = 8.dp, bottom = 18.dp).animateContentSize(Movimento.amplo()).entrada(cascata, 1),
+            Modifier.padding(top = 8.dp, bottom = 18.dp).fillMaxWidth().animateContentSize(Movimento.amplo()).entrada(cascata, 1),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

@@ -12,6 +12,8 @@ import androidx.test.core.app.ApplicationProvider
 import br.com.salao.agenda.data.SalaoDatabase
 import br.com.salao.agenda.data.SalaoRepository
 import br.com.salao.agenda.ui.pedido.PedidoDialog
+import br.com.salao.agenda.ui.components.ComPalco
+import br.com.salao.agenda.ui.theme.TemaSalao
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -42,15 +44,15 @@ class PedidoDialogTest {
             repo.registrarPagamento(id, 3000, "Dinheiro")
             repo.pedidos.first().single()
         }
-        compose.setContent { PedidoDialog(SalaoViewModel(repo), pedido, aoEditar = null, aoFechar = {}) }
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("DESFAZER").fetchSemanticsNodes().size == 2 }
+        compose.setContent { TemaSalao { ComPalco { PedidoDialog(SalaoViewModel(repo), pedido, aoEditar = null, aoFechar = {}) } } }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Desfazer").fetchSemanticsNodes().size == 2 }
 
         // O mais recente vem primeiro: foi pago depois de parcelar, então o plano continua.
-        compose.onAllNodesWithText("DESFAZER")[0].performScrollTo().performClick()
+        compose.onAllNodesWithText("Desfazer")[0].performScrollTo().performClick()
         compose.onNodeWithText("parcelamento deste pedido também será removido", substring = true).assertDoesNotExist()
-        compose.onNodeWithText("VOLTAR").performClick()
+        compose.onNodeWithText("Voltar").performClick()
 
-        compose.onAllNodesWithText("DESFAZER")[1].performScrollTo().performClick()
+        compose.onAllNodesWithText("Desfazer")[1].performScrollTo().performClick()
         compose.onNodeWithText("parcelamento deste pedido também será removido", substring = true).assertIsDisplayed()
     }
 
@@ -62,14 +64,14 @@ class PedidoDialogTest {
             repo.pedidos.first().single()
         }
         val vm = SalaoViewModel(repo)
-        compose.setContent { PedidoDialog(vm, pedido, aoEditar = null, aoFechar = {}) }
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("DESFAZER").fetchSemanticsNodes().isNotEmpty() }
+        compose.setContent { TemaSalao { ComPalco { PedidoDialog(vm, pedido, aoEditar = null, aoFechar = {}) } } }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Desfazer").fetchSemanticsNodes().isNotEmpty() }
 
-        compose.onNodeWithText("DESFAZER").performScrollTo().performClick()
+        compose.onNodeWithText("Desfazer").performScrollTo().performClick()
         compose.onNodeWithText("Desfazer pagamento?").assertIsDisplayed()
         assertEquals(1, runBlocking { repo.pagamentos.first() }.size)
 
-        compose.onNodeWithText("DESFAZER PAGAMENTO").performClick()
+        compose.onNodeWithText("Desfazer pagamento").performClick()
         compose.waitUntil(5_000) { runBlocking { repo.pagamentos.first() }.isEmpty() }
     }
 }

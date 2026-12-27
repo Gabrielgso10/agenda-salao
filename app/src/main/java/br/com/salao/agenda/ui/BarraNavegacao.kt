@@ -8,6 +8,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -38,6 +40,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -47,11 +50,21 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.com.salao.agenda.ui.theme.Blush
+import br.com.salao.agenda.ui.theme.Fundo
 import br.com.salao.agenda.ui.theme.PainelAlto
 import br.com.salao.agenda.ui.theme.SobreBlush
 import br.com.salao.agenda.ui.theme.TintaSuave
 import br.com.salao.agenda.ui.theme.Traco
 import br.com.salao.agenda.ui.theme.encolhe
+
+/** A lista se apaga antes de chegar atrás da barra. Fica abaixo do botão flutuante. */
+@Composable
+fun BoxScope.SombraDaBarra() {
+    Box(
+        Modifier.fillMaxWidth().height(170.dp).align(Alignment.BottomCenter)
+            .background(Brush.verticalGradient(0f to Fundo.copy(alpha = 0f), 0.6f to Fundo.copy(alpha = 0.94f), 1f to Fundo))
+    )
+}
 
 /** [gesto] é o movimento próprio do ícone quando a aba é escolhida; recebe de 1 (impulso) até 0 (repouso). */
 internal class Aba(val rota: String, val rotulo: String, val icone: ImageVector, val gesto: GraphicsLayerScope.(Float) -> Unit)

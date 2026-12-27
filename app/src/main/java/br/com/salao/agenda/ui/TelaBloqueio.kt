@@ -109,7 +109,7 @@ private fun Entrada(titulo: String, texto: String, acao: String, comDigital: Boo
     }
     Box(Modifier.fillMaxSize().background(Fundo).luzes { volta.value }, contentAlignment = Alignment.Center) {
         Column(
-            Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).widthIn(max = 460.dp).padding(horizontal = 32.dp, vertical = 24.dp),
+            Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).widthIn(max = 460.dp).padding(horizontal = 32.dp, vertical = 72.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {

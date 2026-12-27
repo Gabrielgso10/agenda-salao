@@ -77,6 +77,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -87,6 +88,7 @@ import br.com.salao.agenda.domain.Horarios
 import br.com.salao.agenda.domain.RegraNegocioException
 import br.com.salao.agenda.ui.FOLGA_DA_BARRA
 import br.com.salao.agenda.ui.SalaoViewModel
+import br.com.salao.agenda.ui.SombraDaBarra
 import br.com.salao.agenda.ui.components.BotaoFlutuante
 import br.com.salao.agenda.ui.components.CHAVE_BOTAO
 import br.com.salao.agenda.ui.components.Botao
@@ -114,7 +116,7 @@ import br.com.salao.agenda.ui.theme.Traco
 import br.com.salao.agenda.ui.theme.Verde
 import br.com.salao.agenda.ui.theme.encolhe
 import br.com.salao.agenda.ui.theme.entrada
-import br.com.salao.agenda.ui.theme.esmalteDe
+import br.com.salao.agenda.ui.theme.esmalteDoServico
 import br.com.salao.agenda.ui.theme.rememberCascata
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -206,6 +208,7 @@ fun AgendaScreen(vm: SalaoViewModel) {
                 )
             }
         }
+        SombraDaBarra()
         BotaoFlutuante(
             "Agendar", Icons.Rounded.Add, onClick = { novo = true }, origens = origens, lista = lista,
             modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding(),
@@ -276,7 +279,7 @@ private fun CabecaDoDia(dia: LocalDate, hoje: LocalDate, irPara: (LocalDate) -> 
             enter = expandHorizontally(Movimento.amplo()) + scaleIn(Movimento.elastico()) + fadeIn(),
             exit = shrinkHorizontally(Movimento.amplo()) + scaleOut() + fadeOut(),
         ) {
-            Botao("Voltar para hoje", onClick = { irPara(hoje) }, estilo = EstiloBotao.TEXTO)
+            Botao("Hoje", onClick = { irPara(hoje) }, estilo = EstiloBotao.TEXTO, modifier = Modifier.semantics { contentDescription = "Voltar para hoje" })
         }
         IconButton(onClick = { irPara(dia.minusDays(1)) }) {
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Dia anterior")
@@ -356,7 +359,7 @@ private fun CelulaDia(d: LocalDate, escolhido: Boolean, hoje: Boolean, doDia: Li
         // Um ponto por atendimento, na cor do serviço, até três.
         Row(Modifier.height(6.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             doDia.take(3).forEach { p ->
-                val corPonto = lerp(esmalteDe(p.servico), SobreBlush, realce.coerceIn(0f, 1f))
+                val corPonto = lerp(esmalteDoServico(p.servico), SobreBlush, realce.coerceIn(0f, 1f))
                 Canvas(Modifier.size(5.dp)) { drawCircle(corPonto) }
             }
         }
@@ -456,7 +459,7 @@ private fun LinhaDoTempo(doDia: List<PedidoResumo>, minutoAtual: Int?, lista: La
     }
     LazyColumn(state = lista, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = FOLGA_DA_BARRA)) {
         itemsIndexed(linhas, key = { _, l -> l.chave }) { i, linha ->
-            Box(Modifier.animateItem().entrada(cascata, i)) {
+            Box(Modifier.animateItem(fadeInSpec = cascata.surgir).entrada(cascata, i)) {
                 when (linha) {
                     is Linha.Atendimento -> LinhaAtendimento(linha, origens) { aoAbrir(linha.p.id) }
                     is Linha.Livre -> LinhaLivre(linha.minutos)
@@ -473,7 +476,7 @@ private val COLUNA_TRILHO = 22.dp
 @Composable
 private fun LinhaAtendimento(linha: Linha.Atendimento, origens: Origens, aoAbrir: () -> Unit) {
     val p = linha.p
-    val cor = esmalteDe(p.servico)
+    val cor = esmalteDoServico(p.servico)
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         Column(Modifier.width(COLUNA_HORA).padding(top = 16.dp)) {
             Text(Horarios.horaParaEdicao(p.hora), style = MaterialTheme.typography.titleMedium, color = if (linha.passou) TintaSuave else Tinta)

@@ -13,6 +13,8 @@ import br.com.salao.agenda.data.SalaoRepository
 import br.com.salao.agenda.ui.agenda.AgendamentoDialog
 import androidx.compose.ui.test.performTextReplacement
 import kotlinx.coroutines.withTimeout
+import br.com.salao.agenda.ui.components.ComPalco
+import br.com.salao.agenda.ui.theme.TemaSalao
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -44,18 +46,18 @@ class AgendamentoDialogTest {
         val vm = SalaoViewModel(repo)
         var fechou = false
         compose.setContent {
-            AgendamentoDialog(vm, emptyList(), emptyList(), dia, pedido) { fechou = true }
+            TemaSalao { ComPalco { AgendamentoDialog(vm, emptyList(), emptyList(), dia, pedido) { fechou = true } } }
         }
         val campo = compose.onNodeWithText("Horário (ex.: 1430 ou 14:30)")
         campo.performScrollTo().performTextReplacement("9::")
-        compose.onNodeWithText("SALVAR").performClick()
+        compose.onNodeWithText("Salvar").performClick()
         compose.waitForIdle()
         val aviso = runBlocking { withTimeout(3000) { vm.mensagens.first() } }
         assertEquals("Horário inválido. Use, por exemplo, 14:30.", aviso)
         assertEquals("10:00", runBlocking { repo.pedidos.first().single().hora })
 
         campo.performTextReplacement("1430")
-        compose.onNodeWithText("SALVAR").performClick()
+        compose.onNodeWithText("Salvar").performClick()
         compose.waitUntil(5000) { runBlocking { repo.pedidos.first().single().hora == "14:30" } }
         compose.waitForIdle()
         compose.waitUntil(5000) { compose.runOnIdle { fechou } }
@@ -74,11 +76,11 @@ class AgendamentoDialogTest {
             repo.pedidos.first().single()
         }
         val vm = SalaoViewModel(repo)
-        compose.setContent { AgendamentoDialog(vm, emptyList(), emptyList(), dia, pedido) {} }
+        compose.setContent { TemaSalao { ComPalco { AgendamentoDialog(vm, emptyList(), emptyList(), dia, pedido) {} } } }
         compose.onNodeWithText("10:00").assertExists()
         assertEquals("10:00:30", runBlocking { repo.pedidos.first().single().hora })
         compose.onNodeWithText("Corte").performTextReplacement("Escova")
-        compose.onNodeWithText("SALVAR").performClick()
+        compose.onNodeWithText("Salvar").performClick()
         compose.waitUntil(5000) { runBlocking { repo.pedidos.first().single().servico == "Escova" } }
         val atualizado = runBlocking { repo.pedidos.first().single() }
         assertEquals(pedido.id, atualizado.id)

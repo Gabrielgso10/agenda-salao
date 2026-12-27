@@ -53,7 +53,7 @@ import br.com.salao.agenda.ui.theme.Blush
 import br.com.salao.agenda.ui.theme.Movimento
 import br.com.salao.agenda.ui.theme.PainelAlto
 import br.com.salao.agenda.ui.theme.TintaSuave
-import br.com.salao.agenda.ui.theme.esmalteDe
+import br.com.salao.agenda.ui.theme.esmalteDoServico
 import java.time.LocalDate
 
 private const val SUGESTOES = 4
@@ -104,7 +104,7 @@ fun AgendamentoDialog(
                     Ficha(
                         s.nome,
                         selecionada = servicoId == s.id,
-                        ponto = esmalteDe(s.nome),
+                        ponto = esmalteDoServico(s.nome),
                         onClick = {
                             servicoId = s.id
                             servico = s.nome

@@ -196,7 +196,7 @@ fun PedidoDialog(
             if (aoEditar != null && !p.cancelado) Acao("Editar", Icons.Rounded.Edit, Modifier.weight(1f), aoEditar)
         }
 
-        Column(Modifier.animateContentSize()) {
+        Column(Modifier.fillMaxWidth().animateContentSize()) {
             if (pagamentos.isNotEmpty()) {
                 TituloSecao("Pagamentos")
                 pagamentos.forEach { pg ->
@@ -285,7 +285,11 @@ fun PedidoDialog(
     }
 }
 
-fun situacaoPorExtenso(p: PedidoResumo) = p.situacao.lowercase().replaceFirstChar { it.uppercase() }
+fun situacaoPorExtenso(p: PedidoResumo) = when {
+    p.cancelado -> "Cancelado"
+    p.quitado -> "Pago"
+    else -> "Falta ${Dinheiro.formatar(p.saldo)}"
+}
 
 /** Atalho com ícone em cima do nome. */
 @Composable

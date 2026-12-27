@@ -6,11 +6,14 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import br.com.salao.agenda.data.SalaoDatabase
 import br.com.salao.agenda.data.SalaoRepository
 import br.com.salao.agenda.ui.clientes.ClientesScreen
+import br.com.salao.agenda.ui.components.ComPalco
+import br.com.salao.agenda.ui.theme.TemaSalao
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -38,14 +41,16 @@ class ClientesScreenTest {
             repo.registrarPagamento(id, 3000, "Pix")
             repo.cancelarAgendamento(id)
         }
-        compose.setContent { ClientesScreen(SalaoViewModel(repo)) }
-        esperar("PED-001 · 18/12/2026 · Escova · CANCELADO")
-        compose.onNodeWithText("PED-001 · 18/12/2026 · Escova · CANCELADO").performClick()
-        esperar("DESFAZER")
-        compose.onNodeWithText("PED-001 · CANCELADO").assertIsDisplayed()
-        compose.onNodeWithText("DESFAZER").performClick()
-        esperar("DESFAZER PAGAMENTO")
-        compose.onNodeWithText("DESFAZER PAGAMENTO").performClick()
+        compose.setContent { TemaSalao { ComPalco { ClientesScreen(SalaoViewModel(repo)) } } }
+        esperar("Ana")
+        compose.onNodeWithText("Ana").performClick()
+        esperar("18/12/2026 · PED-001")
+        compose.onNodeWithText("18/12/2026 · PED-001").performClick()
+        esperar("Desfazer")
+        compose.onNodeWithText("Cancelado").assertIsDisplayed()
+        compose.onNodeWithText("Desfazer").performScrollTo().performClick()
+        esperar("Desfazer pagamento")
+        compose.onNodeWithText("Desfazer pagamento").performClick()
         compose.waitUntil(5000) { runBlocking { repo.pagamentos.first() }.isEmpty() }
         org.junit.Assert.assertTrue(runBlocking { repo.pedidos.first().single().cancelado })
     }
@@ -55,11 +60,13 @@ class ClientesScreenTest {
             val cli = repo.cadastrarCliente("Ana", "")
             (10..14).forEach { repo.agendar(cli, "Escova", "2026-12-$it", "10:00", 60, 8000) }
         }
-        compose.setContent { ClientesScreen(SalaoViewModel(repo)) }
-        esperar("VER TODOS OS 5 PEDIDOS")
+        compose.setContent { TemaSalao { ComPalco { ClientesScreen(SalaoViewModel(repo)) } } }
+        esperar("Ana")
+        compose.onNodeWithText("Ana").performClick()
+        esperar("Ver todos os 5 pedidos")
         compose.onNodeWithText("14/12/2026", substring = true).assertIsDisplayed()
         compose.onNodeWithText("11/12/2026", substring = true).assertDoesNotExist()
-        compose.onNodeWithText("VER TODOS OS 5 PEDIDOS").performClick()
+        compose.onNodeWithText("Ver todos os 5 pedidos").performClick()
         compose.onNodeWithText("10/12/2026", substring = true).assertExists()
     }
 

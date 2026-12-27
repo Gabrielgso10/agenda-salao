@@ -262,8 +262,17 @@ fun Ficha(texto: String, selecionada: Boolean, onClick: () -> Unit, modifier: Mo
 @Composable
 fun NumeroRolante(texto: String, modifier: Modifier = Modifier, style: TextStyle = LocalTextStyle.current, cor: Color = LocalContentColor.current) {
     Row(modifier.clearAndSetSemantics { this.text = AnnotatedString(texto) }) {
-        texto.forEachIndexed { i, c ->
-            val lugar = texto.length - i
+        // Só o trecho com algarismos se move; "R$" e palavras ficam parados.
+        val inicio = texto.indexOfFirst { it.isDigit() }
+        val fim = texto.indexOfLast { it.isDigit() } + 1
+        if (inicio < 0) {
+            Text(texto, style = style, color = cor)
+            return@Row
+        }
+        if (inicio > 0) Text(texto.substring(0, inicio), style = style, color = cor, softWrap = false)
+        for (i in inicio until fim) {
+            val c = texto[i]
+            val lugar = fim - i
             key(lugar) {
                 AnimatedContent(
                     c,
@@ -277,6 +286,7 @@ fun NumeroRolante(texto: String, modifier: Modifier = Modifier, style: TextStyle
                 ) { Text(it.toString(), style = style, color = cor, softWrap = false) }
             }
         }
+        if (fim < texto.length) Text(texto.substring(fim), style = style, color = cor, softWrap = false)
     }
 }
 
