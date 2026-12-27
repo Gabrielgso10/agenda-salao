@@ -77,3 +77,5 @@ Critério de entrega: escopo documentado concluído, fluxos críticos testados, 
 Agenda: priorizar agenda e serviços, financeiro e parcelas, migrações, notificações, backup/restauração, build Android e roteiro de instalação. O teste real do Google exige ambiente, conta de teste e OAuth autorizados; seguir nas outras pendências antes de escalar.
 
 27/12/2026 — Bixo — EM ANDAMENTO em bixo/backup-401 sobre #5 (d6527de). Assumo a revisão de dasAbas/enviar e o teste de regressão 401 do BackupViewModel. Verificarei os pré-requisitos do roteiro Google.
+
+27/12/2026 — Bixo — EM ANDAMENTO em bixo/backup-401. Reservo regressões comprováveis na revisão de #5 e checklist de instalação/recuperação. ModeloPlanilha.kt:71–73 trunca formato fracionário e aceita zero. PlanilhasHttp.kt:29 converte 403 em ausência, disparando criação indevida em BackupService.kt:18–21. Teste Google BLOQUEADO antes da etapa 1 do roteiro, sem dois Android com Play Services, APK release autorizado ou conta de teste disponível. Não alterei OAuth.
