@@ -17,9 +17,10 @@ enum class EstadoBloqueio { BLOQUEADO, LIBERADO, CELULAR_SEM_BLOQUEIO }
 
 /**
  * Controla o bloqueio do app com a digital, rosto ou o PIN/padrão do próprio celular.
- * O app bloqueia ao abrir e quando volta do segundo plano depois de [TEMPO_LIMITE_MS].
+ * O app bloqueia ao abrir e quando volta do segundo plano depois de [limiteMs].
  */
 class AppLockViewModel(
+    private val limiteMs: () -> Long = { TEMPO_LIMITE_MS },
     private val relogio: () -> Long = SystemClock::elapsedRealtime,
 ) : ViewModel() {
     private val _estado = MutableStateFlow(EstadoBloqueio.BLOQUEADO)
@@ -33,7 +34,7 @@ class AppLockViewModel(
     fun aoVoltar() {
         val saida = saiuEm ?: return
         saiuEm = null
-        if (_estado.value == EstadoBloqueio.LIBERADO && relogio() - saida >= TEMPO_LIMITE_MS) {
+        if (_estado.value == EstadoBloqueio.LIBERADO && relogio() - saida >= limiteMs()) {
             _estado.value = EstadoBloqueio.BLOQUEADO
         }
     }

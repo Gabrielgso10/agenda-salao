@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import br.com.salao.agenda.data.Agendamento
 import br.com.salao.agenda.data.Lembretes
+import br.com.salao.agenda.preferencias.Ajustes
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -16,20 +17,22 @@ import java.time.ZoneId
  * Lembretes com AlarmManager. Usa alarme "inexato com Doze", que não precisa da permissão de alarme exato
  * (negada por padrão no Android 14+). O Android pode atrasar a entrega.
  */
-class LembretesAndroid(private val context: Context) : Lembretes {
+class LembretesAndroid(private val context: Context, private val ajustes: () -> Ajustes = { Ajustes() }) : Lembretes {
     private val alarmes = context.getSystemService(AlarmManager::class.java)
 
     override fun agendar(agendamento: Agendamento, nomeCliente: String) {
         cancelarAlarme(agendamento.id)
+        val ajustes = ajustes()
+        if (!ajustes.lembretes) return cancelar(agendamento.id)
         val inicio = LocalDate.parse(agendamento.data).atTime(LocalTime.parse(agendamento.hora))
             .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        val disparo = inicio - ANTECEDENCIA_MIN * 60_000L
+        val disparo = inicio - ajustes.antecedenciaMin * 60_000L
         if (disparo <= System.currentTimeMillis()) return
         val intent = Intent(context, LembreteReceiver::class.java)
             .putExtra(LembreteReceiver.EXTRA_ID, agendamento.id)
             .putExtra(LembreteReceiver.EXTRA_INICIO, inicio)
             .putExtra(LembreteReceiver.EXTRA_TITULO, "${agendamento.hora} · $nomeCliente")
-            .putExtra(LembreteReceiver.EXTRA_TEXTO, agendamento.servico)
+            .putExtra(LembreteReceiver.EXTRA_TEXTO, "${agendamento.servico} em ${porExtenso(ajustes.antecedenciaMin)}")
         alarmes.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, disparo, pendente(agendamento.id, intent))
     }
 
@@ -54,12 +57,17 @@ class LembretesAndroid(private val context: Context) : Lembretes {
     )
 
     companion object {
-        const val ANTECEDENCIA_MIN = 30
         const val CANAL = "lembretes_atendimento"
+
+        fun porExtenso(minutos: Int) = when {
+            minutos == 60 -> "1 hora"
+            minutos % 60 == 0 -> "${minutos / 60} horas"
+            else -> "$minutos minutos"
+        }
 
         fun criarCanal(context: Context) {
             val canal = NotificationChannel(CANAL, "Lembretes de atendimento", NotificationManager.IMPORTANCE_HIGH)
-                .apply { description = "Aviso $ANTECEDENCIA_MIN minutos antes de cada atendimento" }
+                .apply { description = "Aviso antes de cada atendimento e das parcelas atrasadas" }
             context.getSystemService(NotificationManager::class.java).createNotificationChannel(canal)
         }
     }

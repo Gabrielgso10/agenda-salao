@@ -1,6 +1,7 @@
 package br.com.salao.agenda.ui.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -12,6 +13,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -52,6 +54,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -74,6 +77,7 @@ import br.com.salao.agenda.ui.theme.Painel
 import br.com.salao.agenda.ui.theme.PainelAlto
 import br.com.salao.agenda.ui.theme.PainelTopo
 import br.com.salao.agenda.ui.theme.SobreBlush
+import br.com.salao.agenda.ui.theme.SobreVermelho
 import br.com.salao.agenda.ui.theme.Tinta
 import br.com.salao.agenda.ui.theme.TintaSuave
 import br.com.salao.agenda.ui.theme.Traco
@@ -143,7 +147,7 @@ fun Botao(
     val cor = corTexto ?: when (estilo) {
         EstiloBotao.CHEIO -> SobreBlush
         EstiloBotao.SUAVE -> Tinta
-        EstiloBotao.PERIGO -> Color(0xFF3D0805)
+        EstiloBotao.PERIGO -> SobreVermelho
         EstiloBotao.TEXTO -> Blush
     }
     Row(
@@ -203,13 +207,14 @@ fun Etiqueta(texto: String, cor: Color, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(7.dp).background(corAnimada, CircleShape))
-        Text(texto, color = lerp(corAnimada, Color.White, 0.25f), style = MaterialTheme.typography.labelMedium)
+        Text(texto, color = lerp(corAnimada, Tinta, 0.25f), style = MaterialTheme.typography.labelMedium)
     }
 }
 
-/** Iniciais da cliente sobre a cor de esmalte dela. */
+/** Foto da cliente ou, sem ela, as iniciais sobre a cor de esmalte dela. [foto] é um endereço file:// ou content://. */
 @Composable
-fun Avatar(nome: String, modifier: Modifier = Modifier, tamanho: Dp = 46.dp) {
+fun Avatar(nome: String, modifier: Modifier = Modifier, tamanho: Dp = 46.dp, foto: String? = null) {
+    val imagem = lembrarFoto(foto)
     val cor = esmalteDe(nome)
     val iniciais = nome.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
         .let { p -> listOfNotNull(p.firstOrNull(), p.drop(1).lastOrNull()) }
@@ -223,6 +228,9 @@ fun Avatar(nome: String, modifier: Modifier = Modifier, tamanho: Dp = 46.dp) {
             color = lerp(cor, Color.Black, 0.74f),
             style = TextStyle(fontFamily = FonteTitulo, fontWeight = FontWeight.Bold, fontSize = (tamanho.value * 0.36f).sp),
         )
+        Crossfade(imagem, label = "foto") {
+            if (it != null) Image(it, contentDescription = null, Modifier.size(tamanho).clip(CircleShape), contentScale = ContentScale.Crop)
+        }
     }
 }
 

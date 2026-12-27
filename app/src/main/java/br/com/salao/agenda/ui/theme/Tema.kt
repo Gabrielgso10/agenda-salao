@@ -5,7 +5,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.ExperimentalTextApi
@@ -18,28 +23,34 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.com.salao.agenda.R
 
-// Eucalipto escuro com blush. As superfícies sobem em claridade conforme chegam mais perto da pessoa.
-val Fundo = Color(0xFF0E1716)
-val Painel = Color(0xFF172322)
-val PainelAlto = Color(0xFF20302E)
-val PainelTopo = Color(0xFF2B3E3B)
-val Traco = Color(0xFF354A47)
+/**
+ * Paleta em uso. É um estado do Compose: quem lê as cores abaixo, na composição ou no desenho, se atualiza
+ * sozinho quando o tema muda. Só [TemaSalao] escreve aqui.
+ */
+private var paletaAtual by mutableStateOf(TemaCor.EUCALIPTO.escura)
 
-val Blush = Color(0xFFFFB5C5)
-val SobreBlush = Color(0xFF43101F)
-val Tinta = Color(0xFFF3F7F5)
-val TintaSuave = Color(0xFFA9BBB7)
+// As superfícies se destacam mais do fundo conforme chegam mais perto da pessoa.
+val Fundo get() = paletaAtual.fundo
+val Painel get() = paletaAtual.painel
+val PainelAlto get() = paletaAtual.painelAlto
+val PainelTopo get() = paletaAtual.painelTopo
+val Traco get() = paletaAtual.traco
+
+/** Cor de destaque do tema; é blush no Eucalipto, o tema original. */
+val Blush get() = paletaAtual.destaque
+val SobreBlush get() = paletaAtual.sobreDestaque
+val Tinta get() = paletaAtual.tinta
+val TintaSuave get() = paletaAtual.tintaSuave
 
 // Cores de estado. Sempre acompanham um texto ou ícone, nunca informam sozinhas.
-val Verde = Color(0xFF82E3B6)
-val Ambar = Color(0xFFFFCB70)
-val Vermelho = Color(0xFFFF8178)
+val Verde get() = paletaAtual.verde
+val SobreVerde get() = paletaAtual.sobreVerde
+val Ambar get() = paletaAtual.ambar
+val Vermelho get() = paletaAtual.vermelho
+val SobreVermelho get() = paletaAtual.sobreVermelho
 
 /** Cores de esmalte: cada serviço e cada cliente fica sempre com a mesma. */
-val Esmaltes = listOf(
-    Color(0xFFFFB5C5), Color(0xFFF2976F), Color(0xFFF5C76B), Color(0xFFA9D18E),
-    Color(0xFF6FD0C5), Color(0xFF8DBDF5), Color(0xFFBCA8F2), Color(0xFFE97F9E),
-)
+val Esmaltes get() = paletaAtual.esmaltes
 
 fun esmalteDe(nome: String): Color = Esmaltes[Math.floorMod(nome.trim().lowercase().hashCode(), Esmaltes.size)]
 
@@ -109,33 +120,36 @@ private val formas = Shapes(
     extraLarge = RoundedCornerShape(32.dp),
 )
 
-private val esquema = darkColorScheme(
-    primary = Blush,
-    onPrimary = SobreBlush,
-    primaryContainer = Color(0xFF5B2A38),
-    onPrimaryContainer = Color(0xFFFFD9E1),
-    secondary = Verde,
-    onSecondary = Color(0xFF07301F),
-    secondaryContainer = PainelTopo,
-    onSecondaryContainer = Tinta,
-    background = Fundo,
-    onBackground = Tinta,
-    surface = Painel,
-    onSurface = Tinta,
-    surfaceVariant = PainelAlto,
-    onSurfaceVariant = TintaSuave,
-    surfaceContainerLowest = Fundo,
-    surfaceContainerLow = Painel,
-    surfaceContainer = PainelAlto,
-    surfaceContainerHigh = PainelAlto,
-    surfaceContainerHighest = PainelTopo,
-    outline = Color(0xFF6F8580),
-    outlineVariant = Traco,
-    error = Vermelho,
-    onError = Color(0xFF470B08),
+private fun esquema(p: Paleta) = (if (p.clara) lightColorScheme() else darkColorScheme()).copy(
+    primary = p.destaque,
+    onPrimary = p.sobreDestaque,
+    primaryContainer = p.destaqueSuave,
+    onPrimaryContainer = p.sobreDestaqueSuave,
+    secondary = p.verde,
+    onSecondary = p.sobreVerde,
+    secondaryContainer = p.painelTopo,
+    onSecondaryContainer = p.tinta,
+    background = p.fundo,
+    onBackground = p.tinta,
+    surface = p.painel,
+    onSurface = p.tinta,
+    surfaceVariant = p.painelAlto,
+    onSurfaceVariant = p.tintaSuave,
+    surfaceContainerLowest = p.fundo,
+    surfaceContainerLow = p.painel,
+    surfaceContainer = p.painelAlto,
+    surfaceContainerHigh = p.painelAlto,
+    surfaceContainerHighest = p.painelTopo,
+    outline = p.contorno,
+    outlineVariant = p.traco,
+    error = p.vermelho,
+    onError = p.sobreVermelho,
 )
 
 @Composable
-fun TemaSalao(content: @Composable () -> Unit) {
+fun TemaSalao(paleta: Paleta = TemaCor.EUCALIPTO.escura, content: @Composable () -> Unit) {
+    // Antes do conteúdo, para ele já ser composto com as cores novas.
+    if (paletaAtual != paleta) paletaAtual = paleta
+    val esquema = remember(paleta) { esquema(paleta) }
     MaterialTheme(colorScheme = esquema, typography = tipografia, shapes = formas, content = content)
 }

@@ -54,6 +54,25 @@ class SalaoRepositoryTest {
         falha { repo.cadastrarCliente("Ana", "123") }
     }
 
+    @Test fun importaContatosPulandoTelefoneJaCadastrado() = runTest {
+        repo.cadastrarCliente("Ana", "+55 11 98765-0001")
+        val r = repo.importarClientes(
+            listOf(
+                NovaCliente("Ana Souza", "(11) 98765-0001"),
+                NovaCliente("Mãe", "(11) 98765-0002"),
+                NovaCliente("Filha", "(11) 98765-0002"),
+            )
+        )
+        assertEquals(ResultadoImportacao(cadastradas = 2, repetidas = 1), r)
+        assertEquals(listOf("Ana", "Filha", "Mãe"), repo.clientes.first().map { it.nome })
+        assertEquals(dia, repo.clientes.first().last().cadastradoEm)
+    }
+
+    @Test fun importacaoComErroNaoGravaNinguem() = runTest {
+        falha { repo.importarClientes(listOf(NovaCliente("Bia", "(11) 98765-0002"), NovaCliente("Cris", "123"))) }
+        assertTrue(repo.clientes.first().isEmpty())
+    }
+
     @Test fun bloqueiaHorarioSobreposto() = runTest {
         val cli = repo.cadastrarCliente("Ana", "")
         repo.agendar(cli, "Escova", dia, "10:00", 60, 8000)

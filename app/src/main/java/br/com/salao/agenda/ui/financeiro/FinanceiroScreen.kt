@@ -51,6 +51,7 @@ import br.com.salao.agenda.domain.Financeiro
 import br.com.salao.agenda.domain.ResumoMes
 import br.com.salao.agenda.domain.WhatsApp
 import br.com.salao.agenda.ui.FOLGA_DA_BARRA
+import br.com.salao.agenda.ui.LocalModelosWhatsApp
 import br.com.salao.agenda.ui.SalaoViewModel
 import br.com.salao.agenda.ui.SombraDaBarra
 import br.com.salao.agenda.ui.components.Avatar
@@ -65,6 +66,7 @@ import br.com.salao.agenda.ui.components.NumeroRolante
 import br.com.salao.agenda.ui.components.Origens
 import br.com.salao.agenda.ui.components.TituloSecao
 import br.com.salao.agenda.ui.components.origem
+import br.com.salao.agenda.ui.components.fotoDaCliente
 import br.com.salao.agenda.ui.pedido.PedidoDialog
 import br.com.salao.agenda.ui.pedido.abrirWhatsApp
 import br.com.salao.agenda.ui.pedido.lembrarPedido
@@ -92,6 +94,7 @@ private fun YearMonth.porExtenso() = format(FORMATO_MES).replaceFirstChar { it.u
 @Composable
 fun FinanceiroScreen(vm: SalaoViewModel) {
     val context = LocalContext.current
+    val modelos = LocalModelosWhatsApp.current
     val pedidos by vm.pedidos.collectAsStateWithLifecycle()
     val pagamentos by vm.pagamentos.collectAsStateWithLifecycle()
     val parcelas by vm.parcelas.collectAsStateWithLifecycle()
@@ -222,7 +225,7 @@ fun FinanceiroScreen(vm: SalaoViewModel) {
                 val chave = "atraso-${s.parcela.id}"
                 Cartao(Modifier.animateItem().origem(origens, chave), aoTocar = { abrir(pedido.id, chave) }, rotuloToque = "Abrir pedido", margem = 14.dp) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Avatar(pedido.nome)
+                        Avatar(pedido.nome, foto = fotoDaCliente(pedido.clienteId))
                         Column(Modifier.weight(1f)) {
                             Text(pedido.nome, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("${s.parcela.numero}ª parcela, venceu ${s.vencimento.format(DD_MM)}", style = MaterialTheme.typography.bodyMedium, color = TintaSuave)
@@ -231,7 +234,7 @@ fun FinanceiroScreen(vm: SalaoViewModel) {
                     }
                     Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Etiqueta(if (s.diasAtraso == 1L) "1 dia de atraso" else "${s.diasAtraso} dias de atraso", Vermelho)
-                        WhatsApp.link(pedido.telefone, WhatsApp.mensagemCobranca(pedido.nome, s.faltando, s.parcela.vencimento))?.let { link ->
+                        WhatsApp.link(pedido.telefone, WhatsApp.mensagemCobranca(pedido.nome, s.faltando, s.parcela.vencimento, modelos.cobranca))?.let { link ->
                             Botao("Cobrar", onClick = { abrirWhatsApp(context, vm, link) }, estilo = EstiloBotao.SUAVE, icone = Icons.AutoMirrored.Rounded.Chat)
                         }
                     }
@@ -245,7 +248,7 @@ fun FinanceiroScreen(vm: SalaoViewModel) {
                 val chave = "aberto-${p.id}"
                 Cartao(Modifier.animateItem().origem(origens, chave), aoTocar = { abrir(p.id, chave) }, rotuloToque = "Abrir pedido", margem = 14.dp) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Avatar(p.nome)
+                        Avatar(p.nome, foto = fotoDaCliente(p.clienteId))
                         Column(Modifier.weight(1f)) {
                             Text(p.nome, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(

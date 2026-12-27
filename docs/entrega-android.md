@@ -22,20 +22,11 @@ O Android não é a via de recuperação da agenda. O manifesto desativa o backu
 - [ ] Abrir, bloquear, desbloquear e reiniciar. Permitir e negar notificações em Android 13 ou mais recente. A agenda deve continuar acessível.
 - [ ] Cadastrar cliente e serviço fictícios. Marcar dois horários, rejeitar uma sobreposição, reagendar e cancelar. Verificar substituição e cancelamento dos lembretes e privacidade na tela bloqueada.
 - [ ] Em atendimento de R$ 100,00 registrar R$ 20,00 e parcelar o saldo em três vezes. Conferir R$ 26,68, R$ 26,66 e R$ 26,66 e o fechamento do mês.
+- [ ] Em Clientes, tocar em **Importar dos contatos**. Recusar a permissão e conferir a explicação; depois permitir. Escolher contatos com um número, com vários e sem DDD. Testar também **Importar todos**. Conferir nome e telefone no cadastro, o botão do WhatsApp e, ao importar de novo, a marca **Já cadastrada**.
+- [ ] Abrir Clientes com contatos que têm foto e conferir que ela aparece em quem já estava cadastrada. Na ficha, em **Editar**, escolher uma foto da galeria (inclusive uma tirada em pé pela câmera), salvar, remover e conferir que a removida não volta.
 - [ ] Atualizar uma instalação de teste mais antiga e comparar clientes, serviços, atendimentos, pagamentos e saldo. Verificar reagendamento após reiniciar.
 - [ ] Executar os 15 passos do [roteiro Google](roteiro-backup-google.md) com duas instalações release de teste. Conferir também se o backup diário funciona com internet e bateria suficiente.
 - [ ] Confirmar revisão cruzada, testes, lint e geração de APK no CI do commit escolhido antes de integrar.
-
-### Conferir alarmes e cobranças sem dados reais
-
-Use um aparelho de teste com data e hora automáticas inicialmente. Anote versão do app, Android, fuso, horário previsto e horário observado. Restaure as configurações ao final. Os alarmes são inexatos. No Android 12 ou posterior, a entrega pode demorar até uma hora ou mais com restrições de bateria. No modo Doze há também um intervalo mínimo entre disparos do mesmo app. Não é necessário liberar alarmes exatos.
-
-1. Com as notificações e o canal habilitados, crie dois atendimentos fictícios para amanhã, às 14h e às 16h. Mova o primeiro para 15h e cancele o segundo. Reinicie e desbloqueie o aparelho. Antes de abrir o app, confira se restou um lembrete de atendimento programado para 14h30 e um alarme diário de cobrança. Em um aparelho de laboratório, confira as entradas do pacote em `adb shell dumpsys alarm`. Não compartilhe a saída completa.
-2. Mude para outro fuso com uma hora de diferença. O atendimento continua às 15h locais. Confira se o instante do alarme mudou uma hora e se a cobrança continua programada para as próximas 9h locais. Ajuste a hora manualmente e repita a conferência. Atualize com APK de mesmo certificado e código de versão superior, sem desinstalar. Não deve haver duplicação.
-3. Receba um lembrete e cancele o atendimento. O aviso deve sair da bandeja. Compare entrega normal e com economia de bateria. Um disparo que só chega depois do início deve ser descartado. Se faltarem menos de 30 minutos ao criar ou remarcar o atendimento, não há novo alarme.
-4. Registre parcela fictícia com vencimento hoje. No dia seguinte, com o saldo aberto, confira a cobrança após as 9h e a privacidade da versão pública. Quite a parcela e confira que não há nova cobrança no próximo ciclo. No Android 13 ou posterior, repita com a permissão negada e verifique a ausência de notificações.
-
-Referências Android sobre [alarmes inexatos](https://developer.android.com/develop/background-work/services/alarms/schedule), [eventos de relógio e fuso](https://developer.android.com/develop/background-work/background-tasks/broadcasts/broadcast-exceptions), [Doze](https://developer.android.com/training/monitoring-device-state/doze-standby) e [permissão de notificações](https://developer.android.com/develop/ui/views/notifications/notification-permission).
 
 ## Recuperar sem perder a cópia
 

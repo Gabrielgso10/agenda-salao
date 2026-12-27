@@ -1,21 +1,30 @@
 package br.com.salao.agenda.data
 
 import androidx.room.withTransaction
+import br.com.salao.agenda.contatos.Contato
+import br.com.salao.agenda.contatos.fotosParaClientes
 import br.com.salao.agenda.domain.Financeiro
 import br.com.salao.agenda.domain.Horarios
 import br.com.salao.agenda.domain.SituacaoParcela
 import br.com.salao.agenda.domain.RegraNegocioException
+import br.com.salao.agenda.domain.Telefone
 import java.time.Clock
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 
+/** Contato escolhido para virar cliente. */
+data class NovaCliente(val nome: String, val telefone: String)
+
+data class ResultadoImportacao(val cadastradas: Int, val repetidas: Int)
+
 /** Único ponto de acesso aos dados. Todas as regras de negócio ficam aqui, não na tela. */
 class SalaoRepository(
     private val db: SalaoDatabase,
     private val clock: Clock? = null,
     private val lembretes: Lembretes = Lembretes.Nenhum,
+    private val fotos: GuardaFotos = GuardaFotos.Nenhum,
 ) {
     private val dao = db.dao()
 
@@ -41,24 +50,66 @@ class SalaoRepository(
         return nomeLimpo to telefone.trim()
     }
 
-    suspend fun cadastrarCliente(nome: String, telefone: String): Long {
+    /** [foto] é o nome devolvido por [guardarFoto]. */
+    suspend fun cadastrarCliente(nome: String, telefone: String, foto: String? = null): Long {
         val (n, t) = validarCliente(nome, telefone)
-        return dao.inserirCliente(Cliente(nome = n, telefone = t, cadastradoEm = hoje()))
+        return dao.inserirCliente(Cliente(nome = n, telefone = t, cadastradoEm = hoje(), foto = foto))
     }
 
-    suspend fun editarCliente(id: Long, nome: String, telefone: String) {
-        val (n, t) = validarCliente(nome, telefone)
-        val atual = dao.cliente(id) ?: throw RegraNegocioException("Cliente não encontrada.")
-        dao.atualizarCliente(atual.copy(nome = n, telefone = t))
-    }
-
-    suspend fun excluirCliente(id: Long) = db.withTransaction {
-        if (dao.qtdPedidosDoCliente(id) > 0) {
-            throw RegraNegocioException(
-                "Esta cliente tem pedidos. Exclua antes os agendamentos sem pagamento; pedidos pagos ficam guardados."
-            )
+    /**
+     * Cadastra os contatos escolhidos, todos ou nenhum. Quem já tem o telefone no cadastro é pulada.
+     * Duas pessoas escolhidas com o mesmo número, como mãe e filha, entram as duas.
+     */
+    suspend fun importarClientes(novas: List<NovaCliente>): ResultadoImportacao = db.withTransaction {
+        // Um número antigo sem DDD só é igual a outro também sem DDD.
+        val telefones = dao.todosClientes().mapNotNull { Telefone.ler(it.telefone)?.chave("") }.toSet()
+        val lista = novas.filterNot { Telefone.ler(it.telefone)?.chave("") in telefones }.map {
+            val (n, t) = validarCliente(it.nome, it.telefone)
+            Cliente(nome = n, telefone = t, cadastradoEm = hoje())
         }
-        dao.apagarCliente(id)
+        dao.inserirClientes(lista)
+        ResultadoImportacao(cadastradas = lista.size, repetidas = novas.size - lista.size)
+    }
+
+    /** [foto] null mantém a atual; vazio remove. */
+    suspend fun editarCliente(id: Long, nome: String, telefone: String, foto: String? = null) {
+        val (n, t) = validarCliente(nome, telefone)
+        // Ler e gravar juntos: a foto automática pode chegar no meio da edição e não pode ser perdida.
+        val antiga = db.withTransaction {
+            val atual = dao.cliente(id) ?: throw RegraNegocioException("Cliente não encontrada.")
+            dao.atualizarCliente(atual.copy(nome = n, telefone = t, foto = foto ?: atual.foto))
+            atual.foto
+        }
+        if (foto != null && foto != antiga) apagarFoto(antiga)
+    }
+
+    suspend fun guardarFoto(origem: String): String? = fotos.guardar(origem)
+
+    private suspend fun apagarFoto(nome: String?) {
+        if (!nome.isNullOrEmpty()) fotos.apagar(nome)
+    }
+
+    /** Copia dos contatos a foto de quem ainda não tem, inclusive quem foi importado antes de o app ter fotos. */
+    suspend fun trazerFotos(contatos: List<Contato>) {
+        val clientes = dao.todosClientes()
+        fotos.limpar(clientes.mapNotNull { it.foto }.toSet())
+        val achadas = fotosParaClientes(clientes, contatos)
+        clientes.forEach { c ->
+            val arquivo = achadas[c.id]?.let { fotos.guardar(it) } ?: return@forEach
+            if (dao.completarFoto(c.id, c.nome, c.telefone, arquivo) == 0) fotos.apagar(arquivo)
+        }
+    }
+
+    suspend fun excluirCliente(id: Long) {
+        val foto = db.withTransaction {
+            if (dao.qtdPedidosDoCliente(id) > 0) {
+                throw RegraNegocioException(
+                    "Esta cliente tem pedidos. Exclua antes os agendamentos sem pagamento; pedidos pagos ficam guardados."
+                )
+            }
+            dao.cliente(id)?.foto.also { dao.apagarCliente(id) }
+        }
+        apagarFoto(foto)
     }
 
     // ---------- Serviços ----------
@@ -297,13 +348,15 @@ class SalaoRepository(
     suspend fun importar(dados: DadosBackup) {
         val antigos = dao.agendamentosAtivosDesde(hoje()).map { it.id }
         db.withTransaction {
+            // A planilha não guarda fotos. Fica a de quem volta igual; para os outros, o mesmo id pode ser de outra pessoa.
+            val comFoto = dao.todosClientes().filter { it.foto != null }.associateBy { Triple(it.id, it.nome, it.telefone) }
             dao.apagarTodasParcelas()
             dao.apagarTodasCobrancas()
             dao.apagarTodosPagamentos()
             dao.apagarTodosAgendamentos()
             dao.apagarTodosServicos()
             dao.apagarTodosClientes()
-            dao.inserirClientes(dados.clientes)
+            dao.inserirClientes(dados.clientes.map { it.copy(foto = comFoto[Triple(it.id, it.nome, it.telefone)]?.foto) })
             dao.inserirServicos(dados.servicos)
             dao.inserirAgendamentos(dados.agendamentos)
             dao.inserirPagamentos(dados.pagamentos)

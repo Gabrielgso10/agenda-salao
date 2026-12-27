@@ -43,4 +43,21 @@ class AvisoAtrasosTest {
         AvisoAtrasos.agendar(app, recriar = true, agora = LocalDateTime.parse("2026-12-31T09:30"))
         assertEquals(listOf(ms("2027-01-01T09:00")), disparos())
     }
+
+    @Test fun usaAHoraEscolhida() {
+        app.preferencias.mudar { it.copy(horaAvisoAtrasos = 18) }
+        AvisoAtrasos.agendar(app, recriar = true, agora = LocalDateTime.parse("2026-12-18T09:05"))
+        assertEquals(listOf(ms("2026-12-18T18:00")), disparos())
+    }
+
+    @Test fun desligadoRetiraOAlarmeEReligarMarcaDeNovo() {
+        AvisoAtrasos.agendar(app, recriar = true, agora = LocalDateTime.parse("2026-12-18T08:00"))
+        app.preferencias.mudar { it.copy(avisoAtrasos = false) }
+        AvisoAtrasos.agendar(app, agora = LocalDateTime.parse("2026-12-18T08:01"))
+        assertEquals(emptyList<Long>(), disparos())
+        app.preferencias.mudar { it.copy(avisoAtrasos = true) }
+        // Sem recriar: o alarme retirado não pode parecer que ainda está marcado.
+        AvisoAtrasos.agendar(app, agora = LocalDateTime.parse("2026-12-18T08:02"))
+        assertEquals(listOf(ms("2026-12-18T09:00")), disparos())
+    }
 }

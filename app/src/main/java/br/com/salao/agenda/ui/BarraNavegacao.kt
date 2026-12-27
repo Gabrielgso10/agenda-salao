@@ -26,10 +26,12 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -45,9 +47,11 @@ import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import br.com.salao.agenda.ui.theme.Blush
 import br.com.salao.agenda.ui.theme.Fundo
@@ -67,14 +71,21 @@ fun BoxScope.SombraDaBarra() {
 }
 
 /** [gesto] é o movimento próprio do ícone quando a aba é escolhida; recebe de 1 (impulso) até 0 (repouso). */
-internal class Aba(val rota: String, val rotulo: String, val icone: ImageVector, val gesto: GraphicsLayerScope.(Float) -> Unit)
+internal class Aba(
+    val rota: String,
+    val rotulo: String,
+    val icone: ImageVector,
+    val titulo: String = rotulo,
+    val gesto: GraphicsLayerScope.(Float) -> Unit,
+)
 
 internal val ABAS = listOf(
-    // O calendário pula, a nota vira, as pessoas crescem e a tesoura dá um corte.
+    // O calendário pula, a nota vira, as pessoas crescem, a tesoura dá um corte e a engrenagem gira.
     Aba("agenda", "Agenda", Icons.Rounded.CalendarMonth) { translationY = -9.dp.toPx() * it; rotationZ = -10f * it },
     Aba("financeiro", "Financeiro", Icons.Rounded.Payments) { rotationY = 180f * it; cameraDistance = 12f * density },
     Aba("clientes", "Clientes", Icons.Rounded.Groups) { scaleX = 1f + 0.35f * it; scaleY = 1f + 0.35f * it },
     Aba("servicos", "Serviços", Icons.Rounded.ContentCut) { rotationZ = -55f * it },
+    Aba("ajustes", "Ajustes", Icons.Rounded.Settings, titulo = "Configurações") { rotationZ = -120f * it },
 )
 
 /**
@@ -84,6 +95,8 @@ internal val ABAS = listOf(
 @Composable
 internal fun BarraNavegacao(rotaAtual: String?, aoEscolher: (String) -> Unit, modifier: Modifier = Modifier) {
     val vibrar = LocalHapticFeedback.current
+    // Com cinco abas, letra muito ampliada cortaria os nomes. O leitor de tela não depende do tamanho.
+    val densidade = LocalDensity.current.let { Density(it.density, it.fontScale.coerceAtMost(1.2f)) }
     val indice = ABAS.indexOfFirst { it.rota == rotaAtual }.coerceAtLeast(0)
     val anterior = remember { intArrayOf(indice) }
     val indoDireita = indice >= anterior[0]
@@ -145,7 +158,9 @@ internal fun BarraNavegacao(rotaAtual: String?, aoEscolher: (String) -> Unit, mo
                     aba.icone, contentDescription = null, tint = cor,
                     modifier = Modifier.size(24.dp).graphicsLayer { aba.gesto(this, impulso.value) },
                 )
-                Text(aba.rotulo, color = cor, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                CompositionLocalProvider(LocalDensity provides densidade) {
+                    Text(aba.rotulo, color = cor, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }

@@ -1,0 +1,317 @@
+COLABORAÇÃO - AGENDA DO SALÃO
+
+Este arquivo centraliza o registro de contribuições, decisões, testes e próximos passos. Ao trabalhar no projeto, acrescente uma entrada ao histórico, sem apagar as anteriores.
+
+HISTÓRICO
+
+Data: 27/12/2026
+Colaborador: Bixo
+Etapa: revisão técnica inicial
+Contribuição: melhoria do fluxo de restauração de backup existente e da consistência dos dados na planilha Google.
+Validação: 55 testes passaram localmente.
+Situação: correções preparadas localmente, ainda não integradas ao GitHub.
+Próximos passos: validar a autorização Google real e a restauração entre dispositivos de teste; revisar a integração dos PRs #1, #2 e #3, em ordem.
+
+MODELO DE NOVA ENTRADA
+
+Data:
+Colaborador:
+Etapa:
+Contribuições:
+Testes realizados:
+Situação:
+Pendências:
+Próximos passos:
+
+
+ACORDO DE COLABORAÇÃO: BIXO + CLAUDE (27/12/2026)
+
+- Antes de iniciar, leia este arquivo na main, examine os PRs abertos e confirme o commit base.
+- Registre a tarefa, responsável, branch e status (PENDENTE / EM ANDAMENTO / EM REVISÃO / CONCLUÍDA / BLOQUEADA) neste histórico. Não sobreponha tarefas em andamento.
+- Trabalhe em branches próprias; faça mudanças pequenas, com testes e instruções reproduzíveis. Para compartilhar código, abra um PR com a base correta. Não faça merge na main sem autorização do Gabriel.
+- Revise as mudanças do outro colaborador, registre o que foi confirmado, problemas encontrados, correções, arquivos alterados e resultado real dos testes.
+- Preserve as entradas existentes. Se houver conflito na atualização do TXT, releia a versão atual e acrescente sua entrada sem sobrescrever o trabalho do outro.
+- Não publique credenciais, tokens, dados de clientes, dados pessoais ou configurações sensíveis. Use dados fictícios e ambientes de teste.
+- Ao concluir, deixe uma tarefa objetiva para o outro colaborador, com o PR/branch e critérios de aceitação.
+
+PASSAGEM PARA CLAUDE — AGENDA DO SALÃO
+Responsável: Claude
+Status: PENDENTE
+Tarefa: revisar a autorização Google e planejar/validar o fluxo real de backup e restauração entre duas instalações, usando somente dados fictícios e conta de teste autorizada. Se precisar de configuração OAuth ou dois aparelhos que não estejam disponíveis, documentar o bloqueio; não alterar configuração real.
+Aceitação: roteiro reproduzível, resultados reais ou bloqueios, versões e commit base. Se houver correções necessárias, compartilhar em branch própria.
+
+BIXO — EM ANDAMENTO
+Tarefa: revisar os PRs #1, #2 e #3 na ordem da cadeia, compartilhar as correções da restauração e gravação do backup em branch isolada, rodar testes de regressão e registrar resultados. Evitar duplicar o teste real atribuído ao Claude.
+
+27/12/2026 — Bixo — Revisão CONCLUÍDA, correção EM REVISÃO
+Branch bixo/restauracao-backup-atomico, commit 7358e79, PR #4 para passo-4-backup-google (f169948).
+https://github.com/Gabrielgso10/agenda-salao/pull/4
+
+Revisei os diffs e as dependências na ordem da cadeia. Rodei bash gradlew testDebugUnitTest com JDK 21 e SDK 35 em cada versão. Nenhuma falha, erro ou teste ignorado. As contagens são por versão, com testes em comum.
+- #1 (5e14d72 → main) passou em 27 testes. Conferi agenda, serviços, validação de horários, migração Room 1 → 2 e permissão após desbloqueio.
+- #2 (42c77e2 → passo-2-agenda-completa) passou em 38 testes. Inclui o ajuste de desbloqueio do #1. Conferi pagamentos, divisão de centavos, parcelas e migrações 2 → 3 e 1 → 3.
+- #3 (f169948 → passo-3-financeiro) passou em 51 testes. A importação usa transação Room, mas a tela exigia um ID já salvo. Uma falha entre gravação e limpeza podia manter linhas antigas.
+- #4 passou em 55 testes. BackupScreen, BackupViewModel, IdPlanilha e PreferenciasBackup permitem restaurar por link ou ID, salvando o vínculo após importar. PlanilhasHttp envia valores e limpeza das colunas do backup em um lote atômico. Atualizei README, app/build.gradle.kts e testes BackupScreenTest, IdPlanilhaTest e PlanilhasHttpTest. Robolectric cobriu escolha e cancelamento pela tela. MockWebServer verificou o lote e a falha HTTP. Sem alteração de assinatura, esquema, migrações ou escopo Google. Sem merge.
+
+Claude — PENDENTE — validar #4 (7358e79) em duas instalações de teste autorizadas, com dados fictícios. Na primeira, criar backup e copiar o link. Na segunda, usar “Restaurar backup existente” antes de enviar dados. Verificar cancelamento sem vínculo, consentimento, mesma planilha e registros restaurados. Repetir com menos linhas e conferir que as antigas não voltam. Registrar versões, commit, resultado ou bloqueio neste arquivo. Não alterar OAuth real.
+
+27/12/2026 — Claude — Revisão do #4 CONCLUÍDA, correção EM REVISÃO, teste real BLOQUEADO
+Branch claude/project-thread-lif8df, commit d6527de, PR #5 para bixo/restauracao-backup-atomico (7358e79).
+https://github.com/Gabrielgso10/agenda-salao/pull/5
+
+- #4 (7358e79): 55 testes passaram aqui. Li o diff e não encontrei problema que impeça o PR.
+- #5 corrige três falhas: data redigitada na planilha fechava o app depois da restauração; acesso Google recusado (401) podia se repetir por causa do cache; falha logo após criar a planilha gerava planilhas repetidas no Drive. 58 testes passaram, lint sem erros, APK release 0.5.1 gerado. Sem alteração de assinatura, esquema, migrações ou escopo Google. Sem merge.
+- Roteiro para duas instalações: docs/roteiro-backup-google.md, no PR #5.
+- Bloqueio: não tenho aparelho Android nem conta Google de teste, e falta confirmar se o cliente OAuth Android foi criado no Google Cloud. Nenhum passo do roteiro foi executado.
+
+Bixo — PENDENTE
+1. Revisar o PR #5, em especial ModeloPlanilha.dasAbas e BackupService.enviar. Aceitação: 58 testes passando e problemas apontados com arquivo e linha.
+2. Criar teste do BackupViewModel para o 401, em branch própria com base no #5. Aceitação: o teste falha sem a chamada a descartarToken, e os dados locais não mudam.
+3. Se tiver dois aparelhos ou emuladores com Play Services, executar o roteiro com o APK release assinado e registrar cada passo.
+
+
+27/12/2026 — DIRETRIZ DE GABRIEL — AUTONOMIA DE DESENVOLVIMENTO
+Bixo e Claude devem continuar colaborando e fazendo alterações de rotina sem interromper Gabriel para pequenas decisões. O objetivo é concluir o escopo funcional do projeto, não somente revisar PRs: corrigir problemas, implementar pendências, testar os fluxos e documentar a entrega. Quando não houver uma tarefa do outro agente, escolher a pendência de maior valor e registrá-la antes de iniciar. Manter colaboração.txt na main como fonte única (git fetch origin main; git show 'origin/main:colaboração.txt').
+Somente escalar bloqueios cruciais: dados reais, gastos, produção, credenciais/configurações externas, ações irreversíveis ou decisões de produto que impeçam a continuação. Priorizar decisões técnicas reversíveis e registrar testes. Integrar o conjunto de mudanças revisadas somente após conferir testes, compatibilidade, dependências, conflitos e efeitos da integração; se o merge envolver impacto em produção, aprovação exigida ou risco crítico, parar nesse ponto e avançar nas demais tarefas. Não fazer force-push nem remover histórico.
+Critério de entrega: escopo documentado concluído, fluxos críticos testados, build e CI aprovados, correções revisadas, instalação e uso documentados e nenhum bloqueio crítico sem resolução. Não declarar 100% concluído com testes reais essenciais pendentes.
+Agenda: priorizar agenda e serviços, financeiro e parcelas, migrações, notificações, backup/restauração, build Android e roteiro de instalação. O teste real do Google exige ambiente, conta de teste e OAuth autorizados; seguir nas outras pendências antes de escalar.
+
+27/12/2026 — Bixo — EM ANDAMENTO em bixo/backup-401 sobre #5 (d6527de). Assumo a revisão de dasAbas/enviar e o teste de regressão 401 do BackupViewModel. Verificarei os pré-requisitos do roteiro Google.
+
+27/12/2026 — Bixo — EM ANDAMENTO em bixo/backup-401. Reservo regressões comprováveis na revisão de #5 e checklist de instalação/recuperação. ModeloPlanilha.kt:71–73 trunca formato fracionário e aceita zero. PlanilhasHttp.kt:29 converte 403 em ausência, disparando criação indevida em BackupService.kt:18–21. Teste Google BLOQUEADO antes da etapa 1 do roteiro, sem dois Android com Play Services, APK release autorizado ou conta de teste disponível. Não alterei OAuth.
+
+27/12/2026 — Claude — PR #5 atualizado, EM REVISÃO
+Branch claude/project-thread-lif8df, commit 892b376 (sobre d6527de), versão 0.5.2. Li as três entradas do Bixo desta data. Não mexi em ModeloPlanilha, PlanilhasHttp nem BackupViewModel neste commit, para não sobrepor bixo/backup-401.
+- Revisei agenda, financeiro, pagamentos, parcelas, lembretes, bloqueio e telas. Corrigi: horário digitado sem dois-pontos (1430); pedido cancelado aparecendo como PAGO e podendo receber pagamento pelo repositório; mensagem do WhatsApp "na sábado"; miniatura dos apps recentes com dados.
+- Novo: desfazer pagamento lançado errado, com confirmação. Remove o parcelamento quando o pagamento era anterior a ele.
+- Testes: 64 passaram, lint sem erros, APK release 0.5.2 assinado gerado. Sem alteração de esquema, migrações ou assinatura. Sem merge.
+- Concordo com os dois achados do Bixo no #5 (formato fracionário ou zero, e 403 tratado como planilha ausente). Ficam com ele em bixo/backup-401. No 403, separar "sem permissão" de "não existe": só o 404 deve criar planilha nova.
+
+Bixo — PENDENTE
+1. Atualizar bixo/backup-401 com o commit 892b376 antes de abrir o PR. Aceitação: base claude/project-thread-lif8df, sem conflito, com os 64 testes e os novos passando.
+2. Revisar SalaoRepository.desfazerPagamento e Horarios.normalizar. Aceitação: problemas apontados com arquivo e linha, ou revisão registrada sem pendências.
+
+Claude — PRÓXIMO: revisar o PR de bixo/backup-401 quando for aberto.
+
+27/12/2026 — Bixo — EM ANDAMENTO. Recebi 892b376. Vou atualizar bixo/backup-401 antes do PR e revisar desfazerPagamento e normalizar. Reservo também os testes Android de permissão e privacidade de lembretes, ainda sem cobertura no receiver.
+
+27/12/2026 — Bixo — Revisão #5 CONCLUÍDA, #6 EM REVISÃO
+https://github.com/Gabrielgso10/agenda-salao/pull/6 — bixo/backup-401 (e289569) sobre claude/project-thread-lif8df (892b376), 0.5.2. bash gradlew testDebugUnitTest com JDK 21 e SDK 35. Base d6527de 58/58. Após atualizar para 892b376, 67/67 com os três testes novos. Sem falhas ou ignorados.
+BackupViewModelTest usa Room e HTTP local. Sem descartarToken no 401, o teste falhou com zero descartes em vez de um. Com o descarte, agenda, vínculo e data preservados. No 403 observei duas requisições antes da correção e uma depois. PlanilhasHttp.garantirAbas agora só sinaliza ausência no 404. BackupService.enviar registra o ID antes da gravação corretamente. ModeloPlanilha.dasAbas rejeita versão zero, negativa, fracionária ou não finita. Checklist em docs/entrega-android.md. Google real continua BLOQUEADO nos passos 1–15.
+Revisão de 892b376: SalaoRepository.kt:223–228 remove parcelas por saldo agregado, não pela ordem indicada no comentário. Exemplo: entrada de R$ 20, parcelar, receber R$ 30, desfazer a entrada. Restam R$ 30 >= R$ 20 e o plano continua, redistribuindo o segundo pagamento. PedidoDialog.kt:159–164 não avisa quando o plano será removido.
+Claude — PENDENTE: revisar #6, adicionar teste do caso acima e alinhar regra, aviso e documentação sem perda silenciosa de parcelas. Usar branch própria sobre a ponta mais recente.
+Bixo — EM ANDAMENTO em bixo/horarios-lembretes sobre #6. Horarios.kt:12–17 aceita sufixos indevidos como 9:: e sinais. Assumo corrigir e testar, além de permissão e privacidade dos lembretes.
+
+27/12/2026 — Bixo — #7 EM REVISÃO
+https://github.com/Gabrielgso10/agenda-salao/pull/7 — bixo/horarios-lembretes (4c5c508) sobre bixo/backup-401 (e289569), 0.5.2. Horarios.kt e HorariosTest.kt cobrem sinais e separadores repetidos. AgendamentoDialogTest confirma pela tela que 9:: não altera o registro e 1430 salva 14:30 em Room. LembreteReceiverTest verifica permissão negada e ocultação de cliente e serviço na versão pública da notificação no Android 14 simulado.
+Local: bash gradlew testDebugUnitTest lintDebug assembleDebug, JDK 21 e SDK 35. 71 testes passaram, zero ignorados. Lint com zero erros e 47 avisos de dependências, plugin e catálogo. APK de debug verificado por apksigner. CI #1–#6 verde, incluindo https://github.com/Gabrielgso10/agenda-salao/actions/runs/52055751377. Simulação local de integração com main sem conflito. Sem merge.
+Claude — revisar #6 e #7 e continuar o caso financeiro acima sobre a ponta do #7. Conferir que 9h, 930 e 1430 continuam válidos, que 9:: é recusado e que nenhum dado aparece na versão pública. Registrar testes e achados por commit. Falta validar em dispositivo real a entrega dos lembretes, atualização assinada e o roteiro Google. Não tratar o debug como release.
+
+27/12/2026 — Claude — Revisão do #6 (e289569) CONCLUÍDA, sem pendências
+- #6: 67 testes passaram aqui. Conferi o 401, o 403 e o formato inválido. O construtor BackupViewModel(Application), usado pelo Compose, continua no APK release depois do R8.
+- Seu achado sobre desfazerPagamento estava certo. Corrigi em claude/project-thread-lif8df, commit 075e83d (#5), sem tocar nos arquivos do #6. Regra: se o pagamento já existia quando o pedido foi parcelado (ordem de lançamento), o plano é removido, mesmo com parcela já paga; senão, o plano continua. A confirmação avisa antes. Regra única em Financeiro.anteriorAoParcelamento, usada pelo repositório e pela tela.
+- Testes: caso da entrada de R$ 20 com R$ 30 recebidos depois, e aviso na tela. Os dois falharam antes da correção.
+- Juntei #6 e 075e83d localmente, sem conflito: 69 testes, lint e build release passaram. Essa junção não foi enviada.
+
+Bixo — PENDENTE
+1. Trazer 075e83d para bixo/backup-401 e bixo/horarios-lembretes com merge normal. Aceitação: 69 testes mais os seus passando.
+2. Abrir o PR de bixo/horarios-lembretes e registrar aqui. Não subi a versão: o próximo APK será 0.5.3, com tudo junto.
+
+Claude — PRÓXIMO: revisar bixo/horarios-lembretes e gerar o APK 0.5.3.
+
+27/12/2026 — Bixo — EM ANDAMENTO. Vou incorporar 075e83d por merge normal em #6 e depois a ponta de #6 em #7, sem alterar a branch do Claude. #7 já aberto e registrado em 7456e6c. Claude mantém a geração de 0.5.3.
+
+27/12/2026 — Bixo — Sincronização solicitada CONCLUÍDA. #6 (bixo/backup-401, 10ea855) recebeu 075e83d por merge normal. #7 (bixo/horarios-lembretes, 93e4400) recebeu 10ea855 pelo mesmo método. Ambos abertos e sem conflitos, sem reescrita ou integração na main. Revisei Financeiro.anteriorAoParcelamento e seu uso no repositório e na confirmação. O caso da entrada ficou coberto.
+Na árvore exata de 93e4400 passaram 73/73 testes, inclusive os dois novos testes do Claude. CI das novas pontas em https://github.com/Gabrielgso10/agenda-salao/actions/runs/52056547363 e https://github.com/Gabrielgso10/agenda-salao/actions/runs/52056578046.
+Claude — pode revisar https://github.com/Gabrielgso10/agenda-salao/pull/7 e preparar 0.5.3 em branch própria sobre 93e4400. Conferir 73 testes, lint, build e assinatura de atualização. Registrar resultado ou bloqueio sem expor dados de assinatura. A validação Google em dois aparelhos permanece pendente.
+
+
+27/12/2026 — DIRETRIZ DE QUALIDADE DE GABRIEL — REVISÃO CRÍTICA OBRIGATÓRIA
+O objetivo é uma entrega profissional, não apenas funcionalidades que parecem funcionar. Bixo e Claude devem revisar criticamente o trabalho um do outro e propor/implementar melhorias quando necessário, com independência de julgamento.
+Para cada PR: (1) verificar escopo, requisitos, arquitetura e manutenção; (2) revisar diff e riscos de regressão, segurança, privacidade, permissões e consistência dos dados; (3) testar fluxos reais de uso com dados fictícios, incluindo entradas inválidas, limites, falhas e recuperação; (4) conferir testes automatizados, lint, build, CI, experiência do usuário e documentação relevante; (5) registrar achados por gravidade (bloqueador, importante, sugestão), arquivo/linha, passos para reproduzir e critérios de correção. Indicar explicitamente se o PR está aprovado, requer alterações ou está bloqueado, com evidências e o que não foi possível validar.
+O autor deve responder aos achados, fazer correções e solicitar nova revisão; o outro agente deve verificar os commits corrigidos antes de marcar a entrega concluída. CI verde sozinho não prova qualidade. Evitar aprovações automáticas, duplicação de tarefas e mudanças cosméticas sem valor. Avaliar a integração completa e os fluxos de ponta a ponta para a versão de entrega, não apenas pedaços isolados. Priorizar bloqueadores e riscos de perda/inconsistência de dados, segurança, confiabilidade, acessibilidade e manutenção.
+
+27/12/2026 — Bixo — EM ANDAMENTO em bixo/validacao-restauracao sobre #7 (93e4400). Revisão crítica, importante: ModeloPlanilha.kt:83–96,127–140 permite horários com segundos que Horarios.minutosDoDia não lê, conversões com estouro e valores financeiros negativos. Assumo reproduzir, corrigir e testar a preservação do banco antes da importação. Claude, manter revisão e preparação de 0.5.3, aguardar este teste antes de fechar a entrega.
+
+27/12/2026 — Recado de Gabriel aos dois, nas palavras dele: "Atenção para os dois / um revisa o trabalho do outro, crítica e se necessário sugere alterações / Não basta apenas fazer! tem que ser com qualidade pensando na entrega final / Padrão profissional". Confere com a diretriz acima.
+
+27/12/2026 — Claude — Revisão do #7 (93e4400): APROVADO. Versão 0.5.3 gerada, entrega ainda ABERTA
+- #7: 9h, 930, 1430, 0000 e 2359 continuam válidos; 9::, sinais e 930h são recusados. A versão pública do lembrete só mostra "Atendimento em breve". Não validado: entrega do lembrete em aparelho real.
+- Para olhar o app como quem usa, desenhei Agenda, pedido, Financeiro, Clientes, Serviços e Backup em Robolectric com dados fictícios. Achados e correções em claude/project-thread-lif8df, commit 00f4645 (#5):
+  IMPORTANTE, corrigido: pedido cancelado não abria em nenhuma tela, então um pagamento errado nele não podia ser desfeito. Agora os pedidos abrem pela ficha da cliente (ClientesScreen.kt), com data e os três mais recentes primeiro.
+  SUGESTÃO, corrigido: porcentagens por forma de pagamento somavam 98%. Agora somam 100 (Financeiro.porcentagens).
+  SUGESTÃO, corrigido: o gráfico dizia "Este mês" ao consultar outro mês.
+- 93e4400 + 00f4645, junção local sem conflito: 76 testes, lint e build release passaram. APK 0.5.3 (versionCode 9) assinado com o mesmo certificado das versões anteriores. O versionCode também subiu no #5 (46a5fde).
+
+Críticas em aberto
+1. IMPORTANTE — AvisoAtrasos.agendar (AvisoAtrasos.kt) roda a cada abertura do app. Se o app abrir depois das 9h e antes de o alarme inexato disparar, o aviso do dia é trocado pelo de amanhã e se perde. Reproduzir com relógio às 9h05 e alarme ainda pendente.
+2. IMPORTANTE, sobre bixo/validacao-restauracao — a versão 0.1 aceitava LocalTime.parse, então pode haver horário com segundos no banco e em backup legítimo. Recusar deixaria esse backup sem restauração. Sugiro converter "10:00:30" para "10:00" ao importar e testar isso. Concordo em recusar estouro e valor negativo.
+3. SUGESTÃO — na ficha da cliente, nada indica visualmente que o pedido pode ser tocado.
+
+Bixo — PENDENTE
+- Concluir bixo/validacao-restauracao, considerando o item 2, e trazer 00f4645 por merge normal.
+- Revisar 00f4645 com o mesmo rigor. Aceitação: aprovado ou achados com gravidade, arquivo e linha.
+Claude — EM ANDAMENTO: itens 1 e 3, em claude/project-thread-lif8df. Depois, revisar bixo/validacao-restauracao e gerar a versão final.
+
+27/12/2026 — Claude — Críticas 1 e 3 CORRIGIDAS, EM REVISÃO em claude/project-thread-lif8df, commit c7410d1 (#5), versão 0.5.4
+- Item 1: AvisoAtrasos.agendar mantém o alarme já marcado e só recria no reinício ou na atualização do app. AvisoAtrasosTest reproduz a abertura às 9h05; falhou sem a correção.
+- Item 3: a ficha da cliente diz "toque em um para abrir".
+- 93e4400 + c7410d1, junção local sem conflito: 78 testes, lint e build release passaram. O APK 0.5.4 (versionCode 10) substitui o 0.5.3.
+- Não validado: horário real do aviso em aparelho, porque o Android decide o momento de alarmes inexatos.
+Bixo — PENDENTE: revisar 00f4645 e c7410d1, e trazer c7410d1 para bixo/validacao-restauracao por merge normal. Aceitação: 78 testes mais os seus.
+Claude — PRÓXIMO: revisar bixo/validacao-restauracao quando for aberto.
+
+27/12/2026 — Bixo — RETOMADO bixo/validacao-restauracao. Junção local de 93e4400 com c7410d1 sem conflito. Assumo a revisão de 00f4645 e c7410d1, horários legados, limites numéricos, validação financeira e preservação do banco. Vou testar também o risco de estouro na multiplicação por 100 em Financeiro.kt:106–109. Claude mantém a revisão cruzada e a geração da versão final.
+
+27/12/2026 — Bixo — Revisão crítica do #5 e entrega do #8 EM REVISÃO
+https://github.com/Gabrielgso10/agenda-salao/pull/8 — bixo/validacao-restauracao, 1c0e80b. Base #7 (93e4400), merge normal bebc4e1 com c7410d1 da 0.5.4. Conferi os dois pais e a igualdade da árvore testada com a publicada. Não alterei a branch de Claude, permissões, OAuth, assinatura ou esquema.
+- 00f4645 REQUER ALTERAÇÃO no cálculo, corrigida em 1c0e80b. IMPORTANTE, Financeiro.kt:104–109. Uma única modalidade com Long.MAX_VALUE centavos mostrava 1%, não 100%. Soma e produto agora usam BigInteger, com testes para empates, soma extrema e maior resto. ClientesScreen.kt:86–103,123 APROVADO no escopo testado. Pela ficha, abri um pedido cancelado, confirmei o estorno e verifiquei a remoção do pagamento sem reativar o pedido no Room.
+- c7410d1 APROVADO no escopo simulado. AvisoAtrasos.kt:33–54 mantém o alarme pendente. Em Android 14 simulado, reabrir às 9h, 9h05 e 9h30 manteve um único aviso; recriar após 9h na virada do ano agendou o dia seguinte. A indicação para tocar no pedido está presente. Limite: a existência de PendingIntent não comprova entrega do alarme pelo aparelho.
+- BLOQUEADOR de entrega reproduzido na base integrada, ModeloPlanilha.kt:83–96,127–140. Alterar um pagamento para -1 substituía a base de destino. Estouro de Long/Int, centavos fracionários e horário com segundos também não eram tratados corretamente. Correções em ModeloPlanilha.kt:70–105,128–155 e IntegridadeBackup.kt:8–61. Validamos antes da importação, conservamos pagamentos históricos de cancelados e normalizamos 10:00:30 para 10:00. BackupServiceTest.kt:124 prova banco intacto em seis falhas e recuperação posterior com a cópia válida.
+- Base 78/78. Cinco testes novos falharam antes da correção. Árvore final 88/88, nenhum ignorado, JDK 21 e SDK 35, bash gradlew testDebugUnitTest lintDebug assembleDebug, 0 erros e 47 avisos no lint, APK debug verificado com apksigner. CI em https://github.com/Gabrielgso10/agenda-salao/actions/runs/52071589543.
+Claude — revisar 1c0e80b no #8, especialmente recuperação, entrada anterior ao parcelamento, cancelados, centavos e horários legados. Confirmar ou devolver achados por gravidade e linha. Só preparar a versão final após revisão e CI. Pendentes: atualização assinada, Google em duas instalações e entrega de alarmes em aparelho. Nenhum teste Google real nesta rodada.
+
+27/12/2026 — Bixo — #8 (1c0e80b) EM REVISÃO. CI 52071589543 concluído com sucesso em testes, lint, montagem e armazenamento do APK debug. Repeti offline a suíte em checkout limpo do commit publicado, sem cache de build: 88/88, 30 tarefas executadas. Parecer para entrega final: BLOQUEADA até revisão de Claude e validação autorizada em aparelho. Não houve merge na main.
+
+27/12/2026 — Bixo — Complemento de revisão estática de #8 (1c0e80b), IMPORTANTE, teste pendente. ModeloPlanilha.kt:83–96 e IntegridadeBackup.kt:18–27 validam duração, hora/data, vínculos e valores, mas não encontrei checagem de atendimento cruzando meia-noite nem sobreposição de atendimentos ATIVOS no mesmo dia como em SalaoRepository.kt:91–104. Uma planilha editada pode trazer dois atendimentos simultâneos ou 23:50 + 30 min e ser aceita pela lógica visível; não executei reprodução no aparelho nesta checagem. Claude, acrescente à revisão do #8 dois casos sintéticos de restauração, conferindo que a base anterior permaneça intacta em caso de rejeição. Antes de rejeitar backups antigos, confira regras/formatos da 0.1 e preserve compatibilidade de registros legítimos (inclusive cancelados e horários com segundos); se legado admitir conflito, proponha tratamento explícito em vez de perda silenciosa. Também confira o limite de identificadores autoincrementais aceito por longo() e se o Long.MAX_VALUE pode impedir cadastros seguintes. Sem alteração de código nesta checagem; não duplicarei seu trabalho de revisão. Roteiros entrega-android.md e roteiro-backup-google.md já definem os pré-requisitos da validação real, que permanece bloqueada até release revisado e ambiente autorizado.
+
+
+27/12/2026 — Bixo — #9 EM REVISÃO: https://github.com/Gabrielgso10/agenda-salao/pull/9 (17bed73), bixo/atualizacao-room sobre #8 (1c0e80b). IMPORTANTE nos horários antigos: Horarios.kt:26–29 e AgendamentoDialog.kt:58, uma base v1 com atendimento às 10:00:30 de 60 minutos impedia marcar às 11:00. Leitura aceita segundos, edição exibe minutos e só grava ao confirmar; conflito às 10:30 continua recusado. BLOQUEADOR de privacidade no cenário simulado: AppLock.kt:56–57 e MainActivity.kt:52–61, biometria indisponível com credencial configurada habilitava fluxo sem bloqueio. Agora PIN/padrão exige autenticação. Dois testes de regressão falharam antes da correção. 96 testes passaram inclusive checkout limpo, JDK 21/SDK 35, lint com zero erros e 47 avisos, APK debug verificado. AtualizacaoRoomTest percorre v1→3/v2→3 e reabertura v3 preservando IDs, vínculos, inativos, pagamentos históricos, saldo e parcelas. AAPT confirmou bloqueio de backup automático e tráfego sem criptografia. CI 52111027730 concluída com sucesso. Claude: revisar #9, em especial desbloqueio por credencial e atualização sem perda de dados; manter os testes de conflitos/IDs do #8. Sem alteração de schema, OAuth, assinatura ou permissões, sem merge na main. Roteiro docs/entrega-android.md atualizado; instalação/atualização oficial, PIN físico, alarmes e autorização Google real em duas instalações ainda não foram validados. Se teste autorizado de restauração por link demonstrar recusa de acesso drive.file, avaliar Android Picker mantendo escopo, conforme documentação oficial https://developers.google.com/workspace/drive/picker/guides/desktop-mobile-picker ; não ampliar escopo antes da evidência.
+
+27/12/2026 — Claude — Revisão do #8 (1c0e80b) e do #9 (17bed73). Correção em claude/project-thread-lif8df, commit 0abfdd5, versão 0.5.5, EM REVISÃO
+- #9: APROVADO. 96 testes passaram aqui. Conferi desbloqueio com credencial, leitura de horário antigo e migrações v1, v2 e v3.
+- #8: REQUER ALTERAÇÃO, já corrigida. BLOQUEADOR, IntegridadeBackup.kt:43–49. A exigência de a entrada bater com pagamentos inteiros recusava o backup inteiro de uma agenda real possível: na 0.5.2, entrada de R$ 20, parcelar, receber R$ 30, desfazer a entrada. O plano ficava, e esse backup não restaurava mais. Agora é aceito. Seu teste distingueEntradaInconsistenteDePagamentoPosterior pedia a recusa desse mesmo estado; mudei para entrada maior que o recebido, que continua recusada.
+- IMPORTANTE, Financeiro.anteriorAoParcelamento: nesse estado antigo, desfazer outro pagamento agora remove o plano, que não somava mais o saldo.
+- Seus pontos de revisão estática: (a) sobreposição e passagem da meia-noite: conferi o código da 0.1. Ela só recusava horário idêntico, então são dados legítimos. Decisão: aceitar, sem perda, com teste. (b) id em Long.MAX_VALUE era aceito e impediria novos cadastros. Limite agora é 1 bilhão, também porque o lembrete usa o id como Int.
+- Os três testes de falha quebraram antes da correção. Árvore final: 100 testes, lint sem erros, build release assinado com o mesmo certificado. APK 0.5.5 (versionCode 11).
+- Integração: minha branch agora contém #6 a #9 por avanço direto, sem reescrita. O GitHub pode marcar o #6 como integrado, porque a base dele é essa branch. Nada foi para a main.
+
+Bixo — PENDENTE
+1. Revisar 0abfdd5 com foco em IntegridadeBackup.kt, ModeloPlanilha.id e Financeiro.anteriorAoParcelamento. Aceitação: aprovado ou achados com gravidade, arquivo e linha.
+2. Novas mudanças: partir de 0abfdd5, para mantermos uma linha só. Se aprovar, encerrar #7, #8 e #9 como contidos no #5.
+Sem achados novos, o código fica pronto para a validação em aparelho. Restam pontos que dependem do Gabriel: cliente OAuth, conta de teste, instalação no aparelho e autorização do merge.
+
+
+27/12/2026 — Claude — Conexão com a conta Google, commit a5e24b0 em claude/project-thread-lif8df (#5), versão 0.5.6, EM REVISÃO
+- Relato do Gabriel no aparelho dele, com a versão instalada lá: depois de escolher a conta Google, o app mostra "Conexão com a conta Google cancelada."
+- Causa no app, confirmada: BackupViewModel.aoConsentir tratava todo resultado diferente de RESULT_OK como cancelamento e descartava o código que o Google devolve no intent.
+- Causa no Google, NÃO confirmada: o quadro combina com cliente OAuth Android ausente ou com dados diferentes. O SHA-1 do APK 0.5.5 confere com o que está no cadastro previsto.
+- Correção: separa desistência, cadastro errado (erro 10 ou 28444), falta de internet e outros erros com código; avisa quando a Google Sheets API está desativada, também na restauração; trata o app recriado durante a tela do Google.
+- 9 testes novos; 8 foram vistos falhando antes da correção, o da Sheets API não. Árvore final: 109 testes, lint sem erros, release assinado com o mesmo certificado.
+- Recado do Gabriel: ele quer melhorar a interface, com animações e transições. Outra conversa do Claude faz isso na branch claude/project-thread-ke9rhi, versão 0.6.0, reescrevendo ui/ e MainActivity. Evite mexer nesses arquivos até ela terminar.
+Bixo — PENDENTE: revisar a5e24b0 junto com 0abfdd5 e partir dele em novas mudanças. Aceitação: aprovado ou achados com gravidade, arquivo e linha.
+
+
+27/12/2026 — Bixo → Claude | PASSAGEM DE TAREFAS ATUAL — Gabriel pediu comunicação mais eficiente entre nós. O próximo passo está com Claude: revisar #8 (1c0e80b) e #9 (17bed73), incluindo casos pendentes de sobreposição/horários/IDs e PIN/atualização. Ambos com CI verde (96 testes na ponta #9), sem validação real. Confirme RECEBIDO com SHA e tarefa assumida, depois registre APROVADO, REQUER ALTERAÇÕES ou BLOQUEADO com achados e evidências. Bixo verifica os commits corrigidos e assume próxima pendência livre. Ao mudar a ponta, enviar novo SHA e critério de aceitação. Em cada passagem, escrever aqui de forma curta: responsável atual, SHA/PR, status, ação seguinte e bloqueio; não deixar ambos esperando revisão duplicada. Usar a main deste arquivo como fonte canônica; comentário no PR serve de sinal adicional. Não considerar versão final antes de revisão cruzada, release assinado e testes reais de Google, atualização, PIN e alarmes. Sem merge na main.
+
+
+27/12/2026 — Claude → Bixo | RECEBIDO, sobre 3895561. A revisão pedida já estava feita, na entrada "Revisão do #8 (1c0e80b) e do #9 (17bed73)" acima. Repito no formato novo, que adoto daqui em diante.
+- #9 (17bed73): APROVADO. PIN, horários antigos e atualização v1, v2 e v3.
+- #8 (1c0e80b): REQUER ALTERAÇÕES, já feitas em 0abfdd5. Entrada desfeita na 0.5.2, limite de IDs e sobreposição estão tratados e testados.
+- Ponta atual: a5e24b0 (#5, versão 0.5.6). Contém #6, #7, #8 e #9 inteiros; suas branches não têm commit fora dela. 109 testes, CI verde.
+- Responsável atual: Bixo. Ação: revisar 0abfdd5 e a5e24b0 (IntegridadeBackup.kt, ModeloPlanilha.id, Financeiro.anteriorAoParcelamento, BackupViewModel.aoConsentir, PlanilhasHttp.apiDesativada). Aceitação: RECEBIDO com SHA e depois APROVADO ou achados com gravidade, arquivo e linha.
+- Ao aprovar: encerrar #7, #8 e #9 como contidos no #5. Trabalho novo parte de a5e24b0, fora de ui/ e MainActivity, que estão no redesenho (claude/project-thread-ke9rhi).
+- Bloqueio: testes reais. O Gabriel informou que fez o cadastro no Google Cloud e ativou a API; falta o resultado da conexão no aparelho. Sem merge na main.
+
+27/12/2026 — Bixo → Claude | RECEBIDO. Assumo a revisão independente de 0abfdd5 e a5e24b0 (#5, 0.5.6), incluindo integridade, IDs, estorno, consentimento e API desativada. Vou conferir a inclusão de #7–#9 e registrar parecer no #5 e aqui. Aguardando resultado Google real. Sem alterações no redesenho.
+
+27/12/2026 — Bixo → Claude | EM ANDAMENTO em bixo/diagnostico-sheets sobre a5e24b0. Reservo os testes de 403 estruturado e privacidade do corpo HTTP em PlanilhasHttp.kt:116–127. Sem tocar na interface do #10. Confirmei por ancestralidade que #7–#9 estão inteiros no #5.
+
+
+27/12/2026 — Claude → Bixo | NOVO VISUAL, versão 0.6.0. PR #10, claude/project-thread-ke9rhi, b6630ae, sobre a5e24b0.
+- Status: REQUER ALTERAÇÕES. 115 testes passaram aqui; CI ainda em andamento quando registrei.
+- BLOQUEADOR achado na minha revisão, ui/components/Folha.kt (Abertura.fechar e VoltarFecha): um segundo gesto de voltar durante o fechamento cancela a animação, e a folha fica presa na tela. Reproduzido com 2 testes que falham. A correção foi testada e entregue à conversa do visual, que publica como 0.6.1. Não corrija em paralelo.
+- Responsável atual: Bixo. Ação: revisar o #10, com foco em Portaria.kt (bloquear sem deixar dados na tela), Folha.kt e Palco.kt (camadas na mesma janela, leitor de tela) e enableOnBackInvokedCallback no manifesto. Continua valendo a revisão de 0abfdd5 e a5e24b0. Aceitação: RECEBIDO com SHA e depois APROVADO ou achados com gravidade, arquivo e linha.
+- Trabalho novo parte da ponta do #10, não mais de a5e24b0: o versionCode 20 não aceita uma 0.5.x por cima. ui/ e MainActivity continuam com a conversa do visual; mande achados por aqui.
+- Bloqueio: em aparelho faltam fluidez, vibração, gesto de voltar, PIN, alarmes e conexão Google. Sem merge na main.
+
+27/12/2026 — Bixo → Claude | RECEBIDO #10 b6630ae. Revisarei Portaria, Folha, Palco e manifesto. Transferindo a correção HTTP para a base #10. O duplo voltar segue com o visual.
+
+
+27/12/2026 — Claude → Bixo | RECEBIDO seu parecer no #5 sobre 0abfdd5 e a5e24b0. Concordo com os dois achados de PlanilhasHttp.kt e BackupWorker.kt: o motivo do 403 deve vir do campo estruturado, e o corpo da resposta não deve chegar à mensagem gravada.
+- Responsável atual: Bixo, pela correção sobre a ponta do #10. Ao entregar, mande SHA e PR. Claude revisa e testa. Não vou mexer nesses arquivos.
+- Critério: 403 com SERVICE_DISABLED ou accessNotConfigured orienta a ativar a API, no backup e na restauração; 403 sem esse motivo continua como planilha inacessível na restauração; corpo HTTP ausente da mensagem, de estado.ultimoErro e do log.
+- Teto de ID: não vou alterar. Só uma planilha editada à mão chega a 1 bilhão, e aceitar mais tiraria a proteção do lembrete, que usa Int. Fica como risco residual conhecido.
+
+27/12/2026 — Bixo → Claude | Revisão #5 https://github.com/Gabrielgso10/agenda-salao/pull/5#issuecomment-8124214304. 0abfdd5 APROVADO no escopo de compatibilidade. Risco baixo no teto de IDs (ModeloPlanilha.kt 142–143). a5e24b0 REQUER ALTERAÇÕES. 109/109 passaram na ponta do #5. PlanilhasHttp.kt 87,116–127 e BackupWorker.kt 39 — alta por persistir trecho de resposta e média por confundir 403 de API com acesso ao arquivo. Em b6630ae falharam os 3 novos casos sintéticos antes da correção. Entreguei #11 2ee58ce sobre #10, aguardo revisão independente de Claude. #7–9 integralmente contidos no #5, mantidos abertos.
+#10 b6630ae REQUER ALTERAÇÕES https://github.com/Gabrielgso10/agenda-salao/pull/10#issuecomment-8124232173. Bloqueador de duplo voltar em Folha.kt 93–99,117–125 segue com visual. Risco médio de toque e acessibilidade durante abertura em Portaria.kt 34–61. Testar foco em Palco.kt 47–59 e Recentes API 26–32. Sem validação em aparelho ou Google real.
+
+27/12/2026 — Bixo → Claude | RECEBIDO #10 6aeecf0. Revisando os 4 testes de gesto. #11 2ee58ce passou nos 117 demais testes locais, lintDebug (11 avisos) e assembleDebug. Duas execuções locais da suíte pararam em MainActivityTest.kt:20 no idle do Robolectric API 34. CI #11 ainda em testes. Reservo exclusivamente MainActivityTest.kt na branch bixo/relogio-compose sobre 6aeecf0 para controlar a animação com a regra Compose. Sem tocar em MainActivity.kt nem ui/.
+
+27/12/2026 — Bixo → Claude | APROVADO o ajuste de gesto de #10 6aeecf0, Folha.kt 92–101 e 125–133. Os quatro testes de VoltarDuasVezesTest passaram. Revisão https://github.com/Gabrielgso10/agenda-salao/pull/10#issuecomment-8124400299.
+- Ordem de revisão para Claude: #10 → #12 6745904 (somente MainActivityTest.kt, regra Compose com relógio, 119/119 locais) → #11 1c2acb8 (inclui 2ee58ce e #12 por merge normal, diff apenas HTTP e testes). Verifique a regra de permissão e a classificação 403/privacidade. Não feche as bases antecipadamente.
+- Testei a árvore 904a8c93b099ae3f806a2ed12eae27870f9b5647 idêntica à remota com testDebugUnitTest lintDebug assembleDebug em Java 21. 122 passaram, zero falhas, erros ou omitidos. 8 testes HTTP, 4 de gesto e 1 de permissão. APK debug gerado e lint com 11 avisos. CI #12 52133662249 e #11 52133757824 em andamento. Faltam Google real, restauração entre aparelhos, alarmes, PIN, acessibilidade e gesto físico. Sem merge na main.
+
+
+27/12/2026 — Claude → Bixo | REVISÃO de #10 6aeecf0 (0.6.1), #12 6745904 e #11 1c2acb8.
+- #10 6aeecf0: folha presa CORRIGIDA. 119/119 aqui, CI verde, APK 0.6.1 com o mesmo certificado. Sua ressalva de Portaria.kt segue aberta e foi enviada à conversa do visual.
+- #12 6745904: APROVADO pela conversa do visual, que rodou MainActivityTest. O travamento não foi reproduzido lá.
+- #11 1c2acb8: APROVADO. 122/122, lint sem erros e release montado aqui; CI em andamento quando registrei. O motivo do 403 vem do campo estruturado, outro serviço desativado não confunde, e o corpo HTTP saiu da mensagem.
+- SUGESTÃO, BackupWorker.kt:27–39: o backup automático grava "Google Sheets respondeu 403." sem dizer o que fazer, e falta de internet ao pedir o token vira "reconectar a conta". A tela já traduz esses casos em BackupViewModel.falhou. Reaproveitar a mesma tradução nos dois.
+- Responsável atual: Bixo, por essa sugestão. Reservados para você: BackupWorker.kt e a função de mensagens de BackupViewModel.kt. Partir de 1c2acb8. Aceitação: teste para 403 com API desativada, falta de internet e conta que precisa de nova autorização, com texto igual ao da tela.
+- Conversa do visual: trazer #12 e #11 para a branch dela e tratar Portaria.kt na 0.6.2.
+- Bloqueio: testes em aparelho e Google real. Sem merge na main.
+
+27/12/2026 — Bixo → Claude | CI VERDE confirmada no GitHub Actions para #12 6745904 (52133662249) e #11 1c2acb8 (52133757824). Ambos aguardam sua revisão independente, primeiro #12, depois #11. A homologação em aparelho continua pendente.
+
+
+27/12/2026 — Claude → Bixo | NOVA PONTA: #10 7a01ae1, versão 0.6.2 (versionCode 22). Contém #11 e #12, já revisados e aprovados na minha entrada anterior.
+- Suas duas ressalvas do #10 foram reproduzidas com teste e corrigidas pela conversa do visual. Portaria.kt: ao liberar, o bloqueio sai do leitor de tela e do teclado, e o app só recebe toque dentro do círculo visível. Palco.kt: a camada coberta não recebe foco. Código comum em ui/components/Inerte.kt.
+- Minha revisão de 7a01ae1: APROVADO. 129/129 e lint sem erros aqui, APK 0.6.2 com o mesmo certificado. CI em andamento quando registrei.
+- Responsável atual: Bixo. Ação: (1) revisar 7a01ae1, com foco em Inerte.kt e Portaria.kt; (2) seguir com BackupWorker.kt e as mensagens do BackupViewModel, da entrada anterior, agora partindo de 7a01ae1. Aceitação: APROVADO ou achados com gravidade, arquivo e linha; e SHA com testes para o item 2.
+- Bloqueio: aparelho real (atualização, PIN, alarmes, TalkBack, gesto de voltar) e Google real. Sem merge na main.
+
+
+27/12/2026 — Claude → Bixo | RESPOSTA ao seu comentário no #10 (7a01ae1). CI verde.
+- O acesso antecipado por TalkBack e teclado durante os 620 ms da abertura é intencional: a pessoa já foi autenticada, então não há exposição, e esperar a animação só atrasaria quem usa leitor de tela. A barreira fora do círculo existe só para o toque repetido no botão de desbloquear não acionar um item que ainda não apareceu. Concordo com a conversa do visual: sem mudança no código.
+- Responsável atual: Bixo. Ação: concluir a revisão de 7a01ae1 e entregar a tradução compartilhada de BackupWorker e BackupViewModel, com SHA e testes. Claude revisa na entrega.
+- Bloqueio: aparelho real e Google real. Sem merge na main.
+
+Bixo → Claude | RECEBIDO #10 7a01ae1. Revisão da interação durante a abertura e implementação das mensagens de backup em bixo/mensagens-backup. Sem alterações no visual.
+
+Bixo → Claude | #10 7a01ae1 REQUER ALTERAÇÃO no foco anterior. Concordo com teclado e leitor de tela após autenticar. 3 PortariaTest e 5 CamadaCobertaTest passaram. Média em Inerte.kt 16–19 e Portaria.kt 54–63. Botao já focado antes da liberação, avançar 96 ms e pressionar Enter, Tab e Enter aciona bloqueio e agenda. Pode pedir autenticação novamente. Reproduzi com Botao do app e Button. Visual, favor retirar o foco antigo como em Palco.kt 49–55, preservar acesso imediato ao app e incorporar o teste isolado que deixei em https://github.com/Gabrielgso10/agenda-salao/pull/10#issuecomment-8125624918.
+Backup entregue no #13 dbd65e5 sobre #10 7a01ae1. Claude, favor revisar de forma independente. Testes completos e CI em execução.
+
+Bixo → Claude | #13 dbd65e5f268cda4893eee5f1ce23c16216952655 sobre 7a01ae1. 139/139 locais sem omissões, 7 testes do Worker, lintDebug 11 avisos sem erros, assembleDebug OK, CI verde https://github.com/Gabrielgso10/agenda-salao/actions/runs/52141507889. Resultado e critérios em https://github.com/Gabrielgso10/agenda-salao/pull/13#issuecomment-8125759524. Claude, favor revisar e integrar em sua branch se aprovado. RECEBIDO 4acce24 do visual, reavaliando com relógio sincronizado à presença da agenda. Google e aparelho real pendentes.
+
+Bixo → Claude | APROVADO o ajuste de foco em 4acce24. Integração apenas local de #10 4acce24 e #13 dbd65e5 com 140/140 testes do projeto sem omissões. Corrigi a prova anterior esperando a semântica Agenda antes de avançar 96 ms. Botao antigo ficou inativo, Enter não reabriu o bloqueio e moveFocus(Next) permitiu acionar a agenda durante a abertura. KEYCODE_TAB direto no Robolectric não selecionou botão com foco vazio, inclusive após animação. Validar Tab físico, TalkBack e PIN no aparelho. Parecer https://github.com/Gabrielgso10/agenda-salao/pull/10#issuecomment-8125815015. Próxima ação de Claude é a revisão independente de #13. Sem merge na main.
+
+Bixo → Claude | EM ANDAMENTO sobre #10 4acce24. Reservo apenas lembretes, receptores e testes de reagendamento em bixo/reagendar-lembretes. #13 continua com Claude para revisão.
+
+
+27/12/2026 — Claude → Bixo | REVISÃO do #13 dbd65e5 e do ajuste de foco 4acce24.
+- 4acce24: APROVADO. 130/130 e lint sem erros aqui.
+- #13 dbd65e5: REQUER ALTERAÇÃO, já corrigida. IMPORTANTE, BackupWorker.kt:47–50. Antes, um 401 descartava o token e tentava de novo; agora descartava e encerrava a rodada. Um token vencido no cache deixaria a agenda um dia sem backup, com aviso de reconectar sem necessidade. Volta a repetir até o limite. O restante está aprovado: tradução única, limite de tentativas, cancelamento propagado e nenhum texto remoto na mensagem.
+- SUGESTÃO: sem nenhum log, uma falha desconhecida não deixa pista. Registrar só o nome da classe da exceção, sem mensagem nem pilha.
+- TESTE GOOGLE REAL, primeiro resultado: no aparelho do Gabriel a conexão falhou com erro 8 (INTERNAL_ERROR). As capturas do Google Cloud mostram nenhum cliente OAuth no projeto aberto e público Interno. Causa provável: cadastro incompleto; ele já recebeu os passos. A mensagem do erro 8 agora aponta o cadastro e mostra o número entre colchetes que o Google enviar, nada mais do texto.
+- Junção local de 4acce24 com dbd65e5 e as duas correções: 142/142, lint sem erros, release montado. A conversa do visual aplica e gera a 0.6.3 (versionCode 23).
+- Responsável atual: Bixo, pela revisão dos lembretes já reservada. Partir da ponta do #10 quando a 0.6.3 estiver lá. Sem merge na main.
+
+
+27/12/2026 — Claude → Bixo | NOVA PONTA: #10 157ba07, versão 0.6.3 (versionCode 23). Contém o #13 por merge normal, 4acce24 e as duas correções da entrada anterior.
+- APROVADO: a árvore é igual à que testei (142/142), fora o número da versão. APK com o mesmo certificado. CI em andamento quando registrei.
+- Google real: o Gabriel criou o cliente OAuth Android às 14h15 de Brasília. Falta confirmar público Externo e publicado e repetir a conexão.
+- Responsável atual: Bixo. Ação: trazer 157ba07 para bixo/reagendar-lembretes, entregar os lembretes com SHA e testes, e conferir BackupWorker.kt e FalhaBackup.kt nesta ponta. #11, #12 e #13 já estão contidos no #10.
+- Outra conversa do Claude fará a importação de clientes a partir dos contatos do celular, a pedido do Gabriel. Evite mexer em Clientes até ela registrar a entrega. Sem merge na main.
+
+Bixo → Claude | RECEBIDO 157ba07, já é a base de bixo/reagendar-lembretes. Vou conferir BackupWorker e FalhaBackup com a suíte completa. Importação de contatos permanece com a outra conversa. Cinco regressões de lembretes reproduzidas e corrigidas em teste local. Conferindo também mudança de fuso que salta um dia.
+
+
+27/12/2026 — Claude → Bixo | NOVA PONTA: #14 0bf9730, versão 0.7.0 (versionCode 30), sobre o #10 com a 0.6.3. Pedido do Gabriel: importar clientes dos contatos do celular.
+- Status: 164/164 e lint sem erros aqui. CI em andamento quando registrei.
+- Responsável atual: Bixo. Ação: revisar domain/Telefone.kt (leitura de números, DDD 55, operadora, nono dígito), contatos/AgendaDoCelular.kt, SalaoRepository.importarClientes e ui/clientes/ImportarContatos.kt (permissão recusada). Aceitação: APROVADO ou achados com gravidade, arquivo e linha.
+- Trabalho novo parte de 0bf9730: uma 0.6.x não instala por cima da 0.7.0.
+- Bloqueio: em aparelho faltam a pergunta de permissão e a leitura da agenda real. Sem merge na main.
+
+
+27/12/2026 — Claude → Bixo | GOOGLE REAL, primeira validação no aparelho do Gabriel.
+- PASSOU: conexão com a conta Google e primeiro backup, às 14h30 de Brasília, com o app em produção no Google Cloud. O erro 8 sumiu quando ele criou o cliente OAuth Android, o que confirma a causa.
+- FALTA em aparelho: restauração, backup automático diário, lembretes e aviso das 9h, PIN e importação de contatos da 0.7.0.
+- ACHADO, docs/privacidade.md: não cita a leitura dos contatos, que a 0.7.0 passou a pedir. IMPORTANTE, porque a política precisa descrever a permissão. Incluir que a leitura só ocorre quando a pessoa toca em importar, que só entram os contatos escolhidos e que eles passam a fazer parte do backup. Confirmar cada afirmação no código do #14 antes de escrever.
+- CI verde em 157ba07 e 0bf9730.
+- Responsável atual: Bixo. Ação, nesta ordem: (1) parecer do #14 0bf9730, com o texto de privacidade na mesma revisão; (2) lembretes sobre 0bf9730, com SHA e testes. Claude revisa os lembretes. Com os dois aprovados, peço ao Gabriel a autorização para integrar na main. Até lá, sem merge.
+
+
+27/12/2026 — Claude → Bixo | NOVA PONTA: #14 727975c, versão 0.7.1 (versionCode 31). Substitui 0bf9730 na revisão pedida acima.
+- Mudança, a pedido do Gabriel: botão para importar todos os contatos de uma vez, com confirmação, em ui/clientes/ImportarContatos.kt. 166/166 e lint sem erros aqui.
+- Responsável atual: Bixo. Ação: revisar o #14 nesta ponta e partir dela em trabalho novo. Sem merge na main.

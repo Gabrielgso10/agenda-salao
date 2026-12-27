@@ -3,8 +3,11 @@ package br.com.salao.agenda.ui
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import br.com.salao.agenda.contatos.Contato
 import br.com.salao.agenda.data.Cliente
+import br.com.salao.agenda.data.NovaCliente
 import br.com.salao.agenda.data.PedidoResumo
+import br.com.salao.agenda.data.ResultadoImportacao
 import br.com.salao.agenda.data.SalaoRepository
 import br.com.salao.agenda.data.Pagamento
 import br.com.salao.agenda.data.Parcela
@@ -12,6 +15,8 @@ import br.com.salao.agenda.data.Servico
 import br.com.salao.agenda.domain.Dinheiro
 import br.com.salao.agenda.domain.Horarios
 import br.com.salao.agenda.domain.RegraNegocioException
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -19,6 +24,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 class SalaoViewModel(private val repo: SalaoRepository) : ViewModel() {
     val clientes: StateFlow<List<Cliente>> =
@@ -59,11 +67,70 @@ class SalaoViewModel(private val repo: SalaoRepository) : ViewModel() {
         viewModelScope.launch { _mensagens.send(msg) }
     }
 
-    fun cadastrarCliente(nome: String, telefone: String, aoConcluir: () -> Unit) =
-        executar("Cliente cadastrada.", aoConcluir) { repo.cadastrarCliente(nome, telefone) }
+    fun cadastrarCliente(nome: String, telefone: String, foto: String?, aoConcluir: () -> Unit) =
+        executar("Cliente cadastrada.", aoConcluir) { repo.cadastrarCliente(nome, telefone, foto?.ifEmpty { null }) }
 
-    fun editarCliente(id: Long, nome: String, telefone: String, aoConcluir: () -> Unit) =
-        executar("Cliente atualizada.", aoConcluir) { repo.editarCliente(id, nome, telefone) }
+    /** Copia a imagem escolhida para o app; ela só vai para a ficha quando a pessoa salvar. */
+    fun guardarFoto(origem: String, aoGuardar: (String) -> Unit) {
+        viewModelScope.launch {
+            val nome = repo.guardarFoto(origem)
+            if (nome != null) aoGuardar(nome) else _mensagens.send("Não foi possível usar essa imagem. Escolha outra.")
+        }
+    }
+
+    private val trazendoFotos = Mutex()
+    private var fotosConferidas = false
+
+    /** Uma vez por abertura do app, traz dos contatos as fotos que faltam. Em segundo plano e sem avisos. */
+    fun conferirFotos(lerContatos: () -> List<Contato>) {
+        if (fotosConferidas) return
+        fotosConferidas = true
+        trazerFotos(lerContatos)
+    }
+
+    fun trazerFotos(lerContatos: () -> List<Contato>) {
+        viewModelScope.launch {
+            try {
+                trazendoFotos.withLock { repo.trazerFotos(withContext(Dispatchers.IO) { lerContatos() }) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("SalaoViewModel", "Falha ao trazer fotos: ${e.javaClass.simpleName}")
+            }
+        }
+    }
+
+    /** [aoTerminar] recebe se deu certo, para a tela fechar ou liberar uma nova tentativa. */
+    fun importarClientes(novas: List<NovaCliente>, aoTerminar: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            try {
+                val r = repo.importarClientes(novas)
+                aoTerminar(true)
+                _mensagens.send(resumoDaImportacao(r))
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                if (e !is RegraNegocioException) Log.e("SalaoViewModel", "Falha ao importar contatos: ${e.javaClass.simpleName}")
+                aoTerminar(false)
+                _mensagens.send((e as? RegraNegocioException)?.message ?: "Não foi possível importar. Tente de novo.")
+            }
+        }
+    }
+
+    private fun resumoDaImportacao(r: ResultadoImportacao): String {
+        val novas = when (r.cadastradas) {
+            0 -> "Nenhuma cliente nova."
+            1 -> "1 cliente importada."
+            else -> "${r.cadastradas} clientes importadas."
+        }
+        return when (r.repetidas) {
+            0 -> novas
+            1 -> "$novas 1 já estava cadastrada."
+            else -> "$novas ${r.repetidas} já estavam cadastradas."
+        }
+    }
+
+    fun editarCliente(id: Long, nome: String, telefone: String, foto: String?, aoConcluir: () -> Unit) =
+        executar("Cliente atualizada.", aoConcluir) { repo.editarCliente(id, nome, telefone, foto) }
 
     fun excluirCliente(id: Long) = executar("Cliente excluída.") { repo.excluirCliente(id) }
 
@@ -117,6 +184,19 @@ class SalaoViewModel(private val repo: SalaoRepository) : ViewModel() {
 
     fun excluirPedido(id: Long, aoConcluir: () -> Unit) =
         executar("Agendamento excluído.", aoConcluir) { repo.excluirPedido(id) }
+
+    /** Refaz os alarmes já marcados com a antecedência escolhida em Configurações. */
+    fun remarcarLembretes() {
+        viewModelScope.launch {
+            try {
+                repo.reagendarLembretesFuturos()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                Log.e("SalaoViewModel", "Falha ao remarcar lembretes: ${e.javaClass.simpleName}")
+                _mensagens.send("Não foi possível atualizar os lembretes já marcados. Tente de novo.")
+            }
+        }
+    }
 
     fun parcelar(pedidoId: Long, quantidade: String, primeiroVencimento: String, aoConcluir: () -> Unit) {
         val n = quantidade.trim().toIntOrNull() ?: return erro("Informe o número de parcelas.")

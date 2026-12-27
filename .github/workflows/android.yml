@@ -19,6 +19,11 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
+      - name: Guardar o Android usado pelo Robolectric
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
       - name: Testes unitários
         run: ./gradlew --no-daemon testDebugUnitTest
       - name: Lint

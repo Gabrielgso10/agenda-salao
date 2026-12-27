@@ -2,22 +2,25 @@
 
 App Android para a dona do salão controlar agenda, clientes e recebimentos. Funciona sem internet; os dados ficam só no celular.
 
-**Versão atual:** 0.6.3 (nova interface, com o backup na planilha Google da 0.5.6)
+**Versão atual:** 0.8.0 (configurações e temas de cores)
 
 ## O que já faz
 - Cadastro de clientes com busca; exclusão só para quem não tem pedidos.
+- Importar clientes dos contatos do celular: a pessoa escolhe quem entra ou importa todos de uma vez, quem já está cadastrada aparece marcada e números sem DDD recebem o DDD indicado. O app só lê os contatos, e a permissão é pedida no primeiro uso.
+- Foto da cliente vinda do contato do celular, inclusive para quem já estava cadastrada, ou escolhida na galeria. O WhatsApp não permite que outros apps leiam a foto de perfil. As fotos não vão para a planilha de backup.
 - Agenda por dia, com bloqueio de horários que se sobrepõem levando em conta a duração do atendimento.
 - Catálogo de serviços (aba Serviços) com duração e preço, que preenche o agendamento automaticamente.
 - Editar agendamento (serviço, dia, horário, duração, valor) e cancelar mantendo o histórico.
 - Editar clientes.
-- Lembrete programado para 30 minutos antes do atendimento. O Android pode atrasar a entrega. A versão pública oculta o nome da cliente.
+- Configurações: 8 temas de cores em versão escura, clara ou igual ao celular; avisos; textos do WhatsApp; tempo de bloqueio.
+- Lembrete no celular antes de cada atendimento, 30 minutos por padrão (sem o nome da cliente na tela bloqueada); recriado após reiniciar o celular.
 - Botão que abre o WhatsApp com a mensagem de confirmação pronta para a cliente.
 - Pagamentos parciais (Pix, dinheiro, débito, crédito, outros) com controle de saldo.
 - Pedido com pagamento não pode ser excluído; o histórico financeiro fica protegido.
 - Financeiro por mês: recebido, atendimentos, valor dos atendimentos, ticket médio, por forma de pagamento.
 - Gráficos de recebido por dia e dos últimos 6 meses; fechamento do mês para compartilhar.
 - Parcelamento do saldo com vencimentos mensais; pagamentos quitam as parcelas em ordem.
-- Lista de cobranças atrasadas, aviso diário por volta das 9h e mensagem de cobrança pronta no WhatsApp.
+- Lista de cobranças atrasadas, aviso diário às 9h e mensagem de cobrança pronta no WhatsApp.
 - Bloqueio do app com a digital, rosto ou senha do próprio celular. Pede de novo depois de 1 minuto fora do app.
 - Dados fora do backup automático do Android; o backup oficial é a planilha Google.
 - Backup numa planilha Google (login com a conta Google, escopo `drive.file`: o app só vê a planilha que criou), manual ou automático diário, e restauração "tudo ou nada".
@@ -32,10 +35,13 @@ O login usa um cliente OAuth do tipo **Android** no Google Cloud, ligado ao paco
 ```
 app/src/main/java/br/com/salao/agenda/
   backup/     planilha Google: formato das abas, cliente HTTP do Sheets, login e backup diário
+  contatos/   leitura dos contatos do celular para importar clientes
   data/       entidades, DAO, banco Room, migrações e SalaoRepository (regras de negócio)
   domain/     dinheiro (centavos), horários e erros de regra de negócio
+  fotos/      leitura, corte e cópia das fotos das clientes
   lembretes/  alarmes e notificações dos atendimentos
   security/   bloqueio por digital/PIN
+  preferencias/ escolhas de Configurações, só neste celular (fora do banco e do backup)
   ui/         telas em Jetpack Compose (agenda, financeiro, clientes, tema, componentes)
 app/schemas/  esquemas exportados do banco, usados nos testes de migração
 ```

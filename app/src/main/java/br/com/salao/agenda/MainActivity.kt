@@ -1,21 +1,26 @@
 package br.com.salao.agenda
 
+import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toArgb
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import br.com.salao.agenda.preferencias.Ajustes
 import br.com.salao.agenda.security.AppLockViewModel
 import br.com.salao.agenda.security.Autenticador
 import br.com.salao.agenda.security.EstadoBloqueio
@@ -29,20 +34,25 @@ import br.com.salao.agenda.ui.theme.TemaSalao
 
 /** FragmentActivity é necessária para a tela de digital/PIN do Android (BiometricPrompt). */
 class MainActivity : FragmentActivity() {
-    private val bloqueio: AppLockViewModel by viewModels()
+    private val preferencias by lazy { (application as SalaoApplication).preferencias }
+    private val bloqueio: AppLockViewModel by viewModels {
+        viewModelFactory { initializer { AppLockViewModel({ preferencias.ajustes.value.bloquearAposMin * 60_000L }) } }
+    }
     private val salao: SalaoViewModel by viewModels {
         viewModelFactory { initializer { SalaoViewModel((application as SalaoApplication).repository) } }
     }
     private var avisoSemBloqueioVisto = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // O app é sempre escuro: ícones claros nas barras do sistema, mesmo com o celular no modo claro.
-        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
+        vestirJanela(preferencias.ajustes.value)
         super.onCreate(savedInstanceState)
         // A miniatura dos apps recentes não mostra clientes nem valores; prints normais continuam liberados.
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
         setContent {
-            TemaSalao {
+            val ajustes by preferencias.ajustes.collectAsStateWithLifecycle()
+            val claro = ajustes.claro(isSystemInDarkTheme())
+            LaunchedEffect(ajustes.tema, claro) { vestirJanela(ajustes) }
+            TemaSalao(ajustes.tema.paleta(claro)) {
                 val estado by bloqueio.estado.collectAsStateWithLifecycle()
                 var mensagem by rememberSaveable { mutableStateOf<String?>(null) }
                 val desbloquear = {
@@ -69,10 +79,21 @@ class MainActivity : FragmentActivity() {
                     },
                 ) {
                     PedirPermissaoNotificacao()
-                    SalaoApp(salao)
+                    SalaoApp(salao, preferencias)
                 }
             }
         }
+    }
+
+    /** O que o Compose não pinta: ícones das barras do sistema, fundo da janela e a próxima tela de abertura. */
+    private fun vestirJanela(ajustes: Ajustes) {
+        val celularEscuro = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        val claro = ajustes.claro(celularEscuro)
+        // Os ícones seguem o tema do app, que pode ser diferente do tema do celular.
+        val barras = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { !claro }
+        enableEdgeToEdge(barras, barras)
+        window.setBackgroundDrawable(ColorDrawable(ajustes.tema.paleta(claro).fundo.toArgb()))
+        if (Build.VERSION.SDK_INT >= 31) splashScreen.setSplashScreenTheme(ajustes.tema.abertura(claro))
     }
 
     override fun onStart() {

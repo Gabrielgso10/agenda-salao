@@ -1,5 +1,8 @@
 package br.com.salao.agenda.ui.clientes
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
@@ -25,11 +28,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Contacts
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -73,6 +78,7 @@ import br.com.salao.agenda.ui.components.Folha
 import br.com.salao.agenda.ui.components.Origens
 import br.com.salao.agenda.ui.components.Vazio
 import br.com.salao.agenda.ui.components.coresDoCampo
+import br.com.salao.agenda.ui.components.enderecoDaFoto
 import br.com.salao.agenda.ui.components.origem
 import br.com.salao.agenda.ui.pedido.PedidoDialog
 import br.com.salao.agenda.ui.pedido.corDaSituacao
@@ -90,6 +96,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 private const val PEDIDOS_RECENTES = 3
+private const val CHAVE_IMPORTAR = "importar"
 private val DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
 @Composable
@@ -103,6 +110,8 @@ fun ClientesScreen(vm: SalaoViewModel) {
     var abertoId by rememberSaveable { mutableStateOf<Long?>(null) }
     var expandidaId by rememberSaveable { mutableStateOf<Long?>(null) }
     val origens = remember { Origens() }
+    FotosQueFaltam(vm)
+    val importar = importacaoDeContatos(vm, clientes) { origens.de(CHAVE_IMPORTAR) }
 
     val porCliente = remember(pedidos) { pedidos.groupBy { it.clienteId } }
     val filtradas = remember(clientes, busca) {
@@ -130,7 +139,7 @@ fun ClientesScreen(vm: SalaoViewModel) {
             )
             if (filtradas.isEmpty()) {
                 if (clientes.isEmpty()) {
-                    Vazio("Suas clientes ficam aqui", "Cadastre a primeira para começar a agendar.", Desenho.CLIENTES, Modifier.entrada(cascata, 4))
+                    Vazio("Suas clientes ficam aqui", "Cadastre a primeira ou traga dos contatos do celular.", Desenho.CLIENTES, Modifier.entrada(cascata, 4))
                 } else {
                     Vazio("Nenhuma cliente encontrada", "Confira o nome ou o telefone digitado.", Desenho.CLIENTES)
                 }
@@ -140,6 +149,12 @@ fun ClientesScreen(vm: SalaoViewModel) {
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = FOLGA_DA_BARRA),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                item(key = CHAVE_IMPORTAR) {
+                    Botao(
+                        "Importar dos contatos", onClick = importar, estilo = EstiloBotao.SUAVE, icone = Icons.Rounded.Contacts,
+                        modifier = Modifier.origem(origens, CHAVE_IMPORTAR).fillMaxWidth(),
+                    )
+                }
                 itemsIndexed(filtradas, key = { _, c -> c.id }) { i, c ->
                     Box(Modifier.animateItem(fadeInSpec = cascata.surgir).entrada(cascata, i)) {
                         CartaoCliente(
@@ -204,7 +219,7 @@ private fun CartaoCliente(
         margem = 14.dp,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Avatar(c.nome)
+            Avatar(c.nome, foto = enderecoDaFoto(c.foto))
             Column(Modifier.weight(1f)) {
                 Text(c.nome, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
@@ -271,10 +286,16 @@ private fun LinhaPedido(p: PedidoResumo, origens: Origens, aoAbrir: () -> Unit) 
 private fun ClienteDialog(vm: SalaoViewModel, cliente: Cliente?, origem: () -> Rect?, aoFechar: () -> Unit) {
     var nome by rememberSaveable { mutableStateOf(cliente?.nome ?: "") }
     var telefone by rememberSaveable { mutableStateOf(cliente?.telefone ?: "") }
+    /** Null enquanto a pessoa não mexe na foto; vazio quando remove. */
+    var fotoNova by rememberSaveable { mutableStateOf<String?>(null) }
+    val foto = fotoNova ?: cliente?.foto
+    val galeria = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { escolhida ->
+        if (escolhida != null) vm.guardarFoto(escolhida.toString()) { fotoNova = it }
+    }
     Folha(
         titulo = if (cliente == null) "Nova cliente" else "Editar cliente",
         // A inicial aparece e muda enquanto o nome é digitado.
-        lateral = { Avatar(nome, tamanho = 52.dp) },
+        lateral = { Avatar(nome, tamanho = 64.dp, foto = enderecoDaFoto(foto)) },
         origem = origem,
         corOrigem = if (cliente == null) Blush else PainelAlto,
         aoFechar = aoFechar,
@@ -282,7 +303,7 @@ private fun ClienteDialog(vm: SalaoViewModel, cliente: Cliente?, origem: () -> R
             Botao(
                 "Salvar",
                 onClick = {
-                    if (cliente == null) vm.cadastrarCliente(nome, telefone, fechar) else vm.editarCliente(cliente.id, nome, telefone, fechar)
+                    if (cliente == null) vm.cadastrarCliente(nome, telefone, fotoNova, fechar) else vm.editarCliente(cliente.id, nome, telefone, fotoNova, fechar)
                 },
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -290,5 +311,15 @@ private fun ClienteDialog(vm: SalaoViewModel, cliente: Cliente?, origem: () -> R
     ) {
         Campo(nome, { nome = it }, "Nome completo", icone = Icons.Rounded.Person)
         Campo(telefone, { telefone = it }, "Telefone com DDD (WhatsApp)", KeyboardType.Phone, icone = Icons.Rounded.Phone)
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Botao(
+                if (foto.isNullOrEmpty()) "Escolher foto" else "Trocar foto",
+                onClick = { galeria.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                estilo = EstiloBotao.SUAVE, icone = Icons.Rounded.PhotoLibrary, modifier = Modifier.weight(1f),
+            )
+            if (!foto.isNullOrEmpty()) {
+                Botao("Remover foto", onClick = { fotoNova = "" }, estilo = EstiloBotao.TEXTO, corTexto = Vermelho, modifier = Modifier.weight(1f))
+            }
+        }
     }
 }

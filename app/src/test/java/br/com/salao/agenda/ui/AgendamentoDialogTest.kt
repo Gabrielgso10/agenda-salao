@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import br.com.salao.agenda.data.Agendamento
@@ -12,6 +13,7 @@ import br.com.salao.agenda.data.SalaoDatabase
 import br.com.salao.agenda.data.SalaoRepository
 import br.com.salao.agenda.ui.agenda.AgendamentoDialog
 import androidx.compose.ui.test.performTextReplacement
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.withTimeout
 import br.com.salao.agenda.ui.components.ComPalco
 import br.com.salao.agenda.ui.theme.TemaSalao
@@ -34,7 +36,10 @@ class AgendamentoDialogTest {
         .allowMainThreadQueries().build()
     private val repo = SalaoRepository(db)
 
-    @After fun fechar() = db.close()
+    private val vm by lazy { SalaoViewModel(repo) }
+
+    // Só encerra as consultas: fechar o banco com uma em andamento faria o teste seguinte falhar.
+    @After fun encerrar() = vm.viewModelScope.cancel()
 
     @Test fun rejeitaSeparadorDuplicadoEAceitaTecladoNumerico() {
         val dia = LocalDate.now().plusDays(1).toString()
@@ -43,7 +48,6 @@ class AgendamentoDialogTest {
             repo.agendar(cliente, "Corte", dia, "10:00", 60, 8000)
             repo.pedidos.first().single()
         }
-        val vm = SalaoViewModel(repo)
         var fechou = false
         compose.setContent {
             TemaSalao { ComPalco { AgendamentoDialog(vm, emptyList(), emptyList(), dia, pedido) { fechou = true } } }
@@ -75,7 +79,6 @@ class AgendamentoDialogTest {
             )
             repo.pedidos.first().single()
         }
-        val vm = SalaoViewModel(repo)
         compose.setContent { TemaSalao { ComPalco { AgendamentoDialog(vm, emptyList(), emptyList(), dia, pedido) {} } } }
         compose.onNodeWithText("10:00").assertExists()
         assertEquals("10:00:30", runBlocking { repo.pedidos.first().single().hora })

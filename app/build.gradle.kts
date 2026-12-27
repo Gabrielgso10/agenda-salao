@@ -16,8 +16,8 @@ android {
         applicationId = "br.com.salao.agenda"
         minSdk = 26
         targetSdk = 35
-        versionCode = 23
-        versionName = "0.6.3"
+        versionCode = 40
+        versionName = "0.8.0"
     }
 
     // A chave de assinatura fica fora do repositório. Procura keystore.properties na raiz do projeto
@@ -54,7 +54,13 @@ android {
         compose = true
         buildConfig = true
     }
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        // O Robolectric baixa o Android dos testes por conta própria, fora dos repositórios do Gradle.
+        unitTests.all {
+            it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
+        }
+    }
     // Esquemas exportados pelo Room, usados nos testes de migração (só no build de debug, nunca no release).
     sourceSets.getByName("debug").assets.srcDir("$projectDir/schemas")
     lint {

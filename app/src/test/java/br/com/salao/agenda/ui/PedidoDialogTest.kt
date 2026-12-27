@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import br.com.salao.agenda.data.SalaoDatabase
@@ -15,6 +16,7 @@ import br.com.salao.agenda.ui.pedido.PedidoDialog
 import br.com.salao.agenda.ui.components.ComPalco
 import br.com.salao.agenda.ui.theme.TemaSalao
 import java.time.LocalDate
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -33,7 +35,10 @@ class PedidoDialogTest {
         .allowMainThreadQueries().build()
     private val repo = SalaoRepository(db)
 
-    @After fun fechar() = db.close()
+    private val vm by lazy { SalaoViewModel(repo) }
+
+    // Só encerra as consultas: fechar o banco com uma em andamento faria o teste seguinte falhar.
+    @After fun encerrar() = vm.viewModelScope.cancel()
 
     @Test fun avisaQueDesfazerAEntradaRemoveOParcelamento() {
         val pedido = runBlocking {
@@ -44,7 +49,7 @@ class PedidoDialogTest {
             repo.registrarPagamento(id, 3000, "Dinheiro")
             repo.pedidos.first().single()
         }
-        compose.setContent { TemaSalao { ComPalco { PedidoDialog(SalaoViewModel(repo), pedido, aoEditar = null, aoFechar = {}) } } }
+        compose.setContent { TemaSalao { ComPalco { PedidoDialog(vm, pedido, aoEditar = null, aoFechar = {}) } } }
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Desfazer").fetchSemanticsNodes().size == 2 }
 
         // O mais recente vem primeiro: foi pago depois de parcelar, então o plano continua.
@@ -63,7 +68,6 @@ class PedidoDialogTest {
             repo.registrarPagamento(id, 3000, "Pix")
             repo.pedidos.first().single()
         }
-        val vm = SalaoViewModel(repo)
         compose.setContent { TemaSalao { ComPalco { PedidoDialog(vm, pedido, aoEditar = null, aoFechar = {}) } } }
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Desfazer").fetchSemanticsNodes().isNotEmpty() }
 

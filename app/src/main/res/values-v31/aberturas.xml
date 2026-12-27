@@ -1,0 +1,19 @@
+<resources>
+    <!-- Tela de abertura de cada tema de cores. As cores repetem o fundo da paleta (PaletaTest confere). -->
+    <style name="Abertura.EucaliptoEscuro"><item name="android:windowBackground">@color/abertura_eucalipto_escuro</item><item name="android:windowSplashScreenBackground">@color/abertura_eucalipto_escuro</item></style>
+    <style name="Abertura.EucaliptoClaro"><item name="android:windowBackground">@color/abertura_eucalipto_claro</item><item name="android:windowSplashScreenBackground">@color/abertura_eucalipto_claro</item></style>
+    <style name="Abertura.RoseEscuro"><item name="android:windowBackground">@color/abertura_rose_escuro</item><item name="android:windowSplashScreenBackground">@color/abertura_rose_escuro</item></style>
+    <style name="Abertura.RoseClaro"><item name="android:windowBackground">@color/abertura_rose_claro</item><item name="android:windowSplashScreenBackground">@color/abertura_rose_claro</item></style>
+    <style name="Abertura.OrquideaEscuro"><item name="android:windowBackground">@color/abertura_orquidea_escuro</item><item name="android:windowSplashScreenBackground">@color/abertura_orquidea_escuro</item></style>
+    <style name="Abertura.OrquideaClaro"><item name="android:windowBackground">@color/abertura_orquidea_claro</item><item name="android:windowSplashScreenBackground">@color/abertura_orquidea_claro</item></style>
+    <style name="Abertura.LavandaEscuro"><item name="android:windowBackground">@color/abertura_lavanda_escuro</item><item name="android:windowSplashScreenBackground">@color/abertura_lavanda_escuro</item></style>
+    <style name="Abertura.LavandaClaro"><item name="android:windowBackground">@color/abertura_lavanda_claro</item><item name="android:windowSplashScreenBackground">@color/abertura_lavanda_claro</item></style>
+    <style name="Abertura.OceanoEscuro"><item name="android:windowBackground">@color/abertura_oceano_escuro</item><item name="android:windowSplashScreenBackground">@color/abertura_oceano_escuro</item></style>
+    <style name="Abertura.OceanoClaro"><item name="android:windowBackground">@color/abertura_oceano_claro</item><item name="android:windowSplashScreenBackground">@color/abertura_oceano_claro</item></style>
+    <style name="Abertura.CoralEscuro"><item name="android:windowBackground">@color/abertura_coral_escuro</item><item name="android:windowSplashScreenBackground">@color/abertura_coral_escuro</item></style>
+    <style name="Abertura.CoralClaro"><item name="android:windowBackground">@color/abertura_coral_claro</item><item name="android:windowSplashScreenBackground">@color/abertura_coral_claro</item></style>
+    <style name="Abertura.DouradoEscuro"><item name="android:windowBackground">@color/abertura_dourado_escuro</item><item name="android:windowSplashScreenBackground">@color/abertura_dourado_escuro</item></style>
+    <style name="Abertura.DouradoClaro"><item name="android:windowBackground">@color/abertura_dourado_claro</item><item name="android:windowSplashScreenBackground">@color/abertura_dourado_claro</item></style>
+    <style name="Abertura.GrafiteEscuro"><item name="android:windowBackground">@color/abertura_grafite_escuro</item><item name="android:windowSplashScreenBackground">@color/abertura_grafite_escuro</item></style>
+    <style name="Abertura.GrafiteClaro"><item name="android:windowBackground">@color/abertura_grafite_claro</item><item name="android:windowSplashScreenBackground">@color/abertura_grafite_claro</item></style>
+</resources>

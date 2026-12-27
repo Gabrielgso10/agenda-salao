@@ -55,6 +55,7 @@ import br.com.salao.agenda.ui.theme.Blush
 import br.com.salao.agenda.ui.theme.Esmaltes
 import br.com.salao.agenda.ui.theme.Fundo
 import br.com.salao.agenda.ui.theme.Movimento
+import br.com.salao.agenda.ui.theme.SobreVerde
 import br.com.salao.agenda.ui.theme.Tinta
 import br.com.salao.agenda.ui.theme.Verde
 import kotlin.math.PI
@@ -158,7 +159,7 @@ fun Celebracao(titulo: String, detalhe: String, aoTerminar: () -> Unit) {
             ) {
                 Canvas(Modifier.size(132.dp).graphicsLayer { scaleX = fundo.value; scaleY = fundo.value }) {
                     drawCircle(Verde)
-                    visto(visto.value, Color(0xFF07301F))
+                    visto(visto.value, SobreVerde)
                 }
                 Spacer(Modifier.height(24.dp))
                 Column(
