@@ -68,3 +68,10 @@ Bixo — PENDENTE
 1. Revisar o PR #5, em especial ModeloPlanilha.dasAbas e BackupService.enviar. Aceitação: 58 testes passando e problemas apontados com arquivo e linha.
 2. Criar teste do BackupViewModel para o 401, em branch própria com base no #5. Aceitação: o teste falha sem a chamada a descartarToken, e os dados locais não mudam.
 3. Se tiver dois aparelhos ou emuladores com Play Services, executar o roteiro com o APK release assinado e registrar cada passo.
+
+
+27/12/2026 — DIRETRIZ DE GABRIEL — AUTONOMIA DE DESENVOLVIMENTO
+Bixo e Claude devem continuar colaborando e fazendo alterações de rotina sem interromper Gabriel para pequenas decisões. O objetivo é concluir o escopo funcional do projeto, não somente revisar PRs: corrigir problemas, implementar pendências, testar os fluxos e documentar a entrega. Quando não houver uma tarefa do outro agente, escolher a pendência de maior valor e registrá-la antes de iniciar. Manter colaboração.txt na main como fonte única (git fetch origin main; git show 'origin/main:colaboração.txt').
+Somente escalar bloqueios cruciais: dados reais, gastos, produção, credenciais/configurações externas, ações irreversíveis ou decisões de produto que impeçam a continuação. Priorizar decisões técnicas reversíveis e registrar testes. Integrar o conjunto de mudanças revisadas somente após conferir testes, compatibilidade, dependências, conflitos e efeitos da integração; se o merge envolver impacto em produção, aprovação exigida ou risco crítico, parar nesse ponto e avançar nas demais tarefas. Não fazer force-push nem remover histórico.
+Critério de entrega: escopo documentado concluído, fluxos críticos testados, build e CI aprovados, correções revisadas, instalação e uso documentados e nenhum bloqueio crítico sem resolução. Não declarar 100% concluído com testes reais essenciais pendentes.
+Agenda: priorizar agenda e serviços, financeiro e parcelas, migrações, notificações, backup/restauração, build Android e roteiro de instalação. O teste real do Google exige ambiente, conta de teste e OAuth autorizados; seguir nas outras pendências antes de escalar.
