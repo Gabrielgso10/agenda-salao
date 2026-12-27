@@ -282,7 +282,7 @@ private fun porExtenso(valores: List<Pair<String, Long>>) =
 @Composable
 private fun Indicador(titulo: String, valor: String, modifier: Modifier = Modifier) {
     Cartao(modifier, margem = 16.dp) {
-        Text(titulo, style = MaterialTheme.typography.labelMedium, color = TintaSuave, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(titulo, style = MaterialTheme.typography.labelMedium, color = TintaSuave, maxLines = 2, overflow = TextOverflow.Ellipsis)
         NumeroRolante(
             valor, Modifier.padding(top = 4.dp),
             style = if (valor.length > 12) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,

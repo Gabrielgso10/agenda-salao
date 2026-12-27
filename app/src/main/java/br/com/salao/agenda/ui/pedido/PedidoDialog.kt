@@ -113,6 +113,7 @@ fun corDaSituacao(p: PedidoResumo): Color = when {
 }
 
 /** Detalhe de um pedido. [aoEditar] nulo esconde o botão Editar (ex.: quando aberto pelo Financeiro). */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PedidoDialog(
     vm: SalaoViewModel,
@@ -151,7 +152,7 @@ fun PedidoDialog(
     ) { fechar ->
         fecharFolha[0] = fechar
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(
                     LocalDate.parse(p.data).format(FORMATO_DIA).replaceFirstChar { it.uppercase() },
                     style = MaterialTheme.typography.bodyLarge,
@@ -173,7 +174,7 @@ fun PedidoDialog(
                 if (p.valorCentavos == 0L) 1f else (p.recebido.toDouble() / p.valorCentavos).toFloat(),
                 Verde, Modifier.padding(top = 12.dp, bottom = 10.dp), altura = 10.dp,
             )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Recebido: ${Dinheiro.formatar(p.recebido)}", style = MaterialTheme.typography.labelMedium, color = Verde)
                 Text("Total: ${Dinheiro.formatar(p.valorCentavos)}", style = MaterialTheme.typography.labelMedium, color = TintaSuave)
             }

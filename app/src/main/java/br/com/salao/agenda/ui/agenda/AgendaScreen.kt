@@ -70,6 +70,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -378,12 +379,15 @@ private fun ResumoDoDia(doDia: List<PedidoResumo>) {
     )
     Cartao(Modifier.padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 6.dp), margem = 16.dp, cor = PainelAlto) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Canvas(Modifier.size(50.dp)) {
-                val traco = Stroke(7.dp.toPx(), cap = StrokeCap.Round)
-                val margem = traco.width / 2
-                val area = Size(size.width - traco.width, size.height - traco.width)
-                drawArc(Traco, 0f, 360f, false, Offset(margem, margem), area, style = traco)
-                if (fracao > 0.005f) drawArc(Verde, -90f, 360f * fracao, false, Offset(margem, margem), area, style = traco)
+            // Com letra grande, o espaço do anel fica para o texto.
+            if (LocalDensity.current.fontScale <= 1.3f) {
+                Canvas(Modifier.size(50.dp)) {
+                    val traco = Stroke(7.dp.toPx(), cap = StrokeCap.Round)
+                    val margem = traco.width / 2
+                    val area = Size(size.width - traco.width, size.height - traco.width)
+                    drawArc(Traco, 0f, 360f, false, Offset(margem, margem), area, style = traco)
+                    if (fracao > 0.005f) drawArc(Verde, -90f, 360f * fracao, false, Offset(margem, margem), area, style = traco)
+                }
             }
             Column(Modifier.weight(1f)) {
                 NumeroRolante(contagem(doDia.size), style = MaterialTheme.typography.titleMedium)
@@ -470,7 +474,9 @@ private fun LinhaDoTempo(doDia: List<PedidoResumo>, minutoAtual: Int?, lista: La
     }
 }
 
-private val COLUNA_HORA = 54.dp
+/** Acompanha o tamanho da letra escolhido no celular, para o horário nunca quebrar. */
+@Composable
+private fun colunaHora() = 54.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
 private val COLUNA_TRILHO = 22.dp
 
 @Composable
@@ -478,7 +484,7 @@ private fun LinhaAtendimento(linha: Linha.Atendimento, origens: Origens, aoAbrir
     val p = linha.p
     val cor = esmalteDoServico(p.servico)
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        Column(Modifier.width(COLUNA_HORA).padding(top = 16.dp)) {
+        Column(Modifier.width(colunaHora()).padding(top = 16.dp)) {
             Text(Horarios.horaParaEdicao(p.hora), style = MaterialTheme.typography.titleMedium, color = if (linha.passou) TintaSuave else Tinta)
             linha.inicio?.let {
                 Text(comoHora(it + p.duracaoMin), style = MaterialTheme.typography.labelMedium, color = TintaSuave)
@@ -504,7 +510,7 @@ private fun LinhaAtendimento(linha: Linha.Atendimento, origens: Origens, aoAbrir
                     Text("${p.servico} · ${p.duracaoMin} min", style = MaterialTheme.typography.bodyMedium, color = TintaSuave, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Row(Modifier.fillMaxWidth().padding(top = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         if (p.quitado) Etiqueta("Pago", Verde) else Etiqueta("Falta ${Dinheiro.formatar(p.saldo)}", Ambar)
-                        Text(p.codigo, style = MaterialTheme.typography.labelSmall, color = TintaSuave)
+                        Text(p.codigo, style = MaterialTheme.typography.labelSmall, color = TintaSuave, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -523,7 +529,7 @@ private fun comoDuracao(min: Int): String = when {
 @Composable
 private fun LinhaLivre(minutos: Int) {
     Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) {
-        Spacer(Modifier.width(COLUNA_HORA))
+        Spacer(Modifier.width(colunaHora()))
         Canvas(Modifier.width(COLUNA_TRILHO).fillMaxHeight()) {
             val x = 6.dp.toPx()
             drawLine(Traco, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 5.dp.toPx())))
@@ -539,7 +545,7 @@ private fun LinhaAgora(minuto: Int) {
         Modifier.fillMaxWidth().height(30.dp).clearAndSetSemantics { contentDescription = "Agora, ${comoHora(minuto)}" },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(comoHora(minuto), Modifier.width(COLUNA_HORA), style = MaterialTheme.typography.labelLarge, color = Blush)
+        Text(comoHora(minuto), Modifier.width(colunaHora()), style = MaterialTheme.typography.labelLarge, color = Blush)
         Canvas(Modifier.weight(1f).fillMaxHeight()) {
             val c = Offset(6.dp.toPx(), size.height / 2)
             drawLine(Blush, c, Offset(size.width, c.y), 2.dp.toPx(), StrokeCap.Round)

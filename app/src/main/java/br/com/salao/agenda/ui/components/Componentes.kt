@@ -48,9 +48,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
@@ -61,6 +63,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -77,6 +80,7 @@ import br.com.salao.agenda.ui.theme.Traco
 import br.com.salao.agenda.ui.theme.Vermelho
 import br.com.salao.agenda.ui.theme.encolhe
 import br.com.salao.agenda.ui.theme.esmalteDe
+import kotlin.math.roundToInt
 
 @Composable
 fun Campo(
@@ -261,7 +265,7 @@ fun Ficha(texto: String, selecionada: Boolean, onClick: () -> Unit, modifier: Mo
  */
 @Composable
 fun NumeroRolante(texto: String, modifier: Modifier = Modifier, style: TextStyle = LocalTextStyle.current, cor: Color = LocalContentColor.current) {
-    Row(modifier.clearAndSetSemantics { this.text = AnnotatedString(texto) }) {
+    Row(modifier.clearAndSetSemantics { this.text = AnnotatedString(texto) }.cabeNaLargura()) {
         // Só o trecho com algarismos se move; "R$" e palavras ficam parados.
         val inicio = texto.indexOfFirst { it.isDigit() }
         val fim = texto.indexOfLast { it.isDigit() } + 1
@@ -290,6 +294,20 @@ fun NumeroRolante(texto: String, modifier: Modifier = Modifier, style: TextStyle
     }
 }
 
+/** Se o conteúdo for mais largo que o espaço, encolhe por igual. Um valor em reais nunca pode aparecer cortado. */
+private fun Modifier.cabeNaLargura() = layout { medivel, limites ->
+    val item = medivel.measure(limites.copy(minWidth = 0, maxWidth = Constraints.Infinity))
+    val escala = if (limites.hasBoundedWidth && item.width > limites.maxWidth) limites.maxWidth / item.width.toFloat() else 1f
+    val largura = (item.width * escala).roundToInt().coerceAtLeast(limites.minWidth)
+    layout(largura, item.height) {
+        item.placeWithLayer(0, 0) {
+            transformOrigin = TransformOrigin(0f, 0.5f)
+            scaleX = escala
+            scaleY = escala
+        }
+    }
+}
+
 /** Barra fina que cresce até [fracao]. */
 @Composable
 fun BarraProgresso(fracao: Float, cor: Color, modifier: Modifier = Modifier, altura: Dp = 8.dp, trilho: Color = Traco) {
@@ -314,7 +332,7 @@ fun TituloSecao(texto: String, modifier: Modifier = Modifier) {
 @Composable
 fun Vazio(titulo: String, texto: String, desenho: Desenho, modifier: Modifier = Modifier) {
     Column(
-        modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 24.dp),
+        modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {

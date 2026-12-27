@@ -216,7 +216,7 @@ private fun CartaoCliente(
                             else -> "${pedidos.size} pedidos"
                         },
                     ).filter { it.isNotBlank() }.joinToString(" · "),
-                    style = MaterialTheme.typography.bodyMedium, color = TintaSuave, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodyMedium, color = TintaSuave, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
             Icon(Icons.Rounded.ExpandMore, contentDescription = null, tint = TintaSuave, modifier = Modifier.graphicsLayer { rotationZ = giro })
