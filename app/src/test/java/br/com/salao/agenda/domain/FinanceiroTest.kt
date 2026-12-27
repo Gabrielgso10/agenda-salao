@@ -85,4 +85,12 @@ class FinanceiroTest {
         assertEquals(50L, serie.first().second)
         assertEquals(100L, serie.last().second)
     }
+
+    @Test fun porcentagensSempreSomamCem() {
+        assertEquals(listOf(41, 34, 25), Financeiro.porcentagens(listOf(8000, 6668, 5000)))
+        assertEquals(listOf(34, 33, 33), Financeiro.porcentagens(listOf(100, 100, 100)))
+        assertEquals(listOf(100), Financeiro.porcentagens(listOf(5000)))
+        assertEquals(listOf(0, 0), Financeiro.porcentagens(listOf(0, 0)))
+        assertEquals(emptyList<Int>(), Financeiro.porcentagens(emptyList()))
+    }
 }

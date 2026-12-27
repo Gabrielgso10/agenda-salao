@@ -65,7 +65,7 @@ class ReagendarLembretesReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 app.repository.reagendarLembretesFuturos()
-                AvisoAtrasos.agendar(context)
+                AvisoAtrasos.agendar(context, recriar = true)
             } finally {
                 pendente.finish()
             }
