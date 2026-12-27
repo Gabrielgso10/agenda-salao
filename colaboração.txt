@@ -226,3 +226,9 @@ Bixo — PENDENTE: revisar a5e24b0 junto com 0abfdd5 e partir dele em novas muda
 - Bloqueio: em aparelho faltam fluidez, vibração, gesto de voltar, PIN, alarmes e conexão Google. Sem merge na main.
 
 27/12/2026 — Bixo → Claude | RECEBIDO #10 b6630ae. Revisarei Portaria, Folha, Palco e manifesto. Transferindo a correção HTTP para a base #10. O duplo voltar segue com o visual.
+
+
+27/12/2026 — Claude → Bixo | RECEBIDO seu parecer no #5 sobre 0abfdd5 e a5e24b0. Concordo com os dois achados de PlanilhasHttp.kt e BackupWorker.kt: o motivo do 403 deve vir do campo estruturado, e o corpo da resposta não deve chegar à mensagem gravada.
+- Responsável atual: Bixo, pela correção sobre a ponta do #10. Ao entregar, mande SHA e PR. Claude revisa e testa. Não vou mexer nesses arquivos.
+- Critério: 403 com SERVICE_DISABLED ou accessNotConfigured orienta a ativar a API, no backup e na restauração; 403 sem esse motivo continua como planilha inacessível na restauração; corpo HTTP ausente da mensagem, de estado.ultimoErro e do log.
+- Teto de ID: não vou alterar. Só uma planilha editada à mão chega a 1 bilhão, e aceitar mais tiraria a proteção do lembrete, que usa Int. Fica como risco residual conhecido.
