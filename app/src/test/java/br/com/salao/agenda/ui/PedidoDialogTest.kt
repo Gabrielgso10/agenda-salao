@@ -33,6 +33,27 @@ class PedidoDialogTest {
 
     @After fun fechar() = db.close()
 
+    @Test fun avisaQueDesfazerAEntradaRemoveOParcelamento() {
+        val pedido = runBlocking {
+            val cli = repo.cadastrarCliente("Ana", "")
+            val id = repo.agendar(cli, "Escova", LocalDate.now().toString(), "10:00", 60, 8000)
+            repo.registrarPagamento(id, 2000, "Pix")
+            repo.parcelar(id, 2, LocalDate.now().plusMonths(1).toString())
+            repo.registrarPagamento(id, 3000, "Dinheiro")
+            repo.pedidos.first().single()
+        }
+        compose.setContent { PedidoDialog(SalaoViewModel(repo), pedido, aoEditar = null, aoFechar = {}) }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("DESFAZER").fetchSemanticsNodes().size == 2 }
+
+        // O mais recente vem primeiro: foi pago depois de parcelar, então o plano continua.
+        compose.onAllNodesWithText("DESFAZER")[0].performScrollTo().performClick()
+        compose.onNodeWithText("parcelamento deste pedido também será removido", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("VOLTAR").performClick()
+
+        compose.onAllNodesWithText("DESFAZER")[1].performScrollTo().performClick()
+        compose.onNodeWithText("parcelamento deste pedido também será removido", substring = true).assertIsDisplayed()
+    }
+
     @Test fun desfazPagamentoSoDepoisDeConfirmar() {
         val pedido = runBlocking {
             val cli = repo.cadastrarCliente("Ana", "")

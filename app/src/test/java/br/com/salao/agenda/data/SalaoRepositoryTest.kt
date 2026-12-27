@@ -86,6 +86,17 @@ class SalaoRepositoryTest {
         assertTrue(repo.parcelas.first().isEmpty()) // não somariam mais o saldo
     }
 
+    @Test fun desfazerEntradaRemoveOParcelamentoMesmoComParcelaJaPaga() = runTest {
+        val cli = repo.cadastrarCliente("Ana", "")
+        val pedido = repo.agendar(cli, "Escova", dia, "10:00", 60, 8000)
+        val entrada = repo.registrarPagamento(pedido, 2000, "Pix")
+        repo.parcelar(pedido, 2, "2027-01-18")
+        repo.registrarPagamento(pedido, 3000, "Pix")
+        repo.desfazerPagamento(entrada)
+        assertTrue(repo.parcelas.first().isEmpty())
+        assertEquals(5000L, repo.pedidos.first().single().saldo)
+    }
+
     @Test fun pedidoCanceladoNaoRecebeNemApareceComoPago() = runTest {
         val cli = repo.cadastrarCliente("Ana", "")
         val pedido = repo.agendar(cli, "Escova", dia, "10:00", 60, 8000)
