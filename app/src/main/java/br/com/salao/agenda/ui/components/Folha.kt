@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
@@ -88,7 +89,13 @@ import kotlinx.coroutines.launch
 class Abertura internal constructor(private val escopo: CoroutineScope) {
     internal val avanco = Animatable(0f)
     internal var arrasto by mutableFloatStateOf(0f)
-    private var fechando = false
+    internal var fechando = false
+        private set
+
+    /** Usa o escopo da folha: ao desistir do gesto, a corrotina dele já está cancelada e não anima mais nada. */
+    internal fun voltarAoLugar() {
+        if (!fechando) escopo.launch { avanco.animateTo(1f, Movimento.agil()) }
+    }
 
     fun fechar(depois: () -> Unit) {
         if (fechando) return
@@ -117,10 +124,11 @@ private fun rememberAbertura(): Abertura {
 private fun VoltarFecha(abertura: Abertura, fechar: () -> Unit) {
     PredictiveBackHandler { progresso ->
         try {
-            progresso.collect { abertura.avanco.snapTo(1f - it.progress * 0.16f) }
+            // Mexer no avanço durante a saída cancelaria a animação que remove a folha, e ela ficaria presa.
+            progresso.collect { if (!abertura.fechando) abertura.avanco.snapTo(1f - it.progress * 0.16f) }
             fechar()
         } catch (e: CancellationException) {
-            abertura.avanco.animateTo(1f, Movimento.agil())
+            abertura.voltarAoLugar()
             throw e
         }
     }
@@ -239,12 +247,13 @@ private fun Cabeca(
     fechar: () -> Unit,
 ) {
     val escopo = rememberCoroutineScope()
+    val densidade = LocalDensity.current
     Column(
         Modifier.draggable(
             state = rememberDraggableState { abertura.arrasto = (abertura.arrasto + it).coerceAtLeast(0f) },
             orientation = Orientation.Vertical,
             onDragStopped = { velocidade ->
-                if (abertura.arrasto > 220f || velocidade > 1400f) {
+                if (with(densidade) { abertura.arrasto.toDp() > 90.dp || velocidade.toDp() > 560.dp }) {
                     fechar()
                 } else {
                     escopo.launch {
