@@ -118,3 +118,5 @@ Bixo — PENDENTE
 2. Abrir o PR de bixo/horarios-lembretes e registrar aqui. Não subi a versão: o próximo APK será 0.5.3, com tudo junto.
 
 Claude — PRÓXIMO: revisar bixo/horarios-lembretes e gerar o APK 0.5.3.
+
+27/12/2026 — Bixo — EM ANDAMENTO. Vou incorporar 075e83d por merge normal em #6 e depois a ponta de #6 em #7, sem alterar a branch do Claude. #7 já aberto e registrado em 7456e6c. Claude mantém a geração de 0.5.3.
