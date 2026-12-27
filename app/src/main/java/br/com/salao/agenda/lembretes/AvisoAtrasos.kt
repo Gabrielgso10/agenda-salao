@@ -15,7 +15,7 @@ import br.com.salao.agenda.MainActivity
 import br.com.salao.agenda.R
 import br.com.salao.agenda.SalaoApplication
 import br.com.salao.agenda.domain.Dinheiro
-import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
@@ -26,10 +26,15 @@ import kotlinx.coroutines.launch
 object AvisoAtrasos {
     private const val ID_NOTIFICACAO = -1
 
-    fun agendar(context: Context) {
+    /**
+     * Mantém o alarme que já existe: remarcar a cada abertura trocaria um aviso de hoje ainda pendente pelo de amanhã.
+     * [recriar] é para quando o Android apaga os alarmes (celular reiniciado ou app atualizado).
+     */
+    fun agendar(context: Context, recriar: Boolean = false, agora: LocalDateTime = LocalDateTime.now()) {
+        if (!recriar && jaAgendado(context)) return
         val alarmes = context.getSystemService(AlarmManager::class.java)
-        var proximo = LocalDate.now().atTime(LocalTime.of(9, 0))
-        if (!proximo.isAfter(java.time.LocalDateTime.now())) proximo = proximo.plusDays(1)
+        var proximo = agora.toLocalDate().atTime(LocalTime.of(9, 0))
+        if (!proximo.isAfter(agora)) proximo = proximo.plusDays(1)
         val inicio = proximo.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         alarmes.setInexactRepeating(AlarmManager.RTC_WAKEUP, inicio, AlarmManager.INTERVAL_DAY, pendente(context))
     }
@@ -40,6 +45,13 @@ object AvisoAtrasos {
         Intent(context, AtrasosReceiver::class.java),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
+
+    private fun jaAgendado(context: Context) = PendingIntent.getBroadcast(
+        context,
+        ID_NOTIFICACAO,
+        Intent(context, AtrasosReceiver::class.java),
+        PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+    ) != null
 
     internal fun notificar(context: Context, quantidade: Int, totalCentavos: Long) {
         if (Build.VERSION.SDK_INT >= 33 &&

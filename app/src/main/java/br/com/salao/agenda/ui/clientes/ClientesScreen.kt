@@ -83,7 +83,7 @@ fun ClientesScreen(vm: SalaoViewModel) {
                     Cartao {
                         Text(c.nome, fontWeight = FontWeight.Bold)
                         if (c.telefone.isNotBlank()) Text(c.telefone)
-                        Text("${seus.size} pedido(s)")
+                        Text(if (seus.isEmpty()) "Nenhum pedido" else "${seus.size} pedido(s) · toque em um para abrir")
                         val expandida = c.id in expandidas
                         (if (expandida) seus else seus.take(PEDIDOS_RECENTES)).forEach { p ->
                             Text(
