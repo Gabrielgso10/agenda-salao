@@ -169,16 +169,23 @@ private fun EscolherContatos(vm: SalaoViewModel, clientes: List<Cliente>, origem
         }
     }
     val contatos = (leitura as? Leitura.Pronta)?.contatos.orEmpty()
-    val telefonesClientes = remember(clientes) { clientes.mapNotNull { Telefone.ler(it.telefone) } }
+    val comTelefone = remember(clientes) { clientes.mapNotNull { c -> Telefone.ler(c.telefone)?.let { c.nome to it } } }
+    val telefonesClientes = remember(comTelefone) { comTelefone.map { it.second } }
     val nomesClientes = remember(clientes) { clientes.map { it.nome.semAcentos() }.toSet() }
     val dddSugerido = remember(contatos, telefonesClientes) {
         AgendaDoCelular.dddMaisComum(telefonesClientes + contatos.flatMap { it.telefones })
     }
     var dddDigitado by rememberSaveable { mutableStateOf<String?>(null) }
     val ddd = dddDigitado ?: dddSugerido
-    val cadastradas = remember(contatos, telefonesClientes, ddd) {
-        val chaves = telefonesClientes.map { it.chave(ddd) }.toSet()
-        contatos.filter { c -> c.telefones.any { it.chave(ddd) in chaves } }.map { it.id }.toSet()
+    /** Contato cujo telefone já está no cadastro e o nome da cliente que o usa; o mesmo nome tem preferência. */
+    val cadastradas = remember(contatos, comTelefone, ddd) {
+        val donas = comTelefone.groupBy({ it.second.chave(ddd) }, { it.first })
+        buildMap {
+            contatos.forEach { c ->
+                val nomes = c.telefones.flatMap { donas[it.chave(ddd)].orEmpty() }
+                if (nomes.isNotEmpty()) put(c.id, nomes.firstOrNull { it.semAcentos() == c.nome.semAcentos() } ?: nomes.first())
+            }
+        }
     }
 
     var busca by rememberSaveable { mutableStateOf("") }
@@ -219,7 +226,7 @@ private fun EscolherContatos(vm: SalaoViewModel, clientes: List<Cliente>, origem
                 Botao(
                     when {
                         livres.isEmpty() && visiveis.isEmpty() -> "Nenhum contato para importar"
-                        livres.isEmpty() -> "Todos já estão cadastrados"
+                        livres.isEmpty() -> "Nenhum contato novo"
                         livres.size == 1 -> "Importar 1 contato"
                         busca.isBlank() -> "Importar todos os ${livres.size} contatos"
                         else -> "Importar os ${livres.size} encontrados"
@@ -286,7 +293,7 @@ private fun EscolherContatos(vm: SalaoViewModel, clientes: List<Cliente>, origem
                             c,
                             ddd = ddd,
                             telefoneEscolhido = marcados[c.id],
-                            cadastrada = c.id in cadastradas,
+                            cadastradaComo = cadastradas[c.id],
                             nomeRepetido = c.nome.semAcentos() in nomesClientes,
                             aoAlternar = { marcados = if (c.id in marcados) marcados - c.id else marcados + (c.id to 0) },
                             aoEscolherTelefone = { marcados = marcados + (c.id to it) },
@@ -363,12 +370,13 @@ private fun LinhaDeContato(
     c: Contato,
     ddd: String,
     telefoneEscolhido: Int?,
-    cadastrada: Boolean,
+    cadastradaComo: String?,
     nomeRepetido: Boolean,
     aoAlternar: () -> Unit,
     aoEscolherTelefone: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val cadastrada = cadastradaComo != null
     val marcado = telefoneEscolhido != null && !cadastrada
     val interacao = remember { MutableInteractionSource() }
     val fundo by animateColorAsState(if (marcado) PainelTopo else if (cadastrada) Painel else PainelAlto, label = "contato")
@@ -401,7 +409,19 @@ private fun LinhaDeContato(
                 if (nomeRepetido && !cadastrada) {
                     Text("Já existe uma cliente com esse nome", style = MaterialTheme.typography.bodySmall, color = TintaSuave)
                 }
-                if (cadastrada) Etiqueta("Já cadastrada", Verde, Modifier.padding(top = 4.dp))
+                if (cadastradaComo != null) {
+                    val mesmaPessoa = cadastradaComo.semAcentos() == c.nome.semAcentos()
+                    Etiqueta(
+                        if (mesmaPessoa) "Já cadastrada" else "Telefone já cadastrado para $cadastradaComo",
+                        Verde, Modifier.padding(top = 4.dp),
+                    )
+                    if (!mesmaPessoa) {
+                        Text(
+                            "Se for outra pessoa, cadastre em Nova cliente",
+                            style = MaterialTheme.typography.bodySmall, color = TintaSuave, modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                }
             }
             if (!cadastrada) Marca(marcado)
         }

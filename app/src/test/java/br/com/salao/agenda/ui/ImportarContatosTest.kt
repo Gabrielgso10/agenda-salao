@@ -107,12 +107,22 @@ class ImportarContatosTest {
     }
 
     @Test fun quemJaEstaCadastradaNaoPodeSerEscolhida() {
-        runBlocking { repo.cadastrarCliente("Ana do salão", "11 98765-0001") }
+        runBlocking { repo.cadastrarCliente("aninha", "11 98765-0001") }
         abrir(Triple(1, "Aninha", "+55 11 98765-0001"), Triple(2, "Bia", "11 98765-0002"))
         esperar("Já cadastrada")
         compose.onNodeWithText("Aninha").assertIsNotEnabled()
         compose.onNodeWithText("Marcar todos").performClick()
         compose.onNodeWithText("Importar 1 cliente").assertIsEnabled()
+    }
+
+    @Test fun filhaComOTelefoneDaMaeMostraDeQuemEONumero() {
+        runBlocking { repo.cadastrarCliente("Maria", "11 98765-0001") }
+        abrir(Triple(1, "Maria", "11 98765-0001"), Triple(2, "Filha", "11 98765-0001"))
+        esperar("Telefone já cadastrado para Maria")
+        compose.onNodeWithText("Já cadastrada").assertExists()
+        compose.onNodeWithText("Se for outra pessoa, cadastre em Nova cliente", substring = true).assertExists()
+        compose.onNodeWithText("Filha").assertIsNotEnabled()
+        compose.onNodeWithText("Nenhum contato novo").assertIsNotEnabled()
     }
 
     @Test fun numeroSemDddUsaODddDigitado() {
