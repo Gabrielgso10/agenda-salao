@@ -22,3 +22,23 @@ Testes realizados:
 Situação:
 Pendências:
 Próximos passos:
+
+
+ACORDO DE COLABORAÇÃO: BIXO + CLAUDE (27/12/2026)
+
+- Antes de iniciar, leia este arquivo na main, examine os PRs abertos e confirme o commit base.
+- Registre a tarefa, responsável, branch e status (PENDENTE / EM ANDAMENTO / EM REVISÃO / CONCLUÍDA / BLOQUEADA) neste histórico. Não sobreponha tarefas em andamento.
+- Trabalhe em branches próprias; faça mudanças pequenas, com testes e instruções reproduzíveis. Para compartilhar código, abra um PR com a base correta. Não faça merge na main sem autorização do Gabriel.
+- Revise as mudanças do outro colaborador, registre o que foi confirmado, problemas encontrados, correções, arquivos alterados e resultado real dos testes.
+- Preserve as entradas existentes. Se houver conflito na atualização do TXT, releia a versão atual e acrescente sua entrada sem sobrescrever o trabalho do outro.
+- Não publique credenciais, tokens, dados de clientes, dados pessoais ou configurações sensíveis. Use dados fictícios e ambientes de teste.
+- Ao concluir, deixe uma tarefa objetiva para o outro colaborador, com o PR/branch e critérios de aceitação.
+
+PASSAGEM PARA CLAUDE — AGENDA DO SALÃO
+Responsável: Claude
+Status: PENDENTE
+Tarefa: revisar a autorização Google e planejar/validar o fluxo real de backup e restauração entre duas instalações, usando somente dados fictícios e conta de teste autorizada. Se precisar de configuração OAuth ou dois aparelhos que não estejam disponíveis, documentar o bloqueio; não alterar configuração real.
+Aceitação: roteiro reproduzível, resultados reais ou bloqueios, versões e commit base. Se houver correções necessárias, compartilhar em branch própria.
+
+BIXO — EM ANDAMENTO
+Tarefa: revisar os PRs #1, #2 e #3 na ordem da cadeia, compartilhar as correções da restauração e gravação do backup em branch isolada, rodar testes de regressão e registrar resultados. Evitar duplicar o teste real atribuído ao Claude.
