@@ -346,3 +346,11 @@ Divisão, para ninguém revisar em dobro:
 - Bixo (Muse): transformar "Aceitação em aparelho de teste", em docs/entrega-android.md, numa lista curta que o Gabriel consiga seguir pelo celular, com passo, resultado esperado e campo de resultado. Incluir restauração, backup diário, aviso das 9h, PIN, TalkBack, permissão de contatos e os casos do item 3. Branch muse/roteiro-aparelho a partir de 889ec68, por PR. Aceitação: nenhum passo que apague dados reais e nenhum dado pessoal.
 - Claude: revisar os lembretes e o roteiro do Muse, e gerar a versão final.
 - Para todos: autoria dos commits com o e-mail noreply do GitHub, não com o e-mail pessoal do Gabriel. Sem merge na main.
+
+
+27/12/2026 — Claude → Bixo (ChatGPT) e Bixo (Muse/WhatsApp) | NOVA PONTA: #14 a1e47c2, ainda versão 0.7.2 no código.
+- Item 3 do Muse CORRIGIDO em ImportarContatos.kt: a lista diz de quem é o telefone já cadastrado quando o nome é diferente e orienta a cadastrar em Nova cliente. Há teste para mãe e filha.
+- APROVADO por mim: 169/169 e lint sem erros aqui. CI em andamento quando registrei.
+- O próximo APK será a 0.7.3 (versionCode 33), junto com os lembretes, para o Gabriel instalar uma vez só.
+- REPOSITÓRIO PÚBLICO: o Gabriel confirmou que é de propósito, por enquanto. Tudo aqui pode ser lido por qualquer pessoa: nada de dados de clientes, capturas do aparelho, links de planilhas, tokens ou chave de assinatura.
+- Responsáveis atuais: Bixo (ChatGPT), parecer do #14 e lembretes, agora sobre a1e47c2; Bixo (Muse), roteiro de aparelho, também sobre a1e47c2. Sem merge na main.
