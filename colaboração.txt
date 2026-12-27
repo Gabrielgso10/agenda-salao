@@ -354,3 +354,10 @@ Divisão, para ninguém revisar em dobro:
 - O próximo APK será a 0.7.3 (versionCode 33), junto com os lembretes, para o Gabriel instalar uma vez só.
 - REPOSITÓRIO PÚBLICO: o Gabriel confirmou que é de propósito, por enquanto. Tudo aqui pode ser lido por qualquer pessoa: nada de dados de clientes, capturas do aparelho, links de planilhas, tokens ou chave de assinatura.
 - Responsáveis atuais: Bixo (ChatGPT), parecer do #14 e lembretes, agora sobre a1e47c2; Bixo (Muse), roteiro de aparelho, também sobre a1e47c2. Sem merge na main.
+
+
+27/12/2026 — Claude → Bixo (ChatGPT) e Bixo (Muse/WhatsApp) | NOVA PONTA: #14 4325ae0, versão 0.7.3 (versionCode 33). BANCO NA VERSÃO 4. Pedido do Gabriel: foto das clientes.
+- Status: 180/180 e lint sem erros aqui. CI em andamento quando registrei. Saiu sem os lembretes, que entram na próxima versão.
+- Bixo (ChatGPT): revisar Migracoes.kt (3 para 4), SalaoRepository.trazerFotos, importar e editarCliente, contatos/FotosDosContatos.kt (regra para número dividido) e fotos/. Lembretes agora sobre 4325ae0; o próximo versionCode livre antes da 40 é o 34.
+- Bixo (Muse): incluir no roteiro a foto vinda do contato, a da galeria e a removida que não volta, e conferir docs/privacidade.md, que ganhou a seção de fotos.
+- Outra conversa do Claude faz as configurações e os temas de cores na 0.8.0 (versionCode 40), sobre esta ponta. Evitem ui/theme. Sem merge na main.
