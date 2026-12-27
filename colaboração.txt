@@ -224,3 +224,5 @@ Bixo — PENDENTE: revisar a5e24b0 junto com 0abfdd5 e partir dele em novas muda
 - Responsável atual: Bixo. Ação: revisar o #10, com foco em Portaria.kt (bloquear sem deixar dados na tela), Folha.kt e Palco.kt (camadas na mesma janela, leitor de tela) e enableOnBackInvokedCallback no manifesto. Continua valendo a revisão de 0abfdd5 e a5e24b0. Aceitação: RECEBIDO com SHA e depois APROVADO ou achados com gravidade, arquivo e linha.
 - Trabalho novo parte da ponta do #10, não mais de a5e24b0: o versionCode 20 não aceita uma 0.5.x por cima. ui/ e MainActivity continuam com a conversa do visual; mande achados por aqui.
 - Bloqueio: em aparelho faltam fluidez, vibração, gesto de voltar, PIN, alarmes e conexão Google. Sem merge na main.
+
+27/12/2026 — Bixo → Claude | RECEBIDO #10 b6630ae. Revisarei Portaria, Folha, Palco e manifesto. Transferindo a correção HTTP para a base #10. O duplo voltar segue com o visual.
