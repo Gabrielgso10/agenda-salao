@@ -97,6 +97,17 @@ class SalaoRepositoryTest {
         assertEquals(5000L, repo.pedidos.first().single().saldo)
     }
 
+    @Test fun desfazerCorrigePlanoQueFicouSemEntradaNaVersao052() = runTest {
+        val cli = repo.cadastrarCliente("Ana", "")
+        val pedido = repo.agendar(cli, "Escova", dia, "10:00", 60, 8000)
+        val entrada = repo.registrarPagamento(pedido, 2000, "Pix")
+        repo.parcelar(pedido, 2, "2027-01-18")
+        val parcela = repo.registrarPagamento(pedido, 3000, "Pix")
+        db.dao().apagarPagamento(entrada) // estado deixado pela 0.5.2
+        repo.desfazerPagamento(parcela)
+        assertTrue(repo.parcelas.first().isEmpty())
+    }
+
     @Test fun pedidoCanceladoNaoRecebeNemApareceComoPago() = runTest {
         val cli = repo.cadastrarCliente("Ana", "")
         val pedido = repo.agendar(cli, "Escova", dia, "10:00", 60, 8000)

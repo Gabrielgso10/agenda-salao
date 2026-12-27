@@ -4,7 +4,11 @@ import br.com.salao.agenda.data.DadosBackup
 import br.com.salao.agenda.data.StatusAgendamento
 import br.com.salao.agenda.domain.RegraNegocioException
 
-/** Confere vínculos e saldos antes de entrar na transação que substitui a agenda. */
+/**
+ * Confere vínculos e saldos antes de entrar na transação que substitui a agenda.
+ * Só recusa o que o app nunca grava. Horários sobrepostos ou que passam da meia-noite são aceitos,
+ * porque a versão 0.1 permitia: recusar deixaria um backup legítimo sem restauração.
+ */
 internal fun DadosBackup.validarIntegridade() {
     val idsClientes = clientes.map { it.id }.toSet()
     val idsServicos = servicos.map { it.id }.toSet()
@@ -38,19 +42,12 @@ internal fun DadosBackup.validarIntegridade() {
         recebidos[id] = recebido + pagamento.valorCentavos
     }
 
-    val pagamentosPorPedido = pagamentos.groupBy { it.agendamentoId }
     for ((id, plano) in parcelas.groupBy { it.agendamentoId }) {
         val pedido = pedidos[id] ?: throw RegraNegocioException("Parcelas: pedido $id ausente.")
         val entrada = plano.first().recebidoAntes
         fun invalido(): Nothing = throw RegraNegocioException("Parcelas: confira o plano do pedido $id.")
         if (pedido.status == StatusAgendamento.CANCELADO || entrada > (recebidos[id] ?: 0L)) invalido()
-        // O estorno depende de a entrada corresponder a pagamentos inteiros em ordem de lançamento.
-        var acumulado = 0L
-        for (pagamento in pagamentosPorPedido[id].orEmpty().sortedBy { it.id }) {
-            if (acumulado >= entrada) break
-            acumulado += pagamento.valorCentavos
-        }
-        if (acumulado != entrada) invalido()
+        // A entrada pode não bater com pagamentos inteiros: a 0.5.2 mantinha o plano ao desfazer a entrada.
         var saldo = pedido.valorCentavos - entrada
         plano.sortedBy { it.numero }.forEachIndexed { indice, parcela ->
             if (parcela.numero != indice + 1 || parcela.recebidoAntes != entrada || parcela.valorCentavos > saldo) invalido()

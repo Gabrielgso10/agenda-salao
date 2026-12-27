@@ -61,12 +61,15 @@ object Financeiro {
     }
 
     /**
-     * O pagamento já existia quando o pedido foi parcelado? Soma os pagamentos na ordem em que foram lançados (id):
-     * os que cabem em recebidoAntes são os anteriores ao parcelamento.
+     * O parcelamento foi calculado com este pagamento? Soma os pagamentos na ordem em que foram lançados (id):
+     * os que cabem em recebidoAntes são os anteriores ao parcelamento. Também vale quando, sem ele, o recebido
+     * ficaria menor que a entrada do plano, o que a 0.5.2 podia deixar acontecer.
      */
     fun anteriorAoParcelamento(pagamento: Pagamento, pagamentosDoPedido: List<Pagamento>, parcelasDoPedido: List<Parcela>): Boolean {
         val recebidoAntes = parcelasDoPedido.firstOrNull()?.recebidoAntes ?: return false
-        return pagamentosDoPedido.filter { it.id <= pagamento.id }.sumOf { it.valorCentavos } <= recebidoAntes
+        val ateEste = pagamentosDoPedido.filter { it.id <= pagamento.id }.sumOf { it.valorCentavos }
+        val semEste = pagamentosDoPedido.sumOf { it.valorCentavos } - pagamento.valorCentavos
+        return ateEste <= recebidoAntes || semEste < recebidoAntes
     }
 
     /** Parcelas vencidas e não pagas de todos os pedidos ativos, as mais antigas primeiro. */

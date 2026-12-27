@@ -3,6 +3,7 @@ package br.com.salao.agenda.backup
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import br.com.salao.agenda.data.Agendamento
 import br.com.salao.agenda.data.Pagamento
 import br.com.salao.agenda.data.SalaoDatabase
 import br.com.salao.agenda.data.SalaoRepository
@@ -119,6 +120,55 @@ class BackupServiceTest {
         val erro = runCatching { BackupService(destino, "0.5.0").restaurar(api, id) }.exceptionOrNull()
         assertTrue(erro != null)
         assertEquals(antes, destino.exportar())
+    }
+
+    /** A 0.5.2 mantinha o plano ao desfazer a entrada. O backup dessa agenda precisa continuar restaurável. */
+    @Test fun restauraPlanoCujaEntradaFoiDesfeitaNaVersao052() = runTest {
+        val (db, origem) = novoRepo()
+        val ana = origem.cadastrarCliente("Ana", "")
+        val pedido = origem.agendar(ana, "Escova", "2026-12-18", "10:00", 60, 8000)
+        val entrada = origem.registrarPagamento(pedido, 2000, "Pix")
+        origem.parcelar(pedido, 2, "2027-01-18")
+        origem.registrarPagamento(pedido, 3000, "Pix")
+        db.dao().apagarPagamento(entrada)
+        restauraIgual(origem)
+    }
+
+    /** A 0.1 só recusava o mesmo horário exato: sobreposição e atendimento depois da meia-noite são dados reais. */
+    @Test fun restauraConflitosQueAVersao01Permitia() = runTest {
+        val (db, origem) = novoRepo()
+        val ana = origem.cadastrarCliente("Ana", "")
+        for ((hora, status) in listOf("10:00" to "ATIVO", "10:30" to "ATIVO", "10:30" to "CANCELADO", "23:50" to "ATIVO")) {
+            db.dao().inserirAgendamento(
+                Agendamento(clienteId = ana, servico = "Corte", data = "2026-12-18", hora = hora, valorCentavos = 5000, status = status)
+            )
+        }
+        restauraIgual(origem)
+    }
+
+    private suspend fun restauraIgual(origem: SalaoRepository) {
+        val api = PlanilhaFalsa()
+        val id = BackupService(origem, "t").enviar(api, null, "t")
+        val (_, destino) = novoRepo()
+        BackupService(destino, "t").restaurar(api, id)
+        assertEquals(origem.exportar(), destino.exportar())
+    }
+
+    /** Com o maior número possível gravado, o SQLite não consegue mais criar registros. */
+    @Test fun recusaIdQueImpediriaNovosCadastros() = runTest {
+        val (_, origem) = novoRepo()
+        popular(origem)
+        val dados = origem.exportar()
+        val api = PlanilhaFalsa()
+        val id = api.criar("t", ModeloPlanilha.ABAS)
+        val (_, destino) = novoRepo()
+        destino.cadastrarCliente("Beatriz", "")
+        val antes = destino.exportar()
+        api.substituir(id, ModeloPlanilha.paraAbas(dados.copy(servicos = dados.servicos.map { it.copy(id = Long.MAX_VALUE) }), "t", "t"))
+        val erro = runCatching { BackupService(destino, "t").restaurar(api, id) }.exceptionOrNull()
+        assertTrue("$erro", erro is br.com.salao.agenda.domain.RegraNegocioException)
+        assertEquals(antes, destino.exportar())
+        destino.salvarServico(null, "Corte", 30, 5000)
     }
 
     @Test fun rejeitaInconsistenciasAntesDeSubstituirBancoEPermiteRecuperacao() = runTest {

@@ -144,11 +144,11 @@ class ModeloPlanilhaTest {
         assertTrue(erro is RegraNegocioException && erro.message!!.contains("total"))
     }
 
-    @Test fun distingueEntradaInconsistenteDePagamentoPosterior() {
+    @Test fun aceitaPagamentoPosteriorERecusaEntradaMaiorQueORecebido() {
         val posterior = Pagamento(2, 1, 300, "Pix", "2026-12-19", "xyz")
         val valido = dados.copy(pagamentos = listOf(posterior) + dados.pagamentos)
         assertEquals(valido, ModeloPlanilha.dasAbas(ModeloPlanilha.paraAbas(valido, "t", "v")))
-        val parcelas = valido.parcelas.map { it.copy(recebidoAntes = 3100, valorCentavos = 4900) }
+        val parcelas = valido.parcelas.map { it.copy(recebidoAntes = 3400, valorCentavos = 4600) }
         val abas = ModeloPlanilha.paraAbas(valido.copy(parcelas = parcelas), "t", "v")
         assertTrue(runCatching { ModeloPlanilha.dasAbas(abas) }.exceptionOrNull() is RegraNegocioException)
     }

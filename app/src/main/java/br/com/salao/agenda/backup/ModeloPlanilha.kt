@@ -71,6 +71,7 @@ object ModeloPlanilha {
     private fun linha(vararg valores: Any?): Linha =
         valores.map { if (it is Long && it > MAX_EXATO) it.toString() else it }
 
+    private const val MAX_ID = 1_000_000_000L
     private const val MAX_EXATO = 9_007_199_254_740_991L
 
     fun dasAbas(abas: Map<String, List<Linha>>): DadosBackup {
@@ -84,23 +85,23 @@ object ModeloPlanilha {
 
         return DadosBackup(
             clientes = linhas(abas, ABA_CLIENTES, CAB_CLIENTES) { l ->
-                Cliente(longo(l, 0), texto(l, 1), texto(l, 2), texto(l, 3), texto(l, 4), texto(l, 5))
+                Cliente(id(l, 0), texto(l, 1), texto(l, 2), texto(l, 3), texto(l, 4), texto(l, 5))
             },
             servicos = linhas(abas, ABA_SERVICOS, CAB_SERVICOS) { l ->
-                Servico(longo(l, 0), texto(l, 1), duracao(l, 2), longo(l, 3), longo(l, 4, 0L..1L) == 1L)
+                Servico(id(l, 0), texto(l, 1), duracao(l, 2), longo(l, 3), longo(l, 4, 0L..1L) == 1L)
             },
             agendamentos = linhas(abas, ABA_AGENDAMENTOS, CAB_AGENDAMENTOS) { l ->
                 Agendamento(
-                    id = longo(l, 0), clienteId = longo(l, 1), servico = texto(l, 2), data = data(l, 3), hora = hora(l, 4),
+                    id = id(l, 0), clienteId = id(l, 1), servico = texto(l, 2), data = data(l, 3), hora = hora(l, 4),
                     duracaoMin = duracao(l, 5), valorCentavos = longo(l, 6), observacoes = texto(l, 7), status = status(l, 8),
                     servicoId = longoOuNulo(l, 9),
                 )
             },
             pagamentos = linhas(abas, ABA_PAGAMENTOS, CAB_PAGAMENTOS) { l ->
-                Pagamento(longo(l, 0), longo(l, 1), longo(l, 2), texto(l, 3), data(l, 4), texto(l, 5))
+                Pagamento(id(l, 0), id(l, 1), longo(l, 2), texto(l, 3), data(l, 4), texto(l, 5))
             },
             parcelas = linhas(abas, ABA_PARCELAS, CAB_PARCELAS) { l ->
-                Parcela(longo(l, 0), longo(l, 1), longo(l, 2, 1L..24L).toInt(), longo(l, 3), data(l, 4), longo(l, 5, 0L..Long.MAX_VALUE))
+                Parcela(id(l, 0), id(l, 1), longo(l, 2, 1L..24L).toInt(), longo(l, 3), data(l, 4), longo(l, 5, 0L..Long.MAX_VALUE))
             },
         ).also { it.validarIntegridade() }
     }
@@ -139,6 +140,9 @@ object ModeloPlanilha {
         inteiro(l.getOrNull(i))?.takeIf { it in faixa }
             ?: throw RegraNegocioException("inteiro inválido ou fora dos limites na coluna ${i + 1}.")
 
+    /** Perto de Long.MAX_VALUE o SQLite não cria mais registros, e os lembretes usam o id como Int. */
+    private fun id(l: Linha, i: Int) = longo(l, i, 1L..MAX_ID)
+
     private fun duracao(l: Linha, i: Int) = longo(l, i, 5L..720L).toInt()
 
     /** As telas fazem LocalDate.parse direto; uma data fora do padrão fecharia o app depois da restauração. */
@@ -161,6 +165,6 @@ object ModeloPlanilha {
 
     private fun longoOuNulo(l: Linha, i: Int): Long? {
         val v = l.getOrNull(i)
-        return if (v == null || v.toString().isBlank()) null else longo(l, i)
+        return if (v == null || v.toString().isBlank()) null else id(l, i)
     }
 }
