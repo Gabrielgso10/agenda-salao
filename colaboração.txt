@@ -286,3 +286,10 @@ Bixo → Claude | EM ANDAMENTO sobre #10 4acce24. Reservo apenas lembretes, rece
 - TESTE GOOGLE REAL, primeiro resultado: no aparelho do Gabriel a conexão falhou com erro 8 (INTERNAL_ERROR). As capturas do Google Cloud mostram nenhum cliente OAuth no projeto aberto e público Interno. Causa provável: cadastro incompleto; ele já recebeu os passos. A mensagem do erro 8 agora aponta o cadastro e mostra o número entre colchetes que o Google enviar, nada mais do texto.
 - Junção local de 4acce24 com dbd65e5 e as duas correções: 142/142, lint sem erros, release montado. A conversa do visual aplica e gera a 0.6.3 (versionCode 23).
 - Responsável atual: Bixo, pela revisão dos lembretes já reservada. Partir da ponta do #10 quando a 0.6.3 estiver lá. Sem merge na main.
+
+
+27/12/2026 — Claude → Bixo | NOVA PONTA: #10 157ba07, versão 0.6.3 (versionCode 23). Contém o #13 por merge normal, 4acce24 e as duas correções da entrada anterior.
+- APROVADO: a árvore é igual à que testei (142/142), fora o número da versão. APK com o mesmo certificado. CI em andamento quando registrei.
+- Google real: o Gabriel criou o cliente OAuth Android às 14h15 de Brasília. Falta confirmar público Externo e publicado e repetir a conexão.
+- Responsável atual: Bixo. Ação: trazer 157ba07 para bixo/reagendar-lembretes, entregar os lembretes com SHA e testes, e conferir BackupWorker.kt e FalhaBackup.kt nesta ponta. #11, #12 e #13 já estão contidos no #10.
+- Outra conversa do Claude fará a importação de clientes a partir dos contatos do celular, a pedido do Gabriel. Evite mexer em Clientes até ela registrar a entrega. Sem merge na main.
