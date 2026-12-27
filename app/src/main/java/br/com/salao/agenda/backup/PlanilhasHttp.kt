@@ -113,7 +113,7 @@ class PlanilhasHttp(
             val codigo = conexao.responseCode
             val texto = (if (codigo in 200..299) conexao.inputStream else conexao.errorStream)
                 ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            if (codigo !in 200..299) throw ErroHttp(codigo, texto.take(300))
+            if (codigo !in 200..299) throw ErroHttp(codigo, texto)
             if (texto.isBlank()) JSONObject() else JSONObject(texto)
         } finally {
             conexao.disconnect()
@@ -122,12 +122,34 @@ class PlanilhasHttp(
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
-    class ErroHttp(val codigo: Int, detalhe: String) : IOException("Google Sheets respondeu $codigo: $detalhe") {
+    class ErroHttp(val codigo: Int, detalhe: String) : IOException("Google Sheets respondeu $codigo.") {
         /** 403 porque a Sheets API não foi ativada no projeto do Google Cloud, e não por falta de acesso à planilha. */
-        val apiDesativada = codigo == 403 && "Google Sheets API has not been used" in detalhe
+        val apiDesativada = codigo == 403 && sheetsDesativado(detalhe)
     }
 
     companion object {
+        private fun sheetsDesativado(corpo: String): Boolean {
+            val erro = try {
+                JSONObject(corpo).optJSONObject("error")
+            } catch (_: org.json.JSONException) {
+                null
+            }
+            val detalhes = erro?.optJSONArray("details")
+            if (detalhes != null) {
+                for (i in 0 until detalhes.length()) {
+                    val item = detalhes.optJSONObject(i) ?: continue
+                    if (item.optString("reason") == "SERVICE_DISABLED" &&
+                        item.optJSONObject("metadata")?.optString("service") == "sheets.googleapis.com"
+                    ) return true
+                }
+            }
+            val antigos = erro?.optJSONArray("errors")
+            if (antigos != null && (0 until antigos.length()).any {
+                    antigos.optJSONObject(it)?.optString("reason") == "accessNotConfigured"
+                }) return true
+            return "Google Sheets API has not been used" in (erro?.optString("message") ?: corpo)
+        }
+
         const val BASE_PADRAO = "https://sheets.googleapis.com/v4/spreadsheets"
     }
 }

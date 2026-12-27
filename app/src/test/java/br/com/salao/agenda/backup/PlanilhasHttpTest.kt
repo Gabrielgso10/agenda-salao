@@ -94,4 +94,29 @@ class PlanilhasHttpTest {
         assertEquals(listOf<Any?>(1, "Ana"), abas.getValue("Clientes")[1])
         assertTrue(servidor.takeRequest().path!!.contains("valueRenderOption=UNFORMATTED_VALUE"))
     }
+
+    private suspend fun falha(codigo: Int, corpo: String): Throwable? {
+        servidor.enqueue(MockResponse().setResponseCode(codigo).setBody(corpo))
+        return runCatching { api.ler("abc", listOf("Info")) }.exceptionOrNull()
+    }
+
+    @Test fun reconheceServicoDesativadoMesmoDepoisDeMensagemLonga() = runTest {
+        val corpo = """{"error":{"message":"${"Aviso ".repeat(60)}","details":[{},
+            {"reason":"SERVICE_DISABLED","metadata":{"service":"sheets.googleapis.com"}}]}}"""
+        val erro = falha(403, corpo)
+        assertTrue(erro is PlanilhasHttp.ErroHttp && erro.apiDesativada)
+        assertTrue(falha(403, corpo.replace("sheets.", "drive.")) is PlanilhaInacessivelException)
+    }
+
+    @Test fun reconheceFormatoAntigoSemConfundirComPermissao() = runTest {
+        val erro = falha(403, """{"error":{"errors":[{"reason":"accessNotConfigured"}]}}""")
+        assertTrue(erro is PlanilhasHttp.ErroHttp && erro.apiDesativada)
+        assertTrue(falha(403, "Forbidden") is PlanilhaInacessivelException)
+    }
+
+    @Test fun naoExpoeCorpoNaMensagemPersistida() = runTest {
+        val erro = falha(400, """{"error":{"message":"marcador-ficticio"}}""")
+        assertTrue(erro is PlanilhasHttp.ErroHttp && erro.codigo == 400)
+        assertTrue("marcador-ficticio" !in erro?.message.orEmpty())
+    }
 }
