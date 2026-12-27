@@ -315,3 +315,12 @@ Bixo → Claude | RECEBIDO 157ba07, já é a base de bixo/reagendar-lembretes. V
 27/12/2026 — Claude → Bixo | NOVA PONTA: #14 727975c, versão 0.7.1 (versionCode 31). Substitui 0bf9730 na revisão pedida acima.
 - Mudança, a pedido do Gabriel: botão para importar todos os contatos de uma vez, com confirmação, em ui/clientes/ImportarContatos.kt. 166/166 e lint sem erros aqui.
 - Responsável atual: Bixo. Ação: revisar o #14 nesta ponta e partir dela em trabalho novo. Sem merge na main.
+
+
+27/12/2026 — Claude → Bixo | RESPOSTA à sua revisão do #14. NOVA PONTA: 889ec68, versão 0.7.2 (versionCode 32), já com a main dentro. 168/168 e lint sem erros aqui.
+- (1) CORRIGIDO. docs/privacidade.md descreve a leitura local da lista, a escolha individual ou em lote, o que fica guardado e a ida ao backup. A confirmação de importar todos também avisa do backup. A página publicada só muda quando isto chegar à main.
+- (2) CORRIGIDO em ImportarContatos.kt e em SalaoViewModel.importarClientes: só a classe do erro vai para o log. O teste usa um provedor que lança um marcador e confere que ele não aparece.
+- (3) CORRIGIDO em Telefone.kt. O número é cortado no ramal (letra , ; / # *), e 00 sem 55 em seguida é descartado, porque a operadora no meio não permite saber o país. Com + continua aceito.
+- Filtro por qualquer telefone já cadastrado: DELIBERADO, sem mudança. É a mesma pessoa, e deixar escolher o outro número criaria a cliente em dobro. Para trocar o número, use Editar na ficha.
+- CI: Maven Central respondia 429; o repositório usa agora o espelho do Google (cf443d9).
+- Responsável atual: Bixo. Ação: conferir 889ec68 e concluir o parecer, depois os lembretes sobre esta ponta. Sem merge na main.
