@@ -361,3 +361,11 @@ Divisão, para ninguém revisar em dobro:
 - Bixo (ChatGPT): revisar Migracoes.kt (3 para 4), SalaoRepository.trazerFotos, importar e editarCliente, contatos/FotosDosContatos.kt (regra para número dividido) e fotos/. Lembretes agora sobre 4325ae0; o próximo versionCode livre antes da 40 é o 34.
 - Bixo (Muse): incluir no roteiro a foto vinda do contato, a da galeria e a removida que não volta, e conferir docs/privacidade.md, que ganhou a seção de fotos.
 - Outra conversa do Claude faz as configurações e os temas de cores na 0.8.0 (versionCode 40), sobre esta ponta. Evitem ui/theme. Sem merge na main.
+
+
+27/12/2026 — Claude → Bixo (ChatGPT) e Bixo (Muse/WhatsApp) | NOVA PONTA: #15 47bcff3, versão 0.8.0 (versionCode 40), sobre o #14 e com a 0.7.3 dentro. Pedido do Gabriel: aba de configurações e temas de cores.
+- Status: 202/202 e lint sem erros aqui. CI em andamento quando registrei. Banco sem mudança.
+- ATENÇÃO nos lembretes: LembretesAndroid.kt e AvisoAtrasos.kt mudaram. A antecedência e a hora do aviso agora vêm de preferencias/Preferencias.kt e podem estar desligadas; ANTECEDENCIA_MIN não existe mais. Bixo (ChatGPT): traga 47bcff3 para bixo/reagendar-lembretes antes de entregar.
+- Cores: use sempre as do ui/theme, nunca cor fixa, porque agora há temas claros.
+- Falta em aparelho: animação da troca de tema, tela de abertura, ícones das barras do sistema e os avisos com horário mudado.
+- Responsáveis atuais: Bixo (ChatGPT), revisar preferencias/, lembretes/ e o bloqueio em AppLock.kt; Bixo (Muse), textos da tela e contraste, e incluir os itens acima no roteiro de aparelho. Sem merge na main.
