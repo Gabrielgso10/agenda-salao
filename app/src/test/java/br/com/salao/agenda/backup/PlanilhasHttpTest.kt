@@ -35,17 +35,47 @@ class PlanilhasHttpTest {
         assertEquals(2, corpo.getJSONArray("sheets").length())
     }
 
-    @Test fun substituirGravaAntesDeLimparAsSobras() = runTest {
+    private fun metadados() {
+        servidor.enqueue(MockResponse().setBody("""
+            {"sheets":[
+                {"properties":{"title":"Info","sheetId":0,"gridProperties":{"rowCount":100,"columnCount":26}}},
+                {"properties":{"title":"Clientes","sheetId":7,"gridProperties":{"rowCount":1,"columnCount":26}}}
+            ]}
+        """.trimIndent()))
+    }
+
+    @Test fun substituiTodasAsAbasEmUmaGravacao() = runTest {
+        metadados()
         servidor.enqueue(MockResponse().setBody("{}"))
-        servidor.enqueue(MockResponse().setBody("{}"))
-        api.substituir("abc", mapOf("Clientes" to listOf(listOf("id", "nome"), listOf(1, "=x"))))
+        api.substituir("abc", mapOf(
+            "Clientes" to listOf(listOf("id", "nome"), listOf(1, "=x")),
+            "Info" to listOf(listOf("chave", "valor")),
+        ))
+        assertEquals(2, servidor.requestCount)
+        assertEquals("GET", servidor.takeRequest().method)
         val gravar = servidor.takeRequest()
-        assertTrue(gravar.path!!.endsWith("/abc/values:batchUpdate"))
-        val corpo = JSONObject(gravar.body.readUtf8())
-        assertEquals("RAW", corpo.getString("valueInputOption"))
-        val limpar = servidor.takeRequest()
-        assertTrue(limpar.path!!.endsWith("/abc/values:batchClear"))
-        assertEquals("'Clientes'!A3:Z", JSONObject(limpar.body.readUtf8()).getJSONArray("ranges").getString(0))
+        assertTrue(gravar.path!!.endsWith("/abc:batchUpdate"))
+        val pedidos = JSONObject(gravar.body.readUtf8()).getJSONArray("requests")
+        assertEquals(3, pedidos.length())
+        assertEquals(1, pedidos.getJSONObject(0).getJSONObject("appendDimension").getInt("length"))
+        val clientes = pedidos.getJSONObject(1).getJSONObject("updateCells")
+        assertEquals(7, clientes.getJSONObject("range").getInt("sheetId"))
+        assertEquals("userEnteredValue", clientes.getString("fields"))
+        val valores = clientes.getJSONArray("rows").getJSONObject(1).getJSONArray("values")
+        assertEquals(1, valores.getJSONObject(0).getJSONObject("userEnteredValue").getInt("numberValue"))
+        assertEquals("=x", valores.getJSONObject(1).getJSONObject("userEnteredValue").getString("stringValue"))
+        val faixa = pedidos.getJSONObject(2).getJSONObject("updateCells").getJSONObject("range")
+        assertEquals(0, faixa.getInt("sheetId"))
+        assertEquals(2, faixa.getInt("endColumnIndex"))
+        assertTrue(!faixa.has("endRowIndex"))
+    }
+
+    @Test fun falhaNoLoteNaoDisparaLimpezaSeparada() = runTest {
+        metadados()
+        servidor.enqueue(MockResponse().setResponseCode(500))
+        val erro = runCatching { api.substituir("abc", mapOf("Info" to listOf(listOf("x")))) }.exceptionOrNull()
+        assertTrue(erro is PlanilhasHttp.ErroHttp)
+        assertEquals(2, servidor.requestCount)
     }
 
     @Test fun planilhaInexistenteViraErroProprio() = runTest {

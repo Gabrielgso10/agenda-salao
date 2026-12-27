@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import br.com.salao.agenda.backup.idPlanilha
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +50,7 @@ fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel())
     val context = LocalContext.current
     val estado by vm.estado.collectAsStateWithLifecycle()
     val ocupado by vm.ocupado.collectAsStateWithLifecycle()
+    var entrada by rememberSaveable { mutableStateOf("") }
     var confirmarRestauracao by rememberSaveable { mutableStateOf(false) }
     var confirmarDesconexao by rememberSaveable { mutableStateOf(false) }
 
@@ -74,7 +77,7 @@ fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel())
             } else {
                 Text("Planilha conectada", fontWeight = FontWeight.Bold)
                 Text(
-                    estado.ultimoBackup?.let { "Último backup: " + LocalDateTime.parse(it).format(FORMATO) } ?: "Ainda sem backup.",
+                    estado.ultimoBackup?.let { "Último backup: " + LocalDateTime.parse(it).format(FORMATO) } ?: "Sem data de envio neste celular.",
                     color = Verde,
                 )
             }
@@ -85,7 +88,13 @@ fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel())
             Text(if (estado.planilhaId == null) "Conectar conta Google e fazer backup" else "Fazer backup agora")
         }
 
-        if (estado.planilhaId != null) {
+        if (estado.planilhaId == null) {
+            OutlinedButton(
+                onClick = { confirmarRestauracao = true },
+                enabled = !ocupado,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Restaurar backup existente") }
+        } else {
             OutlinedButton(
                 onClick = {
                     context.startActivity(
@@ -112,25 +121,44 @@ fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel())
                 enabled = !ocupado,
                 modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
             ) { Text("Restaurar dados da planilha", color = Vermelho) }
-            TextButton(onClick = { confirmarDesconexao = true }, modifier = Modifier.fillMaxWidth()) {
+            TextButton(enabled = !ocupado, onClick = { confirmarDesconexao = true }, modifier = Modifier.fillMaxWidth()) {
                 Text("Desconectar planilha")
             }
         }
     }
 
     if (confirmarRestauracao) {
+        val destino = estado.planilhaId ?: idPlanilha(entrada)
         AlertDialog(
             onDismissRequest = { confirmarRestauracao = false },
             title = { Text("Restaurar da planilha?") },
             text = {
-                Text(
-                    "Todos os dados deste celular serão trocados pelos da planilha" +
-                        (estado.ultimoBackup?.let { " (backup de " + LocalDateTime.parse(it).format(FORMATO) + ")" } ?: "") +
-                        ". O que foi lançado depois desse backup será perdido. Se a planilha tiver qualquer problema, nada é alterado."
-                )
+                Column {
+                    if (estado.planilhaId == null) {
+                        Text("No Drive da mesma conta Google, copie o link da planilha criada pelo app.")
+                        OutlinedTextField(
+                            value = entrada,
+                            onValueChange = { entrada = it },
+                            label = { Text("Link ou ID da planilha") },
+                            singleLine = true,
+                            isError = entrada.isNotBlank() && destino == null,
+                        )
+                    }
+                    Text("Os dados da agenda neste celular serão substituídos pelos da planilha. " +
+                        "Alterações posteriores ao backup serão perdidas.")
+                }
             },
             confirmButton = {
-                TextButton(onClick = { confirmarRestauracao = false; vm.restaurar() }) { Text("RESTAURAR", color = Vermelho) }
+                TextButton(
+                    enabled = destino != null && !ocupado,
+                    onClick = {
+                        if (destino != null) {
+                            confirmarRestauracao = false
+                            entrada = ""
+                            vm.restaurar(destino)
+                        }
+                    },
+                ) { Text("RESTAURAR", color = Vermelho) }
             },
             dismissButton = { TextButton(onClick = { confirmarRestauracao = false }) { Text("CANCELAR") } },
         )

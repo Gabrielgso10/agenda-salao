@@ -62,3 +62,11 @@ keyPassword=...
 
 ## Regras para mudar o banco
 Toda alteração nas entidades sobe a `version` em `SalaoDatabase`, ganha uma `Migration` em `Migracoes.kt` e um teste em `MigracoesTest`. Nunca usar migração destrutiva.
+
+### Restaurar em outro celular
+
+Em Backup na planilha Google, antes de fazer um novo envio, toque em **Restaurar backup existente**.
+Cole o link copiado no Google Drive ou o ID da planilha criada pelo app. Confirme a substituição
+dos dados locais e autorize a mesma conta Google que criou a planilha. O link não concede acesso.
+A conexão é salva após a importação. A restauração não envia dados nem liga o backup diário.
+Para trocar a planilha conectada, desconecte a atual primeiro.

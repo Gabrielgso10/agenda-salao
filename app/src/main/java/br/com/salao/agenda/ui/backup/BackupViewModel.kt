@@ -38,11 +38,15 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
     private val _consentimento = Channel<PendingIntent>(Channel.CONFLATED)
     val consentimento: Flow<PendingIntent> = _consentimento.receiveAsFlow()
 
-    private enum class Acao { BACKUP, RESTAURAR }
+    private sealed interface Acao {
+        data object Backup : Acao
+        data class Restaurar(val id: String?) : Acao
+    }
     private var pendente: Acao? = null
 
-    fun fazerBackup() = iniciar(Acao.BACKUP)
-    fun restaurar() = iniciar(Acao.RESTAURAR)
+    fun fazerBackup() = iniciar(Acao.Backup)
+    fun restaurar() = iniciar(Acao.Restaurar(estado.value.planilhaId))
+    fun restaurar(id: String) = iniciar(Acao.Restaurar(id))
 
     private fun iniciar(acao: Acao) {
         if (_ocupado.value) return
@@ -85,14 +89,15 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         val api = PlanilhasHttp { token }
         val agora = LocalDateTime.now().withNano(0).toString()
         when (acao) {
-            Acao.BACKUP -> {
+            Acao.Backup -> {
                 val id = app.backupService.enviar(api, estado.value.planilhaId, agora)
                 prefs.registrarSucesso(id, agora)
                 _mensagens.send("Backup salvo na planilha.")
             }
-            Acao.RESTAURAR -> {
-                val id = estado.value.planilhaId ?: throw RegraNegocioException("Nenhuma planilha de backup conectada ainda.")
+            is Acao.Restaurar -> {
+                val id = acao.id ?: throw RegraNegocioException("Nenhuma planilha de backup conectada ainda.")
                 app.backupService.restaurar(api, id)
+                prefs.registrarRestauracao(id)
                 _mensagens.send("Dados restaurados da planilha.")
             }
         }
@@ -102,7 +107,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         Log.w("Backup", "Falha", e)
         val msg = when (e) {
             is RegraNegocioException -> e.message ?: "Não foi possível concluir."
-            is PlanilhaInacessivelException -> "A planilha de backup não foi encontrada. Faça um backup novo para criar outra."
+            is PlanilhaInacessivelException -> "A planilha de backup não foi encontrada. Confira o link e use a mesma conta Google."
             is PlanilhasHttp.ErroHttp -> if (e.codigo == 401) "A conta Google precisa ser reconectada. Tente de novo." else "O Google recusou a operação (erro ${e.codigo})."
             is IOException -> "Sem conexão com a internet. Tente de novo."
             else -> "Não foi possível falar com a conta Google. Confira a configuração e tente de novo."

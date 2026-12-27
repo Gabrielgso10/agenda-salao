@@ -41,19 +41,42 @@ class PlanilhasHttp(
     }
 
     override suspend fun substituir(id: String, conteudo: Map<String, List<Linha>>) {
-        // Primeiro grava por cima (nunca deixa a planilha vazia se algo falhar no meio)...
-        val dados = JSONArray(conteudo.map { (aba, linhas) ->
-            JSONObject()
-                .put("range", "'$aba'!A1")
-                .put("values", JSONArray(linhas.map { linha -> JSONArray(linha.map { it ?: "" }) }))
-        })
-        chamar(
-            "POST", "$base/${enc(id)}/values:batchUpdate",
-            JSONObject().put("valueInputOption", "RAW").put("data", dados),
-        )
-        // ...depois apaga o que sobrou de backups antigos maiores.
-        val sobras = JSONArray(conteudo.map { (aba, linhas) -> "'$aba'!A${linhas.size + 1}:Z" })
-        chamar("POST", "$base/${enc(id)}/values:batchClear", JSONObject().put("ranges", sobras))
+        val url = "$base/${enc(id)}"
+        val folhas = chamar("GET", "$url?fields=sheets(properties(sheetId,title,gridProperties))", null)
+            .getJSONArray("sheets")
+        val porNome = (0 until folhas.length()).map {
+            folhas.getJSONObject(it).getJSONObject("properties")
+        }.associateBy { it.getString("title") }
+
+        val pedidos = JSONArray()
+        for ((nome, linhas) in conteudo) {
+            val aba = porNome.getValue(nome)
+            val folha = aba.getInt("sheetId")
+            val grade = aba.getJSONObject("gridProperties")
+            val largura = linhas.maxOf { it.size }
+            for ((dimensao, extra) in listOf(
+                "ROWS" to linhas.size - grade.getInt("rowCount"),
+                "COLUMNS" to largura - grade.getInt("columnCount"),
+            )) {
+                if (extra > 0) pedidos.put(JSONObject().put("appendDimension", JSONObject()
+                    .put("sheetId", folha).put("dimension", dimensao).put("length", extra)))
+            }
+            // Sem limite de linhas, updateCells limpa também as sobras nas colunas do backup.
+            val faixa = JSONObject().put("sheetId", folha).put("endColumnIndex", largura)
+            val dados = JSONArray(linhas.map { linha ->
+                JSONObject().put("values", JSONArray(linha.map { valor ->
+                    val campo = when (valor) {
+                        is Number -> "numberValue"
+                        is Boolean -> "boolValue"
+                        else -> "stringValue"
+                    }
+                    JSONObject().put("userEnteredValue", JSONObject().put(campo, valor ?: ""))
+                }))
+            })
+            pedidos.put(JSONObject().put("updateCells", JSONObject()
+                .put("range", faixa).put("fields", "userEnteredValue").put("rows", dados)))
+        }
+        chamar("POST", "$url:batchUpdate", JSONObject().put("requests", pedidos))
     }
 
     override suspend fun ler(id: String, abas: List<String>): Map<String, List<Linha>> {

@@ -31,6 +31,15 @@ class PreferenciasBackup(context: Context) {
         _estado.value = ler()
     }
 
+    fun registrarRestauracao(id: String) {
+        prefs.edit {
+            if (id != estado.value.planilhaId) remove("ultimoBackup")
+            putString("planilhaId", id)
+            remove("ultimoErro")
+        }
+        _estado.value = ler()
+    }
+
     fun registrarErro(mensagem: String) {
         prefs.edit { putString("ultimoErro", mensagem) }
         _estado.value = ler()
