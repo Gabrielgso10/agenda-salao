@@ -15,9 +15,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.unit.toSize
+import br.com.salao.agenda.ui.components.barrarToques
+import br.com.salao.agenda.ui.components.inerte
 import br.com.salao.agenda.ui.theme.Movimento
 import kotlin.math.hypot
 
@@ -36,10 +41,19 @@ fun Portaria(liberado: Boolean, bloqueio: @Composable () -> Unit, conteudo: @Com
     }
     val aberta by remember(abertura) { derivedStateOf { abertura.value >= 1f } }
 
+    // Enquanto o círculo cresce as duas telas coexistem, mas só o app responde, e só onde já apareceu.
+    val foraDoCirculo = remember(abertura) {
+        val fora: PointerInputScope.(Offset) -> Boolean = { ponto ->
+            val t = abertura.value
+            t < 1f && !circulo(size.toSize(), t).let { (it.center - ponto).getDistance() <= it.width / 2 }
+        }
+        fora
+    }
+
     Box(Modifier.fillMaxSize()) {
         if (!liberado || !aberta) {
             Box(
-                Modifier.fillMaxSize().graphicsLayer {
+                Modifier.fillMaxSize().inerte(liberado).graphicsLayer {
                     val escala = 1f + 0.25f * abertura.value
                     scaleX = escala
                     scaleY = escala
@@ -48,17 +62,19 @@ fun Portaria(liberado: Boolean, bloqueio: @Composable () -> Unit, conteudo: @Com
         }
         if (liberado) {
             Box(
-                Modifier.fillMaxSize().drawWithContent {
+                Modifier.fillMaxSize().barrarToques(foraDoCirculo).drawWithContent {
                     val t = abertura.value
                     if (t >= 1f) {
                         drawContent()
                     } else {
-                        val centro = Offset(size.width / 2, size.height * 0.4f)
-                        val raio = hypot(size.width / 2, size.height * 0.6f) * t
-                        clipPath(Path().apply { addOval(Rect(centro, raio)) }) { this@drawWithContent.drawContent() }
+                        clipPath(Path().apply { addOval(circulo(size, t)) }) { this@drawWithContent.drawContent() }
                     }
                 }
             ) { conteudo() }
         }
     }
 }
+
+/** Parte da tesoura da tela de bloqueio e, em t = 1, alcança os cantos. */
+private fun circulo(tela: Size, t: Float) =
+    Rect(Offset(tela.width / 2, tela.height * 0.4f), hypot(tela.width / 2, tela.height * 0.6f) * t)
