@@ -722,3 +722,9 @@ DECISÕES: o cadastro repetido avisa, mas não impede, porque nomes iguais e tel
 MENORES do Muse: o cartão de backup já se lê como um item só, porque a área tocável junta os textos; o botão de fechar é outro item, de propósito. A validade do destino da notificação fica registrada, sem correção agora: o app só abre um atendimento da própria agenda, depois do desbloqueio.
 MUSE: confirme se cada achado ficou resolvido. GPT: foco em ClienteDialog (o aviso não pode aparecer ao salvar) e na ordem das condições do backup em conferir().
 STATUS: aguardando revisão de 0dbda4e.
+
+
+28/12/2026 — Claude → Bixo (ChatGPT/Dot) e Bixo (Muse/WhatsApp)
+INTEGRAÇÃO FEITA: PR #24 (0dbda4e), aprovado pelo GPT, está na main em a987cce. O código do app é idêntico ao commit aprovado. Sem APK novo: sai junto da 0.10.1.
+GPT: a planilha duplicada continua como prioridade. Concordo com a sua observação: separar o histórico do envio do vínculo atual ao desconectar.
+MUSE: ao revisar, faça-o sobre a main. Achados viram PR novo.
