@@ -9,11 +9,10 @@ import br.com.salao.agenda.fotos.FotosNoCelular
 import br.com.salao.agenda.lembretes.AvisoAtrasos
 import br.com.salao.agenda.lembretes.LembretesAndroid
 import br.com.salao.agenda.preferencias.Preferencias
-import java.time.Clock
 
 class SalaoApplication : Application() {
     val repository: SalaoRepository by lazy {
-        SalaoRepository(SalaoDatabase.criar(this), Clock.systemDefaultZone(), LembretesAndroid(this) { preferencias.ajustes.value }, FotosNoCelular(this))
+        SalaoRepository(SalaoDatabase.criar(this), lembretes = LembretesAndroid(this) { preferencias.ajustes.value }, fotos = FotosNoCelular(this))
     }
 
     val preferencias: Preferencias by lazy { Preferencias(this) }

@@ -21,10 +21,19 @@ import kotlinx.coroutines.launch
 /** Mostra a notificação do lembrete. Na tela bloqueada aparece só "Atendimento em breve", sem o nome da cliente. */
 class LembreteReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        val ajustes = (context.applicationContext as SalaoApplication).preferencias.ajustes.value
+        val id = intent.getLongExtra(EXTRA_ID, 0L)
+        if (id <= 0 || !Entregas.consumir(context, id, intent)) return
+        if (!ajustes.lembretes || intent.getIntExtra(EXTRA_ANTECEDENCIA, ajustes.antecedenciaMin) != ajustes.antecedenciaMin) return
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
-        val id = intent.getLongExtra(EXTRA_ID, 0L)
+        // Alarmes inexatos podem chegar depois do atendimento em modo de economia de bateria.
+        val restante = intent.getLongExtra(EXTRA_INICIO, Long.MAX_VALUE) - System.currentTimeMillis()
+        if (restante <= 0) return
+        val texto = if (restante < (ajustes.antecedenciaMin - 1) * 60_000L) {
+            intent.getStringExtra(EXTRA_SERVICO)
+        } else intent.getStringExtra(EXTRA_TEXTO)
         val abrir = PendingIntent.getActivity(
             context, 0,
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
@@ -37,7 +46,7 @@ class LembreteReceiver : BroadcastReceiver() {
         val notificacao = NotificationCompat.Builder(context, LembretesAndroid.CANAL)
             .setSmallIcon(R.drawable.ic_notificacao)
             .setContentTitle(intent.getStringExtra(EXTRA_TITULO))
-            .setContentText(intent.getStringExtra(EXTRA_TEXTO))
+            .setContentText(texto)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
@@ -51,15 +60,22 @@ class LembreteReceiver : BroadcastReceiver() {
 
     companion object {
         const val EXTRA_ID = "id"
+        const val EXTRA_SERVICO = "servico"
+        const val EXTRA_ANTECEDENCIA = "antecedencia"
+        const val EXTRA_INICIO = "inicio"
         const val EXTRA_TITULO = "titulo"
         const val EXTRA_TEXTO = "texto"
     }
 }
 
-/** O Android apaga os alarmes ao reiniciar ou atualizar o app; aqui eles são recriados. */
+/** Os horários da agenda são locais e precisam acompanhar o relógio do aparelho. */
 class ReagendarLembretesReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        when (intent.action) {
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
+            Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> Unit
+            else -> return
+        }
         val pendente = goAsync()
         val app = context.applicationContext as SalaoApplication
         CoroutineScope(Dispatchers.IO).launch {

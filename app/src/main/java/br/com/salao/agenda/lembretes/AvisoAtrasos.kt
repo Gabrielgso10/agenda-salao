@@ -25,16 +25,19 @@ import kotlinx.coroutines.launch
 /** Aviso diário, na hora escolhida em Configurações (9h por padrão), quando há parcelas vencidas. */
 object AvisoAtrasos {
     private const val ID_NOTIFICACAO = -1
+    internal const val EXTRA_HORA = "hora"
 
     /**
      * Mantém o alarme que já existe: remarcar a cada abertura trocaria um aviso de hoje ainda pendente pelo de amanhã.
      * [recriar] é para quando o Android apaga os alarmes (celular reiniciado ou app atualizado) ou a hora muda.
      */
-    fun agendar(context: Context, recriar: Boolean = false, agora: LocalDateTime = LocalDateTime.now()) {
+    @Synchronized fun agendar(context: Context, recriar: Boolean = false, agora: LocalDateTime = LocalDateTime.now()) {
         val ajustes = (context.applicationContext as SalaoApplication).preferencias.ajustes.value
         val alarmes = context.getSystemService(AlarmManager::class.java)
         if (!ajustes.avisoAtrasos) {
             // Cancela também o PendingIntent, que é o sinal de que há alarme marcado.
+            Entregas.cancelar(context, ID_NOTIFICACAO.toLong())
+            NotificationManagerCompat.from(context).cancel(ID_NOTIFICACAO)
             pendente(context).let { alarmes.cancel(it); it.cancel() }
             return
         }
@@ -42,13 +45,28 @@ object AvisoAtrasos {
         var proximo = agora.toLocalDate().atTime(LocalTime.of(ajustes.horaAvisoAtrasos, 0))
         if (!proximo.isAfter(agora)) proximo = proximo.plusDays(1)
         val inicio = proximo.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        alarmes.setInexactRepeating(AlarmManager.RTC_WAKEUP, inicio, AlarmManager.INTERVAL_DAY, pendente(context))
+        // O dia civil pode ter 23 ou 25 horas. O receptor marca a próxima ocorrência.
+        val intent = Intent(context, AtrasosReceiver::class.java).putExtra(EXTRA_HORA, ajustes.horaAvisoAtrasos)
+        val envio = Entregas.marcar(context, ID_NOTIFICACAO.toLong(), intent)
+        alarmes.set(AlarmManager.RTC_WAKEUP, inicio, pendente(context, envio))
     }
 
-    private fun pendente(context: Context) = PendingIntent.getBroadcast(
+    @Synchronized internal fun receber(context: Context, intent: Intent, agora: LocalDateTime = LocalDateTime.now()): Boolean {
+        val ajustes = (context.applicationContext as SalaoApplication).preferencias.ajustes.value
+        if (!ajustes.avisoAtrasos || !Entregas.consumir(context, ID_NOTIFICACAO.toLong(), intent)) return false
+        agendar(context, recriar = true, agora = agora)
+        if (intent.getIntExtra(EXTRA_HORA, -1) != ajustes.horaAvisoAtrasos || agora.hour < ajustes.horaAvisoAtrasos) return false
+        val prefs = context.getSharedPreferences("alarmes", Context.MODE_PRIVATE)
+        val dia = agora.toLocalDate().toString()
+        if (prefs.getString("ultimaCobranca", null) == dia) return false
+        prefs.edit().putString("ultimaCobranca", dia).apply()
+        return true
+    }
+
+    private fun pendente(context: Context, intent: Intent = Intent(context, AtrasosReceiver::class.java)) = PendingIntent.getBroadcast(
         context,
         ID_NOTIFICACAO,
-        Intent(context, AtrasosReceiver::class.java),
+        intent,
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
@@ -59,7 +77,9 @@ object AvisoAtrasos {
         PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
     ) != null
 
-    internal fun notificar(context: Context, quantidade: Int, totalCentavos: Long) {
+    @Synchronized internal fun notificar(context: Context, quantidade: Int, totalCentavos: Long, hora: Int? = null) {
+        val ajustes = (context.applicationContext as SalaoApplication).preferencias.ajustes.value
+        if (!ajustes.avisoAtrasos || (hora != null && hora != ajustes.horaAvisoAtrasos)) return
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
@@ -87,13 +107,17 @@ object AvisoAtrasos {
 
 class AtrasosReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (!AvisoAtrasos.receber(context, intent)) return
         val pendente = goAsync()
         val app = context.applicationContext as SalaoApplication
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val atrasadas = app.repository.parcelasAtrasadas()
                 if (atrasadas.isNotEmpty()) {
-                    AvisoAtrasos.notificar(context, atrasadas.size, atrasadas.sumOf { it.second.faltando })
+                    AvisoAtrasos.notificar(
+                        context, atrasadas.size, atrasadas.sumOf { it.second.faltando },
+                        intent.getIntExtra(AvisoAtrasos.EXTRA_HORA, -1),
+                    )
                 }
             } finally {
                 pendente.finish()
