@@ -20,14 +20,16 @@ import java.time.ZoneId
 class LembretesAndroid(private val context: Context, private val ajustes: () -> Ajustes = { Ajustes() }) : Lembretes {
     private val alarmes = context.getSystemService(AlarmManager::class.java)
 
-    override fun agendar(agendamento: Agendamento, nomeCliente: String) {
+    @Synchronized override fun agendar(agendamento: Agendamento, nomeCliente: String) {
         val ajustes = ajustes()
         if (!ajustes.lembretes) return cancelar(agendamento.id)
-        cancelarAlarme(agendamento.id)
+        val pendenteAntes = cancelarAlarme(agendamento.id)
         val inicio = LocalDate.parse(agendamento.data).atTime(LocalTime.parse(agendamento.hora))
             .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val disparo = inicio - ajustes.antecedenciaMin * 60_000L
-        if (disparo <= System.currentTimeMillis()) return
+        val agora = System.currentTimeMillis()
+        // Após um ajuste do relógio, preserve só o aviso inexato que ainda não foi entregue.
+        if (inicio <= agora || (disparo <= agora && !pendenteAntes)) return
         val intent = Intent(context, LembreteReceiver::class.java)
             .putExtra(LembreteReceiver.EXTRA_ANTECEDENCIA, ajustes.antecedenciaMin)
             .putExtra(LembreteReceiver.EXTRA_SERVICO, agendamento.servico)
@@ -36,21 +38,22 @@ class LembretesAndroid(private val context: Context, private val ajustes: () -> 
             .putExtra(LembreteReceiver.EXTRA_TITULO, "${agendamento.hora} · $nomeCliente")
             .putExtra(LembreteReceiver.EXTRA_TEXTO, "${agendamento.servico} em ${porExtenso(ajustes.antecedenciaMin)}")
         val envio = Entregas.marcar(context, agendamento.id, intent)
-        alarmes.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, disparo, pendente(agendamento.id, envio))
+        alarmes.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, maxOf(disparo, agora), pendente(agendamento.id, envio))
     }
 
-    override fun cancelar(agendamentoId: Long) {
+    @Synchronized override fun cancelar(agendamentoId: Long) {
         context.getSystemService(NotificationManager::class.java).cancel(agendamentoId.toInt())
         cancelarAlarme(agendamentoId)
     }
 
-    private fun cancelarAlarme(id: Long) {
-        Entregas.cancelar(context, id)
+    private fun cancelarAlarme(id: Long): Boolean {
+        val pendenteAntes = Entregas.cancelar(context, id)
         val existente = PendingIntent.getBroadcast(
             context, id.toInt(), Intent(context, LembreteReceiver::class.java),
             PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
-        ) ?: return
-        alarmes.cancel(existente)
+        )
+        if (existente != null) alarmes.cancel(existente)
+        return pendenteAntes
     }
 
     private fun pendente(id: Long, intent: Intent): PendingIntent = PendingIntent.getBroadcast(
