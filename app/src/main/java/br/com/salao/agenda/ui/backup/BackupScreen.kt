@@ -35,6 +35,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -89,6 +90,7 @@ fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel())
     val context = LocalContext.current
     val estado by vm.estado.collectAsStateWithLifecycle()
     val ocupado by vm.ocupado.collectAsStateWithLifecycle()
+    val previa by vm.previa.collectAsStateWithLifecycle()
     var entrada by rememberSaveable { mutableStateOf("") }
     var confirmarRestauracao by rememberSaveable { mutableStateOf(false) }
     var confirmarDesconexao by rememberSaveable { mutableStateOf(false) }
@@ -108,7 +110,7 @@ fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel())
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Nuvem(ocupado, salvo = conectada && estado.ultimoErro == null, Modifier.entrada(cascata, 0).size(220.dp, 168.dp))
+        Nuvem(ocupado, salvo = conectada && estado.ultimoBackup != null && estado.ultimoErro == null, Modifier.entrada(cascata, 0).size(220.dp, 168.dp))
         AnimatedContent(
             when {
                 ocupado -> "Conversando com o Google"
@@ -140,7 +142,7 @@ fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel())
             }
             estado.ultimoErro?.let {
                 Cartao(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, cor = lerp(PainelTopo, Vermelho, 0.12f), margem = 16.dp) {
-                    Text("O último envio não deu certo", style = MaterialTheme.typography.titleSmall, color = Vermelho)
+                    Text("Não foi possível concluir a operação", style = MaterialTheme.typography.titleSmall, color = Vermelho)
                     Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
                 }
             }
@@ -190,15 +192,14 @@ fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel())
     if (confirmarRestauracao) {
         val destino = estado.planilhaId ?: idPlanilha(entrada)
         Confirmacao(
-            titulo = "Restaurar da planilha?",
-            texto = "Os dados da agenda neste celular serão substituídos pelos da planilha. " +
-                "Alterações posteriores ao backup serão perdidas.",
-            acao = "Restaurar",
-            perigo = true,
+            titulo = "Conferir a planilha",
+            texto = "Você verá um resumo antes de substituir os dados deste celular.",
+            acao = "Ver prévia",
             voltar = "Cancelar",
             acaoLiberada = destino != null && !ocupado,
             aoConfirmar = { fechar ->
                 if (destino != null) {
+                    confirmarRestauracao = false
                     vm.restaurar(destino)
                     entrada = ""
                     fechar()
@@ -211,6 +212,24 @@ fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel())
                     Campo(entrada, { entrada = it }, "Link ou ID da planilha", erro = entrada.isNotBlank() && destino == null)
                 }
             },
+        )
+    }
+    previa?.let { exibida ->
+        DisposableEffect(exibida) {
+            onDispose { if (vm.previa.value === exibida) vm.cancelarPrevia() }
+        }
+        Confirmacao(
+            titulo = "Restaurar esta cópia?",
+            texto = exibida.resumo + "\n\nOs dados da agenda neste celular serão substituídos. " +
+                "Alterações posteriores ao backup serão perdidas.\n\n" +
+                "Fotos e preferências não estão na planilha e não voltam numa instalação nova. Os ajustes deste aparelho ficam como estão. " +
+                "Fotos locais só são preservadas para clientes com o mesmo ID, nome e telefone.",
+            acao = "Restaurar",
+            perigo = true,
+            voltar = "Cancelar",
+            acaoLiberada = !ocupado,
+            aoConfirmar = { vm.confirmarRestauracao(exibida) },
+            aoFechar = vm::cancelarPrevia,
         )
     }
     if (confirmarDesconexao) {
