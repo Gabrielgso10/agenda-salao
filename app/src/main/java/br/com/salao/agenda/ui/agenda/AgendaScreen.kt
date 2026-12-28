@@ -1,5 +1,17 @@
 package br.com.salao.agenda.ui.agenda
 
+import android.content.res.Configuration
+import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DatePickerState
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TextButton
+import java.time.Instant
+import java.time.ZoneOffset
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -135,11 +147,13 @@ private val DIA_COMPLETO = DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM 'de' y
 val MODALIDADES = listOf("Pix", "Dinheiro", "Débito", "Crédito", "Outros")
 
 /** Domingo de referência: as páginas de dias e semanas contam a partir dele. */
-private val DOMINGO_ZERO: LocalDate = LocalDate.of(2000, 1, 2)
-private const val DIAS = 36_525
-private const val SEMANAS = DIAS / 7
+private val DOMINGO_ZERO: LocalDate = LocalDate.of(1899, 12, 31)
+// Mesmo intervalo do DatePicker Material. A primeira semana começa no domingo anterior.
+private val PRIMEIRO = LocalDate.of(1900, 1, 1)
+private val DIAS = ChronoUnit.DAYS.between(DOMINGO_ZERO, LocalDate.of(2101, 1, 1)).toInt()
+private val SEMANAS = (DIAS + 6) / 7
 
-private fun paginaDoDia(dia: LocalDate) = ChronoUnit.DAYS.between(DOMINGO_ZERO, dia).toInt().coerceIn(0, DIAS - 1)
+private fun paginaDoDia(dia: LocalDate) = ChronoUnit.DAYS.between(DOMINGO_ZERO, dia).toInt().coerceIn(1, DIAS - 1)
 
 /**
  * Pager que segue [pagina] e avisa quando a pessoa o arrasta. Só o arrasto do dedo muda o dia: assim
@@ -151,7 +165,11 @@ private fun rememberPagerLigado(pagina: Int, total: Int, aoArrastar: (Int) -> Un
     val paginaAtual by rememberUpdatedState(pagina)
     val avisar by rememberUpdatedState(aoArrastar)
     LaunchedEffect(pagina) {
-        if (pager.currentPage != pagina || pager.currentPageOffsetFraction != 0f) pager.animateScrollToPage(pagina)
+        if (kotlin.math.abs(pager.currentPage - pagina) > 1) {
+            pager.scrollToPage(pagina)
+        } else if (pager.currentPage != pagina || pager.currentPageOffsetFraction != 0f) {
+            pager.animateScrollToPage(pagina)
+        }
     }
     LaunchedEffect(pager) {
         var arrastou = false
@@ -197,9 +215,9 @@ fun AgendaScreen(vm: SalaoViewModel) {
             CabecaDoDia(dia, hoje, ::irPara)
             Semana(dia, hoje, porDia, ::irPara)
             ResumoDoDia(porDia[diaIso].orEmpty())
-            val pager = rememberPagerLigado(paginaDoDia(dia), DIAS) { irPara(DOMINGO_ZERO.plusDays(it.toLong())) }
+            val pager = rememberPagerLigado(paginaDoDia(dia) - 1, DIAS - 1) { irPara(PRIMEIRO.plusDays(it.toLong())) }
             HorizontalPager(pager, Modifier.fillMaxSize(), key = { it }) { pagina ->
-                val data = DOMINGO_ZERO.plusDays(pagina.toLong())
+                val data = PRIMEIRO.plusDays(pagina.toLong())
                 LinhaDoTempo(
                     doDia = porDia[data.toString()].orEmpty(),
                     minutoAtual = if (data == hoje) agora.hour * 60 + agora.minute else null,
@@ -249,12 +267,52 @@ private fun rememberAgora() = produceState(LocalDateTime.now()) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Calendario(dia: LocalDate, irPara: (LocalDate) -> Unit, fechar: () -> Unit) {
+    // O Material representa dias civis pela meia-noite UTC, inclusive em fusos negativos.
+    val estado = remember(dia) {
+        DatePickerState(
+            locale = PT_BR,
+            initialSelectedDateMillis = dia.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+        )
+    }
+    DatePickerDialog(
+        onDismissRequest = fechar,
+        confirmButton = {
+            TextButton(enabled = estado.selectedDateMillis != null, onClick = {
+                estado.selectedDateMillis?.let { irPara(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
+                fechar()
+            }) { Text("OK") }
+        },
+        dismissButton = { TextButton(onClick = fechar) { Text("Cancelar") } },
+    ) {
+        val contexto = LocalContext.current
+        val config = LocalConfiguration.current
+        val brasileiro = remember(contexto, config) {
+            contexto.createConfigurationContext(Configuration(config).apply { setLocale(PT_BR) })
+        }
+        CompositionLocalProvider(
+            LocalContext provides brasileiro,
+            LocalConfiguration provides brasileiro.resources.configuration,
+        ) {
+            DatePicker(estado)
+        }
+    }
+}
+
 @Composable
 private fun CabecaDoDia(dia: LocalDate, hoje: LocalDate, irPara: (LocalDate) -> Unit) {
+    var calendario by rememberSaveable { mutableStateOf(false) }
+    if (calendario) {
+        Calendario(dia, irPara) { calendario = false }
+    }
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         AnimatedContent(
             dia,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f)
+                .clickable(role = Role.Button, onClickLabel = "Abrir calendário") { calendario = true }
+                .semantics { contentDescription = "Calendário, ${dia.format(DIA_COMPLETO)}" },
             transitionSpec = {
                 val sentido = if (targetState > initialState) 1 else -1
                 (slideInVertically(Movimento.amplo()) { sentido * it / 2 } + fadeIn()) togetherWith
@@ -263,16 +321,21 @@ private fun CabecaDoDia(dia: LocalDate, hoje: LocalDate, irPara: (LocalDate) -> 
             label = "dia",
         ) { d ->
             Column {
-                Text(
-                    when (ChronoUnit.DAYS.between(hoje, d)) {
-                        0L -> "Hoje"
-                        1L -> "Amanhã"
-                        -1L -> "Ontem"
-                        else -> d.dayOfWeek.getDisplayName(TextStyle.FULL, PT_BR).replaceFirstChar { it.uppercase() }
-                    } + if (d.year != hoje.year) " · ${d.year}" else "",
-                    style = MaterialTheme.typography.labelLarge, color = Blush,
-                )
-                Text(d.format(DIA_E_MES), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.DateRange, null, Modifier.size(18.dp), tint = Blush)
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        when (ChronoUnit.DAYS.between(hoje, d)) {
+                            0L -> "Hoje"
+                            1L -> "Amanhã"
+                            -1L -> "Ontem"
+                            else -> d.dayOfWeek.getDisplayName(TextStyle.FULL, PT_BR).replaceFirstChar { it.uppercase() }
+                        } + if (d.year != hoje.year) " · ${d.year}" else "",
+                        style = MaterialTheme.typography.labelLarge, color = Blush,
+                    )
+                }
+                Text(d.format(DIA_E_MES), style = MaterialTheme.typography.titleLarge)
+
             }
         }
         AnimatedVisibility(

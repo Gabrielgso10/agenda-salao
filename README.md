@@ -2,13 +2,13 @@
 
 App Android para a dona do salão controlar agenda, clientes e recebimentos. Funciona sem internet; os dados ficam só no celular.
 
-**Versão atual:** 0.8.0 (configurações e temas de cores)
+**Versão atual:** 0.9.0 (calendário na Agenda e prévia antes de restaurar o backup)
 
 ## O que já faz
 - Cadastro de clientes com busca; exclusão só para quem não tem pedidos.
 - Importar clientes dos contatos do celular: a pessoa escolhe quem entra ou importa todos de uma vez, quem já está cadastrada aparece marcada e números sem DDD recebem o DDD indicado. O app só lê os contatos, e a permissão é pedida no primeiro uso.
 - Foto da cliente vinda do contato do celular, inclusive para quem já estava cadastrada, ou escolhida na galeria. O WhatsApp não permite que outros apps leiam a foto de perfil. As fotos não vão para a planilha de backup.
-- Agenda por dia, com bloqueio de horários que se sobrepõem levando em conta a duração do atendimento.
+- Agenda por dia, com calendário para ir direto a qualquer data ao tocar no dia do cabeçalho, e com bloqueio de horários que se sobrepõem levando em conta a duração do atendimento.
 - Catálogo de serviços (aba Serviços) com duração e preço, que preenche o agendamento automaticamente.
 - Editar agendamento (serviço, dia, horário, duração, valor) e cancelar mantendo o histórico.
 - Editar clientes.
@@ -20,10 +20,10 @@ App Android para a dona do salão controlar agenda, clientes e recebimentos. Fun
 - Financeiro por mês: recebido, atendimentos, valor dos atendimentos, ticket médio, por forma de pagamento.
 - Gráficos de recebido por dia e dos últimos 6 meses; fechamento do mês para compartilhar.
 - Parcelamento do saldo com vencimentos mensais; pagamentos quitam as parcelas em ordem.
-- Lista de cobranças atrasadas, aviso diário às 9h e mensagem de cobrança pronta no WhatsApp.
-- Bloqueio do app com a digital, rosto ou senha do próprio celular. Pede de novo depois de 1 minuto fora do app.
+- Lista de cobranças atrasadas, aviso diário (às 9h por padrão) e mensagem de cobrança pronta no WhatsApp.
+- Bloqueio do app com a digital, rosto ou senha do próprio celular. Pede de novo depois de 1 minuto fora do app, ou de 5 ou 15, como escolhido em Configurações.
 - Dados fora do backup automático do Android; o backup oficial é a planilha Google.
-- Backup numa planilha Google (login com a conta Google, escopo `drive.file`: o app só vê a planilha que criou), manual ou automático diário, e restauração "tudo ou nada".
+- Backup numa planilha Google (login com a conta Google, escopo `drive.file`: o app só vê a planilha que criou), manual ou automático diário, e restauração "tudo ou nada", com prévia do que será trazido antes de confirmar.
 
 ## Configuração do Google (uma vez)
 O login usa um cliente OAuth do tipo **Android** no Google Cloud, ligado ao pacote `br.com.salao.agenda` e ao SHA-1 da chave de assinatura do release. Nenhum segredo fica no app. Passos:

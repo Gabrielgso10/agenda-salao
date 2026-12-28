@@ -49,6 +49,24 @@ class LembretesAndroidTest {
         assertTrue(doAtendimento().isEmpty())
     }
 
+    @Test fun avisoJaDevidoSoERearmadoEnquantoPendente() {
+        val inicio = java.time.LocalDateTime.now().plusHours(1).withSecond(0).withNano(0)
+        val ag = atendimento.copy(data = inicio.toLocalDate().toString(), hora = inicio.toLocalTime().toString())
+        lembretes.agendar(ag, "Teste")
+        val antigo = android.content.Intent(shadowOf(doAtendimento().single().operation).savedIntent)
+        ajustes = Ajustes(antecedenciaMin = 120)
+        val antes = System.currentTimeMillis()
+        lembretes.agendar(ag, "Teste")
+        val novo = doAtendimento().single()
+        assertTrue(novo.triggerAtMs in antes..System.currentTimeMillis())
+        assertTrue(!Entregas.consumir(app, ag.id, antigo))
+        assertTrue(Entregas.consumir(app, ag.id, shadowOf(novo.operation).savedIntent))
+        lembretes.agendar(ag, "Teste")
+        assertTrue(doAtendimento().isEmpty())
+        lembretes.agendar(ag.copy(id = 99), "Teste")
+        assertTrue(doAtendimento().isEmpty())
+    }
+
     @Test fun tempoPorExtenso() =
         assertEquals(listOf("15 minutos", "1 hora", "2 horas"), listOf(15, 60, 120).map(LembretesAndroid::porExtenso))
 }

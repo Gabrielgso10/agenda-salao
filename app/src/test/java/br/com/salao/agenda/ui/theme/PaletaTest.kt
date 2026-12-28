@@ -42,6 +42,13 @@ class PaletaTest {
         assertEquals(emptyList<String>(), ruins)
     }
 
+    @Test fun oContornoDosControlesApareceSobreTodasAsSuperficies() {
+        val ruins = paletas().filter { (_, p) ->
+            listOf(p.fundo, p.painel, p.painelAlto, p.painelTopo).any { contraste(p.contorno, it) < 3f }
+        }.map { it.first }
+        assertEquals(emptyList<String>(), ruins)
+    }
+
     @Test fun claraEhClaraEEscuraEhEscura() {
         TemaCor.entries.forEach {
             assertTrue(it.rotulo, it.clara.clara && it.clara.fundo.luminance() > 0.8f)

@@ -6,6 +6,8 @@ import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import br.com.salao.agenda.SalaoApplication
+import br.com.salao.agenda.backup.BackupOcupado
+import br.com.salao.agenda.backup.PreviaRestauracao
 import br.com.salao.agenda.backup.BackupWorker
 import br.com.salao.agenda.backup.ContaGoogle
 import br.com.salao.agenda.backup.EstadoBackup
@@ -41,6 +43,9 @@ class BackupViewModel internal constructor(
     private val prefs = app.preferenciasBackup
     val estado: StateFlow<EstadoBackup> = prefs.estado
 
+    private val _previa = MutableStateFlow<PreviaRestauracao?>(null)
+    val previa = _previa.asStateFlow()
+
     private val _ocupado = MutableStateFlow(false)
     val ocupado: StateFlow<Boolean> = _ocupado.asStateFlow()
 
@@ -62,7 +67,7 @@ class BackupViewModel internal constructor(
     fun restaurar(id: String) = iniciar(Acao.Restaurar(id))
 
     private fun iniciar(acao: Acao) {
-        if (_ocupado.value) return
+        if (_ocupado.value || _previa.value != null) return
         viewModelScope.launch {
             _ocupado.value = true
             try {
@@ -126,14 +131,39 @@ class BackupViewModel internal constructor(
             }
             is Acao.Restaurar -> {
                 val id = acao.id ?: throw RegraNegocioException("Nenhuma planilha de backup conectada ainda.")
-                app.backupService.restaurar(api, id)
-                prefs.registrarRestauracao(id)
+                _previa.value = app.backupService.preparar(api, id)
+            }
+        }
+    }
+
+    fun cancelarPrevia() {
+        _previa.value?.let(app.backupService::cancelar)
+        _previa.value = null
+    }
+
+    override fun onCleared() = cancelarPrevia()
+
+    fun confirmarRestauracao(exibida: PreviaRestauracao) {
+        if (_ocupado.value || _previa.value !== exibida) return
+        viewModelScope.launch {
+            _ocupado.value = true
+            _previa.value = null
+            try {
+                app.backupService.confirmar(exibida, prefs::registrarRestauracao)
                 _mensagens.send("Dados restaurados da planilha.")
+            } catch (e: Exception) {
+                falhou(e)
+            } finally {
+                _ocupado.value = false
             }
         }
     }
 
     private suspend fun falhou(e: Exception) {
+        if (e is BackupOcupado) {
+            _mensagens.send("Há outra operação de backup em andamento. Tente de novo em instantes.")
+            return
+        }
         val msg = traduzirFalha(e).mensagem
         prefs.registrarErro(msg)
         _mensagens.send(msg)

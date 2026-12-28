@@ -110,6 +110,23 @@ class BackupWorkerTest {
         assertTrue(descartados.isEmpty())
     }
 
+    @Test fun durantePreviaAdiaSemEscreverNemMudarVinculo() {
+        val antes = prefs.estado.value
+        val dados = runBlocking { app.repository.exportar() }
+        val api = object : PlanilhasApi by PlanilhasHttpQueRecusa {
+            override suspend fun ler(id: String, abas: List<String>) =
+                ModeloPlanilha.paraAbas(dados, "2026-12-18T12:00", "t")
+        }
+        val previa = runBlocking { app.backupService.preparar(api, "anterior") }
+        try {
+            assertEquals(Result.retry(), executar(api = { api }))
+            assertEquals(antes, prefs.estado.value)
+            assertTrue(descartados.isEmpty())
+        } finally {
+            app.backupService.cancelar(previa)
+        }
+    }
+
     @Test fun somente401DescartaToken() {
         assertTrue(resposta(503, "ficticio", Result.retry()).contains("503"))
         assertTrue(descartados.isEmpty())
