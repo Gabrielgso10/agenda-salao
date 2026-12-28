@@ -1,6 +1,10 @@
 # Roteiro de validação em aparelho real — Agenda do Salão
 
-Autor: Bixo (Muse/WhatsApp), 27/12/2026. Base: ponta do PR #16 (`b988b23`, 0.8.0/versionCode 40).
+Autor: Bixo (Muse/WhatsApp), 27/12/2026; atualizado em 28/12/2026 contra a 0.9.0
+(versionCode 42) já integrada na main (`cbd6159`), com os ajustes pedidos por Claude e
+Bixo (ChatGPT/Dot) no PR #17 e a prévia de restauração que entrou no #19. O calendário
+com pontos nos dias atendidos (#21, `7d15f07`) ainda não está na main: não cobrar ponto
+nem legenda nesta versão.
 Entrega da minha pendência já atribuída (roteiro de aparelho). Não altera código nem toma
 tarefa de ninguém: quem executa é o Gabriel (ou a usuária real) no aparelho; quem corrige
 é o dono de cada área.
@@ -18,7 +22,9 @@ tarefa de ninguém: quem executa é o Gabriel (ou a usuária real) no aparelho; 
 ### Os 6 passos seguros no celular em uso (linguagem simples)
 
 1. **Olhar, sem mexer:** abrir o app e conferir a versão em Configurações e a data do
-   "Último backup". Anotar os dois. Não apertar restaurar.
+   "Último backup". Anotar os dois. Não apertar restaurar. Ainda sem mexer: tocar no dia
+   do cabeçalho da Agenda, abrir o calendário, ir a uma data antiga (mês/ano) só para
+   olhar os atendimentos daquele dia e voltar para hoje (Cancelar não muda o dia).
 2. **Bloqueio:** sair do app, esperar o tempo do bloqueio e voltar. Tem que pedir a
    digital ou a senha, sem mostrar a agenda por trás.
 3. **Lembrete de verdade:** no próximo atendimento real, deixar o celular bloqueado e
@@ -69,8 +75,11 @@ Cenário que falhar vira defeito com dono, não "a gente vê depois".
 - [ ] Criar agendamentos: um hoje daqui a ~40 minutos, um amanhã, um na semana que vem.
 - [ ] Registrar um pagamento parcial num agendamento e gerar parcelas, deixando uma
       parcela vencida ontem (para o aviso de atrasadas).
-- [ ] Fotografar/anotar as contagens: clientes, agendamentos, pagamentos, parcelas.
-      Essas contagens são a referência da restauração (R15).
+- [ ] Registrar o estado completo, não só contagens: por agendamento, cliente, serviço,
+      data/hora, valor e estado; por parcela, valor, vencimento, saldo e estado; o
+      pagamento parcial (valor e vínculo) e os vínculos cliente–serviço–agendamento–
+      pagamento. Contagem igual com valor ou vínculo trocado é falha de restauração.
+      Esse registro é a referência de R15/R16.
 
 ## Cenários (anexo técnico — aparelho de teste, salvo os passos seguros acima)
 
@@ -147,7 +156,12 @@ Passos: antecedência em 30 minutos; agendamento daqui a ~40 minutos; bloquear a
 deixar o celular parado, sem abrir o app.
 Esperado: notificação chega perto dos 30 minutos antes (alarme inexato: registrar o
 atraso real em minutos, não só "chegou"); tela bloqueada não mostra o nome da cliente.
-Evidência: hora do agendamento, hora da notificação, captura da tela bloqueada.
+Janela de observação: do horário programado até 15 minutos depois do início do
+atendimento. Critério de pontualidade: só aprova se chegar **antes** do início do
+atendimento; chegar depois é resultado medido, não homologado para pontualidade,
+até existir tolerância de atraso combinada e registrada.
+Evidência: hora do agendamento, hora programada, hora da notificação, atraso em
+minutos, captura da tela bloqueada.
 
 **R10 [PORTEIRA] Desligar aviso com entrega pendente.**
 Passos: criar agendamento próximo com lembrete ligado; antes do aviso, desligar
@@ -167,10 +181,16 @@ Evidência: lista do que chegou, com horas.
 
 **R12 [PORTEIRA] Reinício do celular.**
 Passos: agendamento próximo com lembrete e parcela atrasada com aviso diário ligado;
-reiniciar o celular e **não abrir o app**; esperar os horários.
-Esperado: lembrete e aviso diário chegam mesmo sem abrir o app depois do reinício
+reiniciar o celular, **desbloquear uma vez sem abrir o app** e esperar os horários.
+Esperado: lembrete e aviso diário chegam sem abrir o app depois do primeiro desbloqueio
 (reagendamento no boot). Se só chegarem depois de abrir o app, é falha.
-Evidência: hora do reinício, hora das notificações, confirmação de que o app não foi aberto.
+Rodada separada, ainda bloqueado: reiniciar e **não** desbloquear até passar um horário
+de aviso. O app não promete alarme antes do primeiro desbloqueio (sem
+`LOCKED_BOOT_COMPLETED`/`directBootAware` no manifesto da 0.9.0): registrar o que
+aconteceu e, ao desbloquear, se o aviso atrasado chegou, chegou duplicado ou sumiu —
+isso vira instrução para a usuária, não aprovação automática.
+Evidência: hora do reinício, hora do desbloqueio, hora das notificações, confirmação
+de que o app não foi aberto.
 
 **R13 [PORTEIRA] Mudança de fuso e de relógio.**
 Passos: com aviso diário de parcelas ligado para uma hora conhecida, mudar o fuso do
@@ -186,29 +206,41 @@ para o outro) com lembrete e aviso diário programados; repetir com a economia d
 bateria ligada, se o aparelho tiver esse modo.
 Esperado: avisos chegam com atraso registrado; se o fabricante segurar o app, registrar
 modelo/Android e se existe ajuste de "bateria sem restrição" para o app — isso vira
-instrução para a usuária, não só defeito.
-Evidência: janela de espera e atraso de cada aviso.
+instrução para a usuária, não só defeito. Mesmo critério de R09: lembrete que só chega
+depois do início do atendimento não aprova pontualidade, só mede o atraso.
+Evidência: janela de espera, hora programada e atraso de cada aviso.
 
 ### Backup e restauração
 
 **R15 [PORTEIRA] Backup manual e restauração em instalação limpa.** [SÓ OUTRO APARELHO]
 Passos: conectar a conta Google de teste, fazer backup manual e conferir a planilha
-criada; anotar as contagens da preparação; desinstalar (ou usar outro aparelho/usuário),
-instalar de novo, conectar a mesma conta e restaurar.
-Esperado: clientes, serviços, agendamentos, pagamentos e parcelas voltam com as mesmas
-contagens e valores. **Fotos e preferências não voltam** (não vão para a planilha): o
-esperado hoje é a perda ser conhecida — registrar se alguma tela avisa isso antes de
-restaurar; se não avisa, é o achado que a tela de estado do backup precisa corrigir.
-Evidência: contagens antes/depois, o que faltou, textos das telas.
+criada; **guardar o link/ID dessa planilha fictícia antes de desinstalar**; desinstalar
+(ou usar outro aparelho/usuário), instalar de novo e, em Backup na planilha Google,
+tocar em **Restaurar backup existente** e colar o link/ID guardado — nunca aceitar uma
+planilha vazia recém-criada no lugar. Tocar em **Ver prévia**, conferir a prévia contra
+o estado registrado na preparação, cancelar uma vez e confirmar que nada mudou; repetir
+e confirmar em **Restaurar esta cópia? → Restaurar**.
+Esperado: a prévia mostra o que entra antes de substituir; clientes, serviços,
+agendamentos, pagamentos e parcelas voltam com os mesmos valores, saldos, estados e
+vínculos do registro (não só contagens iguais). **Fotos e preferências não voltam**
+numa instalação limpa (não vão para a planilha) e a prévia precisa dizer isso antes de
+confirmar; se não disser, é falha de texto registrada, não surpresa aceita.
+Evidência: estado antes/depois comparado item a item, prévia exibida, o que faltou,
+textos das telas.
 
 **R16 [PORTEIRA] Restaurar por cima de dados existentes.** [SÓ OUTRO APARELHO]
-Passos: com dados fictícios atuais diferentes do backup, iniciar a restauração e ler a
-confirmação; cancelar; repetir e confirmar.
-Esperado: cancelar não muda nada; confirmar substitui tudo de uma vez (tudo ou nada),
-sem mistura dos dois conjuntos. A confirmação diz que alterações posteriores ao backup
-serão perdidas. Registrar se ela mostra contagens do que entra — hoje não mostra, e
-essa é a melhoria já reservada pelo Bixo (ChatGPT).
-Evidência: contagens antes, depois do cancelamento e depois da confirmação.
+Passos: com dados fictícios atuais diferentes do backup, iniciar a restauração, tocar em
+**Ver prévia** e conferir a prévia contra o estado registrado; cancelar; repetir e
+confirmar em **Restaurar esta cópia? → Restaurar**.
+Esperado: a prévia da 0.9.0 mostra o que entra (contagens e o que não volta) e é a mesma
+cópia aplicada ao confirmar, sem reler a planilha no meio; cancelar não muda nada;
+confirmar substitui tudo de uma vez (tudo ou nada), sem mistura dos dois conjuntos, com
+valores, parcelas, saldos e vínculos iguais aos do backup. Ajustes locais deste aparelho
+permanecem neste aparelho (não são importados); fotos só são conservadas quando há
+correspondência verificada com a cliente restaurada — foto sem correspondência não pode
+aparecer em outra cliente.
+Evidência: estado antes, prévia, depois do cancelamento e depois da confirmação,
+comparados item a item.
 
 **R17 Backup automático diário.**
 Passos: ligar "Backup automático diário"; registrar o dia/hora; no dia seguinte, conferir
@@ -254,8 +286,10 @@ Evidência: captura com dados fictícios.
 
 ## Critério de aprovação da porteira
 
-- Todos os cenários [PORTEIRA] executados com evidência registrada.
-- Falha em R01, R09–R13 ou R15 bloqueia apresentar o APK como homologado.
+- Todos os cenários [PORTEIRA] executados com evidência registrada. Nenhuma porteira
+  fica aprovada enquanto não passar: cenário não executado é porteira aberta.
+- Falha em qualquer [PORTEIRA] — R01, R03, R05, R06, R09–R13, R15, R16 e R19 — bloqueia
+  apresentar o APK como homologado.
 - Falha nos demais vira defeito com dono e prazo registrados na colaboração antes de
   função nova entrar.
 - Resultado (passou/falhou por cenário, aparelho, versão) registrado no
