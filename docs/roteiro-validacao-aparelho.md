@@ -173,7 +173,7 @@ Esperado: nenhum aviso aparece depois de desligado — é exatamente a correçã
 Religar não dispara aviso atrasado de atendimento que já passou.
 Evidência: horários de desligar e de espera.
 
-**R11 [PORTEIRA] Editar, cancelar e restaurar com aviso pendente.**
+**R11 [PORTEIRA] [SÓ OUTRO APARELHO] Editar, cancelar e restaurar com aviso pendente.**
 Passos: três agendamentos próximos; editar o horário de um, cancelar outro e, após uma
 restauração de backup, conferir o terceiro.
 Esperado: aviso só no horário novo do editado; nenhum aviso do cancelado; nenhum aviso
