@@ -5,6 +5,34 @@ Entrega da minha pendência já atribuída (roteiro de aparelho). Não altera c�
 tarefa de ninguém: quem executa é o Gabriel (ou a usuária real) no aparelho; quem corrige
 é o dono de cada área.
 
+## Comece por aqui — este celular tem dados reais?
+
+**Pergunta obrigatória antes de qualquer passo: este celular tem dados reais do salão?**
+
+- **Se sim** (é o celular em uso): faça **só os 6 passos seguros** abaixo. Não cadastre
+  cliente fictícia nesse banco, não desinstale, não restaure backup por cima e não importe
+  contatos. Os 21 cenários completos são anexo técnico para **outro aparelho** ou instância
+  separada.
+- **Se não** (aparelho de teste, sem dado real): siga para a preparação e os 21 cenários.
+
+### Os 6 passos seguros no celular em uso (linguagem simples)
+
+1. **Olhar, sem mexer:** abrir o app e conferir a versão em Configurações e a data do
+   "Último backup". Anotar os dois. Não apertar restaurar.
+2. **Bloqueio:** sair do app, esperar o tempo do bloqueio e voltar. Tem que pedir a
+   digital ou a senha, sem mostrar a agenda por trás.
+3. **Lembrete de verdade:** no próximo atendimento real, deixar o celular bloqueado e
+   anotar se o aviso chegou e com quanto atraso. Não criar atendimento de teste.
+4. **Letra grande:** aumentar a fonte do celular, passear pela agenda e pelos clientes e
+   voltar a fonte ao normal. Nada pode ficar cortado a ponto de esconder valor ou botão.
+5. **WhatsApp sem enviar:** abrir a confirmação de um atendimento, conferir nome, serviço
+   e horário, e **voltar sem enviar**.
+6. **Tema:** trocar claro/escuro e conferir se dá para ler tudo com o brilho baixo.
+   Voltar ao tema de sempre no fim.
+
+Qualquer passo que falhe: anotar o que a tela mostrou, com a hora. Não tentar consertar
+desinstalando — isso apaga os dados reais.
+
 ## Por que este roteiro é a porteira
 
 Os testes automatizados provam a lógica em simulação. O que ainda não foi provado em
@@ -16,9 +44,10 @@ Cenário que falhar vira defeito com dono, não "a gente vê depois".
 
 ## Regras da execução
 
-1. **Só dados fictícios.** Nomes como "Cliente Teste Um", telefones inventados
-   (ex.: 11 90000-0001). Nada de cliente real, foto real ou planilha real de produção.
-   Use uma conta Google de teste ou uma planilha criada só para isto, e apague no fim.
+1. **Só dados fictícios, e só em aparelho sem dados reais.** Nomes como "Cliente Teste
+   Um", telefones inventados (ex.: 11 90000-0001). Nada de cliente real, foto real ou
+   planilha real de produção. No fim, apague **apenas a planilha criada neste teste**,
+   conferindo a conta Google antes de apagar — nunca a planilha de produção.
 2. Anote antes de começar: modelo do celular, versão do Android, versão/versionCode
    do app (Configurações mostra a versão), tema/modo escolhidos e hora de início.
 3. Cada cenário tem **passos**, **esperado** e **evidência**. Evidência é: passou/falhou,
@@ -30,7 +59,7 @@ Cenário que falhar vira defeito com dono, não "a gente vê depois".
 5. Relógio e fuso mexidos nos cenários R12/R13 voltam ao automático no fim, e isso
    também é registrado.
 
-## Preparação (uma vez)
+## Preparação (uma vez) — [SÓ OUTRO APARELHO, sem dados reais]
 
 - [ ] Instalar o APK candidato e abrir uma vez. Esperado: abre sem erro, pede bloqueio
       (digital/PIN do celular) conforme o ajuste.
@@ -43,7 +72,7 @@ Cenário que falhar vira defeito com dono, não "a gente vê depois".
 - [ ] Fotografar/anotar as contagens: clientes, agendamentos, pagamentos, parcelas.
       Essas contagens são a referência da restauração (R15).
 
-## Cenários
+## Cenários (anexo técnico — aparelho de teste, salvo os passos seguros acima)
 
 ### Instalação e atualização
 
@@ -55,7 +84,7 @@ exibida, nenhum pedido de recriar cadastro. Se o Android recusar ou pedir desins
 é falha bloqueante: registrar a mensagem exata.
 Evidência: versão antes/depois + contagens iguais.
 
-**R02 Primeira abertura limpa.**
+**R02 Primeira abertura limpa.** [SÓ OUTRO APARELHO]
 Passos: em aparelho/usuário secundário sem o app, instalar e abrir.
 Esperado: nenhuma tela travada, textos legíveis, nenhum pedido de permissão antes de
 tocar na função que precisa dela (contatos só ao importar; notificações no fluxo dela).
@@ -162,7 +191,7 @@ Evidência: janela de espera e atraso de cada aviso.
 
 ### Backup e restauração
 
-**R15 [PORTEIRA] Backup manual e restauração em instalação limpa.**
+**R15 [PORTEIRA] Backup manual e restauração em instalação limpa.** [SÓ OUTRO APARELHO]
 Passos: conectar a conta Google de teste, fazer backup manual e conferir a planilha
 criada; anotar as contagens da preparação; desinstalar (ou usar outro aparelho/usuário),
 instalar de novo, conectar a mesma conta e restaurar.
@@ -172,7 +201,7 @@ esperado hoje é a perda ser conhecida — registrar se alguma tela avisa isso a
 restaurar; se não avisa, é o achado que a tela de estado do backup precisa corrigir.
 Evidência: contagens antes/depois, o que faltou, textos das telas.
 
-**R16 [PORTEIRA] Restaurar por cima de dados existentes.**
+**R16 [PORTEIRA] Restaurar por cima de dados existentes.** [SÓ OUTRO APARELHO]
 Passos: com dados fictícios atuais diferentes do backup, iniciar a restauração e ler a
 confirmação; cancelar; repetir e confirmar.
 Esperado: cancelar não muda nada; confirmar substitui tudo de uma vez (tudo ou nada),
