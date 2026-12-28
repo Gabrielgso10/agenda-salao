@@ -208,7 +208,7 @@ fun AgendaScreen(vm: SalaoViewModel, backup: EstadoBackup? = null, aoAbrirBackup
     }
     val aviso = backup?.let { b ->
         val primeira = remember(clientes) { clientes.minOfOrNull { it.cadastradoEm } }
-        avisoDeBackup(b.ultimoBackup, primeira, agora)
+        avisoDeBackup(b.ultimoEnvio, primeira, agora)
     }
     var avisoAdiadoEm by rememberSaveable { mutableStateOf<String?>(null) }
 

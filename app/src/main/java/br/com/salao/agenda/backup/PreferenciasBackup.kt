@@ -11,9 +11,12 @@ data class EstadoBackup(
     val ultimoBackup: String? = null,
     val ultimoErro: String? = null,
     val automatico: Boolean = false,
+    val anterior: String? = null,
+    val ultimoEnvio: String? = ultimoBackup,
+    internal val dono: String? = null,
 )
 
-/** Guarda só o id da planilha e datas; nenhum token ou senha. */
+/** Vínculo local e histórico do envio. Não guarda token, nome ou e-mail. */
 class PreferenciasBackup(context: Context) {
     private val prefs = context.getSharedPreferences("backup", Context.MODE_PRIVATE)
     private val _estado = MutableStateFlow(ler())
@@ -23,41 +26,78 @@ class PreferenciasBackup(context: Context) {
         planilhaId = prefs.getString("planilhaId", null),
         ultimoBackup = prefs.getString("ultimoBackup", null),
         ultimoErro = prefs.getString("ultimoErro", null),
+        anterior = prefs.getString("anterior", null),
+        dono = prefs.getString("dono", null),
+        ultimoEnvio = prefs.getString("ultimoEnvio", prefs.getString("ultimoBackup", null)),
         automatico = prefs.getBoolean("automatico", false),
     )
 
-    fun registrarSucesso(planilhaId: String, quando: String) {
-        prefs.edit { putString("planilhaId", planilhaId); putString("ultimoBackup", quando); remove("ultimoErro") }
+    @Synchronized fun registrarSucesso(planilhaId: String, quando: String, dono: String? = null) {
+        prefs.edit {
+            putString("planilhaId", planilhaId)
+            putString("dono", dono)
+            putString("ultimoBackup", quando)
+            putString("ultimoEnvio", quando)
+            remove("anterior")
+            remove("ultimoErro")
+        }
         _estado.value = ler()
     }
 
     /** Planilha recém-criada, ainda sem nenhum envio completo. */
-    fun registrarPlanilhaCriada(id: String) {
-        prefs.edit { putString("planilhaId", id); remove("ultimoBackup") }
+    @Synchronized fun registrarPlanilhaCriada(id: String) {
+        prefs.edit {
+            putString("ultimoEnvio", estado.value.ultimoEnvio)
+            putString("planilhaId", id)
+            remove("dono")
+            remove("anterior")
+            remove("ultimoBackup")
+        }
         _estado.value = ler()
     }
 
-    fun registrarRestauracao(id: String) {
+    @Synchronized fun registrarRestauracao(id: String) {
         prefs.edit {
-            if (id != estado.value.planilhaId) remove("ultimoBackup")
+            putString("ultimoEnvio", estado.value.ultimoEnvio)
+            if (id != estado.value.planilhaId) {
+                remove("ultimoBackup")
+                remove("dono")
+                putBoolean("automatico", false)
+            }
+            remove("anterior")
             putString("planilhaId", id)
             remove("ultimoErro")
         }
         _estado.value = ler()
     }
 
-    fun registrarErro(mensagem: String) {
+    @Synchronized fun registrarErroSeAtual(inicial: EstadoBackup, mensagem: String): Boolean {
+        if (estado.value !== inicial) return false
+        registrarErro(mensagem)
+        return true
+    }
+
+    @Synchronized fun registrarErro(mensagem: String) {
         prefs.edit { putString("ultimoErro", mensagem) }
         _estado.value = ler()
     }
 
-    fun definirAutomatico(ligado: Boolean) {
+    @Synchronized fun definirAutomatico(ligado: Boolean) {
         prefs.edit { putBoolean("automatico", ligado) }
         _estado.value = ler()
     }
 
-    fun desconectar() {
-        prefs.edit { clear() }
+    @Synchronized fun desconectar() {
+        val atual = estado.value
+        val id = atual.planilhaId ?: return
+        prefs.edit {
+            putString("anterior", id)
+            putString("ultimoEnvio", atual.ultimoEnvio)
+            remove("planilhaId")
+            remove("ultimoBackup")
+            remove("ultimoErro")
+            putBoolean("automatico", false)
+        }
         _estado.value = ler()
     }
 }

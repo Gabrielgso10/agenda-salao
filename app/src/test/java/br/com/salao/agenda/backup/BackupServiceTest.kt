@@ -15,7 +15,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,6 +36,7 @@ class BackupServiceTest {
 
     /** Planilha em memória que imita a API (inclusive números voltando como Double). */
     private class PlanilhaFalsa : PlanilhasApi {
+        override suspend fun proprietario(id: String) = "dono-teste"
         val planilhas = mutableMapOf<String, MutableMap<String, List<Linha>>>()
         var criadas = 0
         var leituras = 0
@@ -58,6 +58,14 @@ class BackupServiceTest {
             leituras++
             return abas.associateWith { aba -> planilhas.getValue(id)[aba].orEmpty().map { l -> l.map { if (it is Number) it.toDouble() else it } } }
         }
+    }
+
+    private val prefs = PreferenciasBackup(ctx)
+
+    private suspend fun BackupService.enviar(api: PlanilhasApi, id: String?, agora: String): String {
+        assertEquals(id, prefs.estado.value.planilhaId)
+        enviarVinculado(api, prefs, prefs.estado.value, agora, nova = id == null)
+        return requireNotNull(prefs.estado.value.planilhaId)
     }
 
     private suspend fun BackupService.restaurar(api: PlanilhasApi, planilhaId: String) =
@@ -120,7 +128,7 @@ class BackupServiceTest {
         assertEquals(5000L, destino.pedidos.first().single().saldo)
     }
 
-    @Test fun planilhaApagadaGeraNovaNoProximoBackup() = runTest {
+    @Test fun planilhaApagadaNaoGeraNovaNoProximoBackup() = runTest {
         val (_, repo) = novoRepo()
         popular(repo)
         val api = PlanilhaFalsa()
@@ -128,9 +136,8 @@ class BackupServiceTest {
         val primeiro = servico.enviar(api, null, "t1")
         assertEquals(primeiro, servico.enviar(api, primeiro, "t2"))
         api.planilhas.remove(primeiro)
-        val novo = servico.enviar(api, primeiro, "t3")
-        assertNotEquals(primeiro, novo)
-        assertEquals(2, api.criadas)
+        assertTrue(runCatching { servico.enviar(api, primeiro, "t3") }.exceptionOrNull() is PlanilhaInacessivelException)
+        assertEquals(1, api.criadas)
     }
 
     @Test fun falhaDepoisDeCriarReaproveitaAMesmaPlanilha() = runTest {
@@ -138,11 +145,10 @@ class BackupServiceTest {
         popular(repo)
         val api = PlanilhaFalsa()
         val servico = BackupService(repo, "0.5.0")
-        var salvo: String? = null
         api.falharAoGravar = true
-        assertTrue(runCatching { servico.enviar(api, salvo, "t1") { salvo = it } }.exceptionOrNull() is IOException)
+        assertTrue(runCatching { servico.enviar(api, null, "t1") }.exceptionOrNull() is IOException)
         api.falharAoGravar = false
-        assertEquals("planilha-1", servico.enviar(api, salvo, "t2") { salvo = it })
+        assertEquals("planilha-1", servico.enviar(api, prefs.estado.value.planilhaId, "t2"))
         assertEquals(1, api.criadas)
     }
 

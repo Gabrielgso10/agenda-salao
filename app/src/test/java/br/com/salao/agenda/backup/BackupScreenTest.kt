@@ -72,6 +72,7 @@ class BackupScreenTest {
         app.preferenciasBackup.registrarRestauracao("abc")
         var leituras = 0
         val api = object : PlanilhasApi {
+            override suspend fun proprietario(id: String) = "dono-teste"
             override suspend fun ler(id: String, abas: List<String>): Map<String, List<Linha>> {
                 leituras++
                 return planilha
@@ -111,5 +112,41 @@ class BackupScreenTest {
         assertNull(vm.estado.value.ultimoErro)
         assertEquals(2, leituras)
         assertNull(vm.estado.value.ultimoBackup)
+    }
+
+    @Test fun desconectarExplicaEDeixaRetomarSemDuplicar() {
+        val app = ApplicationProvider.getApplicationContext<SalaoApplication>()
+        androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(app)
+        val prefs = app.preferenciasBackup
+        prefs.registrarSucesso("abc", "2026-03-01T12:00", "A")
+        prefs.definirAutomatico(true)
+        val destinos = mutableListOf<String>()
+        val api = object : PlanilhasApi {
+            override suspend fun proprietario(id: String) = "A"
+            override suspend fun criar(titulo: String, abas: List<String>) = error("criação indevida")
+            override suspend fun garantirAbas(id: String, abas: List<String>) = Unit
+            override suspend fun substituir(id: String, conteudo: Map<String, List<Linha>>) { destinos.add(id) }
+            override suspend fun ler(id: String, abas: List<String>) = error("leitura indevida")
+        }
+        val vm = BackupViewModel(app, { ContaGoogle.Resultado.Token("teste") }, { api }, {})
+        val snackbar = SnackbarHostState()
+        compose.setContent { TemaSalao { ComPalco { BackupScreen(snackbar, vm) } } }
+        compose.onNodeWithText("Desconectar planilha").performScrollTo().performClick()
+        compose.onNodeWithText("O backup automático será desligado", substring = true).assertExists()
+        compose.onNodeWithText("A planilha continua", substring = true).assertExists()
+        compose.onNodeWithText("Desconectar").performClick()
+        compose.waitForIdle()
+        assertNull(vm.estado.value.planilhaId)
+        assertEquals(false, vm.estado.value.automatico)
+        compose.onNodeWithText("Criar nova planilha").performScrollTo().performClick()
+        compose.onNodeWithText("Cancelar").performClick()
+        compose.onNodeWithText("Retomar planilha anterior").performScrollTo().performClick()
+        compose.onNodeWithText("Substituir cópia").performClick()
+        compose.waitUntil(10000) {
+            compose.waitForIdle()
+            vm.estado.value.planilhaId == "abc"
+        }
+        assertEquals(listOf("abc"), destinos)
+        assertEquals(false, vm.estado.value.automatico)
     }
 }

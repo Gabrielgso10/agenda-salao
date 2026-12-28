@@ -119,4 +119,16 @@ class PlanilhasHttpTest {
         assertTrue(erro is PlanilhasHttp.ErroHttp && erro.codigo == 400)
         assertTrue("marcador-ficticio" !in erro?.message.orEmpty())
     }
+
+    @Test fun exigeProprietarioAtualMesmoComPermissaoDeEdicao() = runTest {
+        val ok = """{"id":"abc","trashed":false,"ownedByMe":true,"owners":[{"me":true,"permissionId":"A"}]}"""
+        for (corpo in listOf("{}", ok.replace("abc","outra"), ok.replace("false","true"),
+            ok.replace("true","false"), ok.replace("A",""))) {
+            servidor.enqueue(MockResponse().setBody(corpo))
+            assertTrue(runCatching { api.proprietario("abc") }.exceptionOrNull() is PlanilhaInacessivelException)
+        }
+        servidor.enqueue(MockResponse().setBody(ok))
+        assertEquals("A", api.proprietario("abc"))
+        repeat(6) { assertEquals("GET", servidor.takeRequest().method) }
+    }
 }

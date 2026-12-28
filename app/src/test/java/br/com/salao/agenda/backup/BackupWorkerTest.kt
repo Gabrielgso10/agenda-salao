@@ -164,10 +164,30 @@ class BackupWorkerTest {
     }
 
     private object PlanilhasHttpQueRecusa : PlanilhasApi {
+        override suspend fun proprietario(id: String) = "dono-teste"
         private fun recusar(): Nothing = throw PlanilhasHttp.ErroHttp(401, "ficticio")
         override suspend fun criar(titulo: String, abas: List<String>) = recusar()
         override suspend fun garantirAbas(id: String, abas: List<String>) = recusar()
         override suspend fun substituir(id: String, conteudo: Map<String, List<Linha>>) = recusar()
         override suspend fun ler(id: String, abas: List<String>) = recusar()
+    }
+
+    @Test fun tokenAtrasadoNaoEscreveAposDesconexao() {
+        executar(api = { PlanilhasHttpQueRecusa }, token = { prefs.desconectar(); "atrasado" })
+        assertEquals(null, prefs.estado.value.planilhaId)
+        assertEquals("anterior", prefs.estado.value.anterior)
+        assertEquals(null, prefs.estado.value.ultimoErro)
+    }
+
+    @Test fun removidaOuCompartilhadaNaoGeraOutraCopia() {
+        assertTrue(resposta(404, "", Result.success()).contains("não encontrada"))
+        MockWebServer().use { servidor ->
+            servidor.start()
+            servidor.enqueue(MockResponse().setBody("""{"id":"anterior","trashed":false,"ownedByMe":false,"owners":[{"me":false,"permissionId":"A"}]}"""))
+            assertEquals(Result.success(), executar(api = { PlanilhasHttp(servidor.url("/").toString()) { "B" } }))
+            assertEquals(1, servidor.requestCount)
+            assertEquals("GET", servidor.takeRequest().method)
+            assertTrue(mensagem().contains("mesma conta"))
+        }
     }
 }

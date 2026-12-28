@@ -110,6 +110,7 @@ class BackupViewModelTest {
 
     @Test fun sugereBackupDiarioSoDepoisDaPrimeiraCopia() {
         val api = object : PlanilhasApi {
+            override suspend fun proprietario(id: String) = "dono-teste"
             override suspend fun criar(titulo: String, abas: List<String>) = "nova"
             override suspend fun garantirAbas(id: String, abas: List<String>) = Unit
             override suspend fun substituir(id: String, conteudo: Map<String, List<Linha>>) = Unit
@@ -199,6 +200,37 @@ class BackupViewModelTest {
             } finally {
                 Dispatchers.resetMain()
             }
+        }
+    }
+
+    @Test fun consentimentoParaRetomarNaoPodeSerReutilizado() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<SalaoApplication>()
+        val tela = PendingIntent.getActivity(app, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
+        app.preferenciasBackup.registrarSucesso("abc", "2026-03-04T12:00", "A")
+        app.preferenciasBackup.desconectar()
+        var envios = 0
+        val api = object : PlanilhasApi {
+            override suspend fun proprietario(id: String) = "A"
+            override suspend fun criar(titulo: String, abas: List<String>) = error("criação indevida")
+            override suspend fun garantirAbas(id: String, abas: List<String>) = Unit
+            override suspend fun substituir(id: String, conteudo: Map<String, List<Linha>>) { envios++ }
+            override suspend fun ler(id: String, abas: List<String>) = error("leitura indevida")
+        }
+        Dispatchers.setMain(Dispatchers.Unconfined)
+        try {
+            val vm = BackupViewModel(app, { ContaGoogle.Resultado.PrecisaConsentimento(tela) }, { api }, {}, { "teste" })
+            val escolha = vm.estado.value
+            vm.reconectar(escolha, nova = false)
+            vm.aoConsentir(Intent(), false)
+            assertEquals(0, envios)
+            vm.reconectar(escolha, nova = false)
+            vm.aoConsentir(Intent(), true)
+            withTimeout(10000) { vm.ocupado.first { !it } }
+            vm.aoConsentir(Intent(), true)
+            assertEquals(1, envios)
+            assertEquals("abc", vm.estado.value.planilhaId)
+        } finally {
+            Dispatchers.resetMain()
         }
     }
 }

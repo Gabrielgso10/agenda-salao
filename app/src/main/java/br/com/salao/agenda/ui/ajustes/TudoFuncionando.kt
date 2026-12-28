@@ -103,7 +103,10 @@ internal fun conferir(permissoes: Permissoes, ajustes: Ajustes, backup: EstadoBa
     backup.ultimoBackup?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }.let { ultimo ->
         val quando = ultimo?.format(DATA_E_HORA)
         when {
-            ultimo == null -> Conferencia("Backup", "Este celular ainda não enviou nenhuma cópia.", Nivel.ATENCAO, Conserto.BACKUP)
+            ultimo == null && backup.ultimoEnvio != null -> Conferencia(
+                "Backup", "Há um envio anterior neste celular. Confira a conta e faça uma nova cópia.", Nivel.ATENCAO, Conserto.BACKUP,
+            )
+            ultimo == null -> Conferencia("Backup", "Não há registro de envio neste celular.", Nivel.ATENCAO, Conserto.BACKUP)
             agora.isAfter(ultimo.plusDays(3)) -> Conferencia("Backup", "Parado. A última cópia foi em $quando.", Nivel.ATENCAO, Conserto.BACKUP)
             backup.ultimoErro != null ->
                 Conferencia("Backup", "A última cópia foi em $quando, mas a tentativa mais recente falhou.", Nivel.ATENCAO, Conserto.BACKUP)

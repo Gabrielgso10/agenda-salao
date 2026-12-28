@@ -7,7 +7,7 @@ Use só dados fictícios e uma conta Google de teste. **Não desinstale o app do
 - Dois aparelhos (A e B) com Google Play Services, internet e sem dados reais no app.
 - O mesmo APK **release assinado** nos dois. O APK de debug do CI tem outra assinatura e o Google recusa a autorização.
   Para conferir: `apksigner verify --print-certs agenda-salao.apk` deve mostrar o SHA-1 cadastrado no cliente OAuth Android.
-- No projeto do Google Cloud: Sheets API ativada, cliente OAuth do tipo Android com o pacote `br.com.salao.agenda` e o SHA-1 acima.
+- No projeto do Google Cloud: Sheets API e Drive API ativadas, cliente OAuth do tipo Android com o pacote `br.com.salao.agenda` e o SHA-1 acima.
   Se a tela de consentimento estiver em modo de teste, inclua a conta de teste na lista de usuários.
 - Anote modelo e Android de cada aparelho, versão do app, commit e horário.
 
@@ -16,7 +16,7 @@ Use só dados fictícios e uma conta Google de teste. **Não desinstale o app do
 | # | Aparelho | Ação | Esperado |
 |---|---|---|---|
 | 1 | A | Cadastrar as clientes "Teste Um" e "Teste Dois", 1 serviço, 3 agendamentos futuros, 1 pagamento parcial e 1 parcelamento em 2x | Tudo aparece nas telas |
-| 2 | A | Backup > Conectar conta Google e fazer backup, e **cancelar** o consentimento | "A conexão com a conta Google não foi concluída…"; nenhuma planilha conectada nem criada no Drive |
+| 2 | A | Backup > Conectar e criar planilha de backup, e **cancelar** o consentimento | "A conexão com a conta Google não foi concluída…"; nenhuma planilha conectada nem criada no Drive |
 | 3 | A | Repetir e autorizar | "Backup salvo na planilha."; uma única planilha no Drive, com 6 abas |
 | 4 | A | Abrir a planilha no Drive e copiar o link | - |
 | 5 | B | Cadastrar a cliente "Descartável" | - |
@@ -36,3 +36,13 @@ Use só dados fictícios e uma conta Google de teste. **Não desinstale o app do
 ## Registro
 
 Para cada passo: PASSOU, FALHOU (com a mensagem exata) ou BLOQUEADO (com o motivo). Não registre e-mail da conta, link da planilha nem token.
+
+## Reconexão com dados fictícios
+
+Use uma planilha descartável criada pelo app e duas contas de teste. Não registre identificadores, links ou tokens.
+
+- Com uma cópia concluída e envio diário ligado, desconecte. Confira a explicação, a data do envio anterior e a planilha ainda presente no Drive. Cancele a escolha de criar outra e confirme que nenhum arquivo foi criado.
+- Retome com a mesma conta. Confira o mesmo arquivo, sem duplicação, e envio diário desligado. Só aceite substituir a cópia se os dados deste celular forem os pretendidos.
+- Compartilhe a planilha de teste com a segunda conta como editora. Selecione essa conta no Google e tente retomar. Sem conseguir selecionar e comprovar a troca, registre BLOQUEADO. Confira que a planilha original não mudou. Só crie outra pela escolha explícita.
+- Com o arquivo de teste na lixeira ou acesso revogado, confira que a tentativa manual e a automática não criam outra planilha. Repita com o vínculo de uma instalação anterior à atualização.
+- Na falta de acesso à API do Drive, o app deve impedir a escrita. Com a conexão restabelecida, repita o envio para o mesmo destino. Confira que a restauração ainda exige prévia e confirmação.

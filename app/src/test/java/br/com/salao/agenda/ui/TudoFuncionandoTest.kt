@@ -38,4 +38,11 @@ class TudoFuncionandoTest {
         assertTrue(pendentes(p, b = b).isEmpty())
         assertEquals(listOf("Bateria" to Conserto.BATERIA, "Backup" to Conserto.BACKUP), pendentes(p, b = b, nivel = Nivel.SUGESTAO))
     }
+
+    @Test fun desconectadaMostraHistoricoSemAfirmarQueEstaEmDia() {
+        val estado = EstadoBackup(anterior = "abc", ultimoEnvio = "2026-12-28T03:00")
+        val item = conferir(certo, Ajustes(), estado, agora).single { it.titulo == "Backup" }
+        assertEquals(Nivel.ATENCAO, item.nivel)
+        assertTrue(item.texto.contains("envio anterior"))
+    }
 }

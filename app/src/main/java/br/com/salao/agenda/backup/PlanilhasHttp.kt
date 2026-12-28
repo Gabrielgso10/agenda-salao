@@ -15,6 +15,19 @@ class PlanilhasHttp(
     private val token: suspend () -> String,
 ) : PlanilhasApi {
 
+    // Mesmo token e escopo drive.file. Ser editor de uma planilha compartilhada não basta.
+    override suspend fun proprietario(id: String): String {
+        val drive = if (base == BASE_PADRAO) "https://www.googleapis.com/drive/v3" else base.trimEnd('/')
+        val arquivo = chamar("GET", "$drive/files/${enc(id)}?fields=id,trashed,ownedByMe,owners(me,permissionId)", null)
+        val donos = arquivo.optJSONArray("owners")
+        val dono = donos?.optJSONObject(0)
+        if (arquivo.optString("id") != id || arquivo.optBoolean("trashed", true) ||
+            !arquivo.optBoolean("ownedByMe") || donos?.length() != 1 || dono?.optBoolean("me") != true
+        ) throw PlanilhaInacessivelException("Propriedade não confirmada.")
+        return (dono.opt("permissionId") as? String)?.takeIf { it.isNotBlank() }
+            ?: throw PlanilhaInacessivelException("Conta não identificada.")
+    }
+
     override suspend fun criar(titulo: String, abas: List<String>): String {
         val corpo = JSONObject()
             .put("properties", JSONObject().put("title", titulo))
@@ -100,6 +113,7 @@ class PlanilhasHttp(
     private suspend fun chamar(metodo: String, url: String, corpo: JSONObject?): JSONObject = withContext(Dispatchers.IO) {
         val conexao = URL(url).openConnection() as HttpURLConnection
         try {
+            conexao.instanceFollowRedirects = false
             conexao.requestMethod = metodo
             conexao.connectTimeout = 15_000
             conexao.readTimeout = 30_000
@@ -124,6 +138,7 @@ class PlanilhasHttp(
 
     class ErroHttp(val codigo: Int, detalhe: String) : IOException("Google Sheets respondeu $codigo.") {
         /** 403 porque a Sheets API não foi ativada no projeto do Google Cloud, e não por falta de acesso à planilha. */
+        val driveDesativado = codigo == 403 && "drive.googleapis.com" in detalhe && "SERVICE_DISABLED" in detalhe
         val apiDesativada = codigo == 403 && sheetsDesativado(detalhe)
     }
 

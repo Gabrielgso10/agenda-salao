@@ -32,23 +32,39 @@ class BackupService(
     private val acesso = Mutex()
     private val pendente = AtomicReference<PreviaRestauracao?>()
 
-    /**
-     * Envia tudo para a planilha. Cria uma planilha nova se [planilhaId] for nulo ou não existir mais. Devolve o id usado.
-     * [aoCriar] recebe o id assim que a planilha nasce: se a gravação falhar, a próxima tentativa usa a mesma.
-     */
-    suspend fun enviar(api: PlanilhasApi, planilhaId: String?, agoraIso: String, aoCriar: (String) -> Unit = {}): String {
+    /** A reserva inclui a escolha, a escrita e a publicação do resultado local. */
+    internal fun alterarVinculo(acao: () -> Unit): Boolean {
+        if (!acesso.tryLock()) return false
+        try {
+            acao()
+            return true
+        } finally {
+            acesso.unlock()
+        }
+    }
+
+    internal suspend fun enviarVinculado(
+        api: PlanilhasApi, prefs: PreferenciasBackup, esperado: EstadoBackup, agora: String,
+        retomar: Boolean = false, nova: Boolean = false,
+    ) {
         if (!acesso.tryLock()) throw BackupOcupado()
         try {
-            val id = planilhaId?.let {
-                try {
-                    api.garantirAbas(it, ModeloPlanilha.ABAS)
-                    it
-                } catch (e: PlanilhaInacessivelException) {
-                    null
-                }
-            } ?: api.criar(TITULO, ModeloPlanilha.ABAS).also(aoCriar)
-            api.substituir(id, ModeloPlanilha.paraAbas(repo.exportar(), agoraIso, versaoApp))
-            return id
+            if (prefs.estado.value !== esperado) throw BackupOcupado()
+            val id = when {
+                retomar && !nova && esperado.planilhaId == null && esperado.anterior != null -> esperado.anterior
+                nova && !retomar && esperado.planilhaId == null -> null
+                !retomar && !nova && esperado.planilhaId != null -> esperado.planilhaId
+                else -> throw RegraNegocioException("Escolha a planilha antes de enviar.")
+            }
+            // O vínculo pode ser legado. Mesmo sem identificador salvo, a API exige o dono atual.
+            val destino = id ?: api.criar(TITULO, ModeloPlanilha.ABAS).also(prefs::registrarPlanilhaCriada)
+            val dono = api.proprietario(destino)
+            if (dono.isBlank() || (!nova && esperado.dono != null && dono != esperado.dono)) {
+                throw RegraNegocioException("Use a conta original ou escolha uma nova planilha.")
+            }
+            if (id != null) api.garantirAbas(destino, ModeloPlanilha.ABAS)
+            api.substituir(destino, ModeloPlanilha.paraAbas(repo.exportar(), agora, versaoApp))
+            prefs.registrarSucesso(destino, agora, dono)
         } finally {
             acesso.unlock()
         }

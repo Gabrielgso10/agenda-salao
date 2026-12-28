@@ -85,6 +85,8 @@ import kotlinx.coroutines.flow.collectLatest
 
 private val FORMATO = DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm")
 
+private fun dataEnvio(valor: String) = runCatching { LocalDateTime.parse(valor).format(FORMATO) }.getOrDefault("data indisponível")
+
 @Composable
 fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel()) {
     val context = LocalContext.current
@@ -94,6 +96,7 @@ fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel())
     val sugerirAutomatico by vm.sugerirAutomatico.collectAsStateWithLifecycle()
     var entrada by rememberSaveable { mutableStateOf("") }
     var confirmarRestauracao by rememberSaveable { mutableStateOf(false) }
+    var retomar by remember(estado) { mutableStateOf<Boolean?>(null) }
     var confirmarDesconexao by rememberSaveable { mutableStateOf(false) }
 
     val consentimento = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
@@ -137,9 +140,12 @@ fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel())
             )
             if (conectada) {
                 Etiqueta(
-                    estado.ultimoBackup?.let { "Último backup: " + LocalDateTime.parse(it).format(FORMATO) } ?: "Sem data de envio neste celular",
+                    estado.ultimoBackup?.let { "Último backup: " + dataEnvio(it) } ?: "Sem data de envio neste celular",
                     if (estado.ultimoBackup != null) Verde else TintaSuave,
                 )
+            }
+            if (estado.ultimoBackup == null) estado.ultimoEnvio?.let {
+                Text("Último envio anterior neste celular: " + dataEnvio(it))
             }
             estado.ultimoErro?.let {
                 Cartao(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, cor = lerp(PainelTopo, Vermelho, 0.12f), margem = 16.dp) {
@@ -150,8 +156,12 @@ fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel())
         }
 
         Column(Modifier.fillMaxWidth().entrada(cascata, 2), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Botao(
-                if (conectada) "Fazer backup agora" else "Conectar conta Google e fazer backup",
+            if (estado.anterior != null) {
+                Botao("Retomar planilha anterior", onClick = { retomar = true }, enabled = !ocupado, modifier = Modifier.fillMaxWidth())
+                Botao("Criar nova planilha", onClick = { retomar = false }, enabled = !ocupado,
+                    estilo = EstiloBotao.SUAVE, modifier = Modifier.fillMaxWidth())
+            } else Botao(
+                if (conectada) "Fazer backup agora" else "Conectar e criar planilha de backup",
                 onClick = vm::fazerBackup, enabled = !ocupado, icone = Icons.Rounded.CloudUpload, modifier = Modifier.fillMaxWidth(),
             )
             if (!conectada) {
@@ -190,6 +200,18 @@ fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel())
         }
     }
 
+    retomar?.let { anterior ->
+        Confirmacao(
+            titulo = if (anterior) "Atualizar a planilha anterior?" else "Criar outra planilha?",
+            texto = if (anterior) "Use a conta proprietária. O envio substituirá a cópia anterior pelos dados deste celular. Para recuperar os dados da planilha, cancele e escolha Restaurar backup existente."
+                else "Será criada outra planilha na conta autorizada. A anterior continuará no Drive. O backup diário ficará desligado.",
+            acao = if (anterior) "Substituir cópia" else "Criar e enviar",
+            perigo = anterior,
+            voltar = "Cancelar",
+            aoConfirmar = { fechar -> vm.reconectar(estado, nova = !anterior); fechar() },
+            aoFechar = { retomar = null },
+        )
+    }
     if (confirmarRestauracao) {
         val destino = estado.planilhaId ?: idPlanilha(entrada)
         Confirmacao(
@@ -246,7 +268,7 @@ fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel())
     if (confirmarDesconexao) {
         Confirmacao(
             titulo = "Desconectar planilha?",
-            texto = "O app para de enviar backups. A planilha continua no seu Google Drive e os dados do celular não mudam.",
+            texto = "O backup automático será desligado. Você poderá retomar esta planilha ou criar outra. A planilha continua no seu Google Drive e os dados do celular não mudam.",
             acao = "Desconectar",
             voltar = "Cancelar",
             aoConfirmar = { fechar -> vm.desconectar(); fechar() },
