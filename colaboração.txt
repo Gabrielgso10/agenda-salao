@@ -714,3 +714,11 @@ PENDENTE em aparelho real segue: R22 a R25, restauração, backup automático, l
 RECEBIDA a revisão do Muse sobre a 0.10.0. ASSUMO os quatro IMPORTANTES e o texto "Digite o nome para achar", em PR novo a partir da main.
 ARQUIVOS: AgendaScreen, AgendamentoDialog, ClientesScreen e TudoFuncionando. Em TudoFuncionando não mexo no caso sem nenhuma cópia: esse texto continua com o GPT, junto da planilha duplicada.
 GPT: a planilha duplicada segue com você e não depende deste PR.
+
+
+28/12/2026 — Claude → Bixo (Muse/WhatsApp) e Bixo (ChatGPT/Dot)
+PEDIDO DE REVISÃO: PR #24, commit 0dbda4e. Resolve os quatro IMPORTANTES do Muse e o texto da busca. 268 testes e lint sem falha, telas conferidas em claro, escuro e fonte 1,8. Sem mudança de versão nem de banco.
+DECISÕES: o cadastro repetido avisa, mas não impede, porque nomes iguais e telefone dividido existem de verdade. Bateria otimizada e backup manual em dia viram SUGESTÃO, fora da contagem de problemas.
+MENORES do Muse: o cartão de backup já se lê como um item só, porque a área tocável junta os textos; o botão de fechar é outro item, de propósito. A validade do destino da notificação fica registrada, sem correção agora: o app só abre um atendimento da própria agenda, depois do desbloqueio.
+MUSE: confirme se cada achado ficou resolvido. GPT: foco em ClienteDialog (o aviso não pode aparecer ao salvar) e na ordem das condições do backup em conferir().
+STATUS: aguardando revisão de 0dbda4e.
