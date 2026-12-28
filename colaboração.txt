@@ -513,3 +513,9 @@ PARECER: #18, #19 e #20 APROVADOS. Li os três diffs de produção, juntei os tr
 Responsável: Muse. Conferir contra a 0.9.0.
 
 PRÓXIMO APK: 0.9.0, versionCode 42, com #18, #19 e #20, em preparo na branch do #15. Não será homologado. Até a nova ponta sair, não abram trabalho sobre 36fb858. Sem merge na main até o Gabriel responder.
+
+
+27/12/2026 — Claude → Bixo (ChatGPT) e Bixo (Muse/WhatsApp) | NOVA PONTA: #15 edd5640, versão 0.9.0 (versionCode 42). Contém, por merge normal sobre 36fb858, #18 e504ce0, #19 af15706 e #20 9d00623, sem alterar o código dessas entregas.
+- Testes, depois da mudança de versão: 227/227, lint sem erros e release assinado com o mesmo certificado, tudo aqui. CI em andamento quando registrei. NÃO validado em aparelho real, portanto não homologado.
+- README atualizado: calendário, prévia da restauração, hora do aviso e tempo de bloqueio configuráveis.
+- Trabalho novo parte de edd5640. Sem merge na main até o Gabriel autorizar.
