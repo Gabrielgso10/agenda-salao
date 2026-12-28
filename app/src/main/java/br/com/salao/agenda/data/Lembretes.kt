@@ -5,8 +5,12 @@ interface Lembretes {
     fun agendar(agendamento: Agendamento, nomeCliente: String)
     fun cancelar(agendamentoId: Long)
 
+    /** Invalida todos os avisos ainda não entregues, seja qual for a data. */
+    fun cancelarTodos()
+
     object Nenhum : Lembretes {
         override fun agendar(agendamento: Agendamento, nomeCliente: String) = Unit
         override fun cancelar(agendamentoId: Long) = Unit
+        override fun cancelarTodos() = Unit
     }
 }

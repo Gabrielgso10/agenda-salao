@@ -271,11 +271,12 @@ class SalaoRepository(
     /** Recria alarmes após reinício, atualização ou mudança no relógio, e uma vez por dia para os horários que entram na janela. */
     suspend fun reagendarLembretesFuturos() = alarmes.withLock { reagendar() }
 
+    /** De UTC−12 a UTC+14 o calendário pode avançar duas datas, e o alarme antigo ainda pode estar ativo. */
+    private suspend fun comAlarmePossivel() = dao.agendamentosAtivosDesde(dataAtual().minusDays(2).toString())
+
     private suspend fun reagendar() {
-        val data = dataAtual()
-        val hoje = data.toString()
-        // De UTC−12 a UTC+14 o calendário pode avançar duas datas. O alarme antigo ainda pode estar ativo.
-        dao.agendamentosAtivosDesde(data.minusDays(2).toString()).forEach { ag ->
+        val hoje = hoje()
+        comAlarmePossivel().forEach { ag ->
             if (ag.data < hoje) lembretes.cancelar(ag.id)
             else lembretes.agendar(ag, dao.cliente(ag.clienteId)?.nome ?: "")
         }
@@ -378,7 +379,7 @@ class SalaoRepository(
      * inconsistente (ex.: pagamento de um pedido que não existe), nada é alterado.
      */
     suspend fun importar(dados: DadosBackup) = alarmes.withLock {
-        val antigos = dao.agendamentosAtivosDesde(hoje()).map { it.id }
+        val antigos = comAlarmePossivel().map { it.id }
         db.withTransaction {
             // A planilha não guarda fotos. Fica a de quem volta igual; para os outros, o mesmo id pode ser de outra pessoa.
             val comFoto = dao.todosClientes().filter { it.foto != null }.associateBy { Triple(it.id, it.nome, it.telefone) }
@@ -395,6 +396,8 @@ class SalaoRepository(
             dao.inserirParcelas(dados.parcelas)
         }
         antigos.forEach(lembretes::cancelar)
+        // Um salto maior do relógio deixa o alarme fora dessa margem, e os ids agora são de outra base.
+        lembretes.cancelarTodos()
         reagendar()
     }
 

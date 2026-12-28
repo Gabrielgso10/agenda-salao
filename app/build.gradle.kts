@@ -16,7 +16,7 @@ android {
         applicationId = "br.com.salao.agenda"
         minSdk = 26
         targetSdk = 35
-        versionCode = 50
+        versionCode = 51
         versionName = "0.10.0"
     }
 

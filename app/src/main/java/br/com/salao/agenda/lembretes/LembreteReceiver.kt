@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -82,6 +83,12 @@ class ReagendarLembretesReceiver : BroadcastReceiver() {
             try {
                 app.repository.reagendarLembretesFuturos()
                 AvisoAtrasos.agendar(context, recriar = true)
+                // Atualizado e ainda não aberto, o app também precisa trazer os horários que entram na janela.
+                try {
+                    ManutencaoWorker.configurar(app)
+                } catch (e: IllegalStateException) {
+                    Log.e("ReagendarLembretes", "Conferência diária não ligada: ${e.javaClass.simpleName}")
+                }
             } finally {
                 pendente.finish()
             }

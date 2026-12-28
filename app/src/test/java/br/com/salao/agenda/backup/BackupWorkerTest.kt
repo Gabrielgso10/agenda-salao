@@ -1,5 +1,7 @@
 package br.com.salao.agenda.backup
 
+import android.Manifest
+import android.app.NotificationManager
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.ListenableWorker.Result
@@ -10,6 +12,7 @@ import br.com.salao.agenda.SalaoApplication
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Status
+import java.time.LocalDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
@@ -22,6 +25,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -140,6 +144,23 @@ class BackupWorkerTest {
         assertEquals(Result.retry(), executar(tentativa = 2, api = recusa))
         assertEquals(Result.success(), executar(tentativa = 3, api = recusa))
         assertTrue(mensagem().contains("reconectada"))
+    }
+
+    @Test fun copiaAutomaticaRetiraOAvisoDeBackupParado() {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val avisos = app.getSystemService(NotificationManager::class.java)
+        runBlocking {
+            app.repository.cadastrarCliente("Teste", "")
+            prefs.registrarSucesso("anterior", "2026-01-01T10:00")
+            AvisoBackup.conferir(app, LocalDateTime.now().plusDays(1))
+        }
+        assertEquals(1, avisos.activeNotifications.size)
+        val api = object : PlanilhasApi by PlanilhasHttpQueRecusa {
+            override suspend fun garantirAbas(id: String, abas: List<String>) = Unit
+            override suspend fun substituir(id: String, conteudo: Map<String, List<Linha>>) = Unit
+        }
+        assertEquals(Result.success(), executar(api = { api }))
+        assertTrue(avisos.activeNotifications.isEmpty())
     }
 
     private object PlanilhasHttpQueRecusa : PlanilhasApi {

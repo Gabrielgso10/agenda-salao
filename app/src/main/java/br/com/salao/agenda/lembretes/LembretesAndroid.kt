@@ -48,6 +48,8 @@ class LembretesAndroid(private val context: Context, private val ajustes: () -> 
         cancelarAlarme(agendamentoId)
     }
 
+    @Synchronized override fun cancelarTodos() = Entregas.atendimentosPendentes(context).forEach(::cancelar)
+
     private fun cancelarAlarme(id: Long): Boolean {
         val pendenteAntes = Entregas.cancelar(context, id)
         val existente = PendingIntent.getBroadcast(

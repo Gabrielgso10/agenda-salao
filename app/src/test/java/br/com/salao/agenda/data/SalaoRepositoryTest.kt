@@ -334,5 +334,6 @@ class SalaoRepositoryTest {
         override fun cancelar(agendamentoId: Long) {
             agendados.remove(agendamentoId)
         }
+        override fun cancelarTodos() = agendados.clear()
     }
 }

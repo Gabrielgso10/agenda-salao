@@ -7,7 +7,10 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import androidx.work.WorkManager
+import androidx.work.testing.WorkManagerTestInitHelper
 import br.com.salao.agenda.SalaoApplication
+import br.com.salao.agenda.data.Agendamento
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -146,6 +149,53 @@ class ReagendamentoTest {
         avisos.cancelAll()
         LembreteReceiver().onReceive(app, novo)
         assertTrue(avisos.activeNotifications.isEmpty())
+    }
+
+    @Test fun restaurarDepoisDeMudarOFusoNaoDeixaAvisoDaBaseAnterior() = runBlocking {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        TimeZone.setDefault(TimeZone.getTimeZone("GMT-12:00"))
+        val repo = app.repository
+        val inicio = LocalDateTime.now().plusHours(2).withMinute(0).withSecond(0).withNano(0)
+        val id = repo.agendar(repo.cadastrarCliente("Teste", ""), "Corte", inicio.toLocalDate().toString(), inicio.toLocalTime().toString(), 30, 1000)
+        val antigo = copia(id)
+        val dados = repo.exportar()
+        TimeZone.setDefault(TimeZone.getTimeZone("GMT+14:00"))
+        repo.importar(dados.copy(agendamentos = emptyList()))
+        repo.reagendarLembretesFuturos()
+        assertTrue(atendimentos().isEmpty())
+        LembreteReceiver().onReceive(app, antigo)
+        assertTrue(avisos.activeNotifications.isEmpty())
+    }
+
+    @Test fun restaurarInvalidaAvisoPendenteDeQualquerDataSemMexerNaCobranca() = runBlocking {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        AvisoAtrasos.agendar(app, recriar = true)
+        val repo = app.repository
+        val dados = repo.exportar()
+        // Relógio adiantado em vários dias: o horário parece antigo, mas o alarme ainda espera.
+        LembretesAndroid(app).agendar(
+            Agendamento(id = 88, clienteId = 1, servico = "Corte", data = LocalDate.now().plusDays(3).toString(), hora = "14:00", duracaoMin = 30, valorCentavos = 1000),
+            "Teste",
+        )
+        val antigo = copia(88)
+        repo.importar(dados)
+        assertTrue(atendimentos().isEmpty())
+        LembreteReceiver().onReceive(app, antigo)
+        assertTrue(avisos.activeNotifications.isEmpty())
+        assertTrue(cobranca() != null)
+    }
+
+    @Test fun atualizarSemAbrirOAppLigaARenovacaoDiaria() = runBlocking {
+        WorkManagerTestInitHelper.initializeTestWorkManager(app)
+        val repo = app.repository
+        repo.agendar(repo.cadastrarCliente("Teste", ""), "Corte", LocalDate.now().plusDays(20).toString(), "14:00", 30, 1000)
+        assertTrue(atendimentos().isEmpty())
+        app.sendBroadcast(Intent(app, ReagendarLembretesReceiver::class.java).setAction(Intent.ACTION_MY_PACKAGE_REPLACED))
+        shadowOf(Looper.getMainLooper()).idle()
+        val trabalhos = WorkManager.getInstance(app)
+        withTimeout(5000) {
+            while (trabalhos.getWorkInfosForUniqueWork(ManutencaoWorker.NOME).get().none { !it.state.isFinished }) delay(20)
+        }
     }
 
     private fun copia(id: Long): Intent {
