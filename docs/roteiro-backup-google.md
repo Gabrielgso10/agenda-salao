@@ -21,14 +21,14 @@ Use só dados fictícios e uma conta Google de teste. **Não desinstale o app do
 | 4 | A | Abrir a planilha no Drive e copiar o link | - |
 | 5 | B | Cadastrar a cliente "Descartável" | - |
 | 6 | B | Restaurar backup existente, colar o link, e tocar em Cancelar antes de Ver prévia | "Descartável" continua; nenhuma planilha conectada |
-| 7 | B | Repetir, tocar em Ver prévia e cancelar o consentimento do Google | Igual ao passo 6 |
+| 7 | B | Repetir, tocar em Ver prévia e cancelar o consentimento do Google | Igual ao passo 6. Se o Google não pedir consentimento, registrar BLOQUEADO |
 | 8a | B | Repetir e autorizar com a mesma conta de A | Abre "Restaurar esta cópia?" com a data da cópia e as quantidades iguais às de A; "Descartável" continua |
 | 8b | B | Tocar em Cancelar | Nada muda; "Descartável" continua |
-| 8c | B | Pedir a prévia de novo e tocar em Restaurar | "Dados restaurados da planilha."; "Descartável" sumiu; registros, pagamento, saldo e parcelas iguais aos de A |
+| 8c | B | Colar o link e pedir a prévia de novo, e tocar em Restaurar | "Dados restaurados da planilha."; "Descartável" sumiu; registros, pagamento, saldo e parcelas iguais aos de A |
 | 9 | B | Tocar em Abrir a planilha | Mesmo ID do link do passo 4; "geradoEm" na aba Info não mudou (a restauração não envia nada) |
 | 10 | A | Excluir 1 agendamento sem pagamento e fazer backup | A aba Agendamentos tem 1 linha a menos, sem sobra no fim |
 | 11 | B | Restaurar dados da planilha, conferir a prévia e tocar em Restaurar | A prévia mostra 1 agendamento a menos; o agendamento excluído não volta |
-| 12 | B | Na planilha, redigitar uma data da aba Agendamentos e pedir a prévia | A prévia não abre. Mensagem "Aba Agendamentos, linha N: data inválida…"; nada muda no app |
+| 12 | B | Na planilha, trocar a célula D2 da aba Agendamentos por `DATA_INVALIDA` e pedir a prévia | A prévia não abre. Mensagem "Aba Agendamentos, linha 2: data inválida…"; nada muda no app |
 | 13 | A | Fazer backup de novo | A planilha volta ao normal e B consegue restaurar |
 | 14 | B | Desconectar e restaurar pelo link com **outra** conta Google | "A planilha de backup não foi encontrada…"; os dados de B não mudam |
 | 15 | A | Em myaccount.google.com, remover o acesso do app; fazer backup duas vezes | O app volta a pedir consentimento, no máximo depois de uma mensagem para tentar de novo |
