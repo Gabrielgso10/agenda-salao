@@ -22,9 +22,10 @@ depende de aparelho está no roteiro de validação (R19/R20), e hipótese está
 - Amostras de tema em Configurações são `Role.RadioButton` com nome do tema em texto e
   alvo mínimo de 48dp: seleção não depende só da cor (há anel + visto + nome). Bom.
 
-## Contraste — achados
+## Contraste — achados (históricos onde marcado)
 
-1. **Contorno sobre `painelTopo` fica abaixo de 3:1 em 13 das 16 paletas**
+1. **[HISTÓRICO — corrigido na 0.8.1; os valores abaixo são os de antes da correção,
+   não os atuais] Contorno sobre `painelTopo` fica abaixo de 3:1 em 13 das 16 paletas**
    (2,84–2,99:1; pior caso nos temas escuros). Se `contorno` desenha a borda de algum
    controle essencial sobre `painelTopo` (campo, ficha, botão vazado), essa borda não
    atinge o mínimo de elemento não textual. Correção proposta, dono Claude (temas):

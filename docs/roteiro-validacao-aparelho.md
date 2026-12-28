@@ -91,7 +91,9 @@ por cima (sem desinstalar). Abrir e conferir clientes/agenda/financeiro.
 Esperado: Android aceita a atualização (mesma assinatura), dados intactos, versão nova
 exibida, nenhum pedido de recriar cadastro. Se o Android recusar ou pedir desinstalar,
 é falha bloqueante: registrar a mensagem exata.
-Evidência: versão antes/depois + contagens iguais.
+Evidência: versão antes/depois + comparação com a referência da preparação (valores,
+parcelas/saldos e vínculos cliente–serviço–agendamento–pagamento), não só contagens:
+contagem igual com valor ou vínculo trocado é falha.
 
 **R02 Primeira abertura limpa.** [SÓ OUTRO APARELHO]
 Passos: em aparelho/usuário secundário sem o app, instalar e abrir.
@@ -171,7 +173,7 @@ Esperado: nenhum aviso aparece depois de desligado — é exatamente a correçã
 Religar não dispara aviso atrasado de atendimento que já passou.
 Evidência: horários de desligar e de espera.
 
-**R11 Editar, cancelar e restaurar com aviso pendente.**
+**R11 [PORTEIRA] Editar, cancelar e restaurar com aviso pendente.**
 Passos: três agendamentos próximos; editar o horário de um, cancelar outro e, após uma
 restauração de backup, conferir o terceiro.
 Esperado: aviso só no horário novo do editado; nenhum aviso do cancelado; nenhum aviso
@@ -268,6 +270,10 @@ Esperado: cada controle anuncia nome e estado (ligado/desligado, selecionado); o
 leitura faz sentido; nenhum botão anunciado só como "botão" sem nome; valores e horários
 são lidos de forma compreensível.
 Evidência: lista do que foi anunciado errado ou sem nome, tela por tela.
+Incluir o calendário: escolher uma data antiga sintética pelo mês/ano, confirmar e
+cancelar outra escolha, tudo pelo TalkBack; o dia escolhido e o cancelamento (volta à
+data anterior) precisam ser anunciados. Com a 0.9.1 (#22), conferir também o ponto e a
+contagem de atendimentos anunciados e a última semana de um mês de seis semanas.
 
 **R20 Fonte grande e temas.**
 Passos: aumentar a fonte do Android para o maior tamanho; percorrer agenda, clientes,
@@ -276,6 +282,9 @@ ideal os 8 em um dos modos).
 Esperado: nenhum texto cortado a ponto de esconder ação ou valor; botões continuam
 tocáveis; contraste legível também com brilho baixo e, se possível, luz do dia.
 Evidência: capturas dos piores casos, com tema e tamanho de fonte anotados.
+Incluir o calendário com fonte grande: escolher data antiga pelo mês/ano, confirmar e
+cancelar; com a 0.9.1 (#22), conferir ponto/legenda dos dias com atendimento e a última
+semana de um mês de seis semanas sem corte.
 
 **R21 Mensagem de WhatsApp sem enviar.**
 Passos: abrir a confirmação de agendamento e a cobrança pelo botão do WhatsApp; conferir
