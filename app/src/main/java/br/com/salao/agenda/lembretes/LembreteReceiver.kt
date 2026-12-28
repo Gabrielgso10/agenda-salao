@@ -23,8 +23,10 @@ class LembreteReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val ajustes = (context.applicationContext as SalaoApplication).preferencias.ajustes.value
         val id = intent.getLongExtra(EXTRA_ID, 0L)
-        if (id <= 0 || !Entregas.consumir(context, id, intent)) return
-        if (!ajustes.lembretes || intent.getIntExtra(EXTRA_ANTECEDENCIA, ajustes.antecedenciaMin) != ajustes.antecedenciaMin) return
+        if (id <= 0) return
+        // Se a preferência acabou de mudar, o reagendamento ainda precisa da geração anterior.
+        if (ajustes.lembretes && intent.getIntExtra(EXTRA_ANTECEDENCIA, ajustes.antecedenciaMin) != ajustes.antecedenciaMin) return
+        if (!Entregas.consumir(context, id, intent) || !ajustes.lembretes) return
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return

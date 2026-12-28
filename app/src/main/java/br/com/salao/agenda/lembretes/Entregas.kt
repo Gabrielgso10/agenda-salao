@@ -18,8 +18,12 @@ internal object Entregas {
         return intent.putExtra(EXTRA, geracao)
     }
 
-    @Synchronized fun cancelar(context: Context, id: Long) {
-        registro(context).edit().remove(id.toString()).apply()
+    /** Consulta e invalida a geração no mesmo bloqueio usado por consumir. */
+    @Synchronized fun cancelar(context: Context, id: Long): Boolean {
+        val prefs = registro(context)
+        if (!prefs.contains(id.toString())) return false
+        prefs.edit().remove(id.toString()).apply()
+        return true
     }
 
     @Synchronized fun consumir(context: Context, id: Long, intent: Intent): Boolean {
