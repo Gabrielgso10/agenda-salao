@@ -1,17 +1,8 @@
 package br.com.salao.agenda.ui.agenda
 
-import android.content.res.Configuration
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.rounded.DateRange
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DatePickerState
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.TextButton
-import java.time.Instant
-import java.time.ZoneOffset
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -27,14 +18,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.material3.DisplayMode
-import androidx.compose.material3.FilterChip
-import androidx.compose.runtime.key
-import java.time.YearMonth
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -70,13 +53,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -272,95 +253,6 @@ private fun rememberAgora() = produceState(LocalDateTime.now()) {
     while (true) {
         delay(60_000L - System.currentTimeMillis() % 60_000L)
         value = LocalDateTime.now()
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun Calendario(dia: LocalDate, porDia: Map<String, List<PedidoResumo>>, irPara: (LocalDate) -> Unit, fechar: () -> Unit) {
-    // O Material representa dias civis pela meia-noite UTC, inclusive em fusos negativos.
-    val estado = remember(dia) {
-        DatePickerState(
-            locale = PT_BR,
-            initialSelectedDateMillis = dia.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
-        )
-    }
-    DatePickerDialog(
-        onDismissRequest = fechar,
-        confirmButton = {
-            TextButton(enabled = estado.selectedDateMillis != null, onClick = {
-                estado.selectedDateMillis?.let { irPara(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
-                fechar()
-            }) { Text("OK") }
-        },
-        dismissButton = { TextButton(onClick = fechar) { Text("Cancelar") } },
-    ) {
-        val contexto = LocalContext.current
-        val config = LocalConfiguration.current
-        val brasileiro = remember(contexto, config) {
-            contexto.createConfigurationContext(Configuration(config).apply { setLocale(PT_BR) })
-        }
-        CompositionLocalProvider(
-            LocalContext provides brasileiro,
-            LocalConfiguration provides brasileiro.resources.configuration,
-        ) {
-            val escolha = estado.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                if (estado.displayMode == DisplayMode.Picker) {
-                    val mes = YearMonth.from(Instant.ofEpochMilli(estado.displayedMonthMillis).atZone(ZoneOffset.UTC))
-                    key(mes) {
-                        DiasComAtendimento(mes, porDia, escolha) {
-                            estado.selectedDateMillis = it.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-                        }
-                    }
-                }
-                // O cabeçalho interno tem altura fixa e corta o ano com fonte ampliada.
-                Text(
-                    escolha?.format(DateTimeFormatter.ofPattern("dd/MM/yyyy", PT_BR)) ?: "Escolha a data",
-                    style = if (LocalDensity.current.fontScale >= 1.3f) {
-                        MaterialTheme.typography.bodyLarge
-                    } else MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).semantics {
-                        contentDescription = escolha?.let { "Seleção atual: ${it.format(DIA_COMPLETO)}" } ?: "Escolha a data"
-                    },
-                )
-                DatePicker(state = estado, title = null, headline = null)
-            }
-        }
-    }
-}
-
-// O DatePicker não expõe as células. Atalhos usam o índice de ativos da própria Agenda,
-// com no máximo 31 consultas ao mapa e sem buscar o histórico novamente.
-@Composable
-private fun DiasComAtendimento(
-    mes: YearMonth,
-    porDia: Map<String, List<PedidoResumo>>,
-    escolha: LocalDate?,
-    selecionar: (LocalDate) -> Unit,
-) {
-    val dias = remember(mes, porDia) {
-        (1..mes.lengthOfMonth()).mapNotNull { numero ->
-            val data = mes.atDay(numero)
-            porDia[data.toString()]?.let { data to it.size }
-        }
-    }
-    if (dias.isEmpty()) return
-    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
-        Text("Dias com atendimento", style = MaterialTheme.typography.labelLarge)
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for ((data, total) in dias) {
-                val quantidade = if (total == 1) "1 atendimento" else "$total atendimentos"
-                FilterChip(
-                    selected = escolha == data,
-                    onClick = { selecionar(data) },
-                    label = { Text("Dia ${data.dayOfMonth} · $total") },
-                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).semantics {
-                        contentDescription = "${data.dayOfMonth}/${data.monthValue}/${data.year}, $quantidade"
-                    },
-                )
-            }
-        }
     }
 }
 
