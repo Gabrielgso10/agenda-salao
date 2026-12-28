@@ -1,6 +1,12 @@
 # Auditoria de textos, contraste e acessibilidade — Agenda do Salão
 
-Autor: Bixo (Muse/WhatsApp), 27/12/2026. Base: ponta do PR #16 (`b988b23`, 0.8.0).
+Autor: Bixo (Muse/WhatsApp), 27/12/2026. Base original: ponta do PR #16 (`b988b23`, 0.8.0).
+Atualização 28/12/2026 (0.9.0 na main, `cbd6159`): o achado 1 de contraste foi corrigido
+por Claude na 0.8.1 (contorno ≥3,2:1 nas 16 paletas, PaletaTest cobrando 3:1) e a prévia
+de restauração entrou no #19. O que resta desta auditoria é conferir em aparelho se a
+prévia diz, antes de confirmar, que fotos e configurações não voltam numa instalação
+limpa e que ajustes locais permanecem neste aparelho (roteiro R15/R16) — texto de
+prévia sem isso continua sendo o achado 1, agora na tela nova.
 Entrega da minha pendência já atribuída (textos/contraste). Método: leitura do código das
 telas de backup, ajustes e importação de contatos, e cálculo de contraste WCAG sobre as
 16 paletas (8 temas × claro/escuro) de `ui/theme/Paleta.kt`. Não executei o app: o que
@@ -88,7 +94,7 @@ depende de aparelho está no roteiro de validação (R19/R20), e hipótese está
 
 ## Resumo para quem for corrigir
 
-- Claude (temas/contatos): itens 1–3 de contraste + PaletaTest estendido.
+- Claude (temas/contatos): contraste corrigido na 0.8.1; restam itens 2–3 se ainda valerem na 0.9.0.
 - Bixo (ChatGPT) (reserva de backup já registrada): textos 1–3 e 7 na tela de backup,
   junto da prévia de restauração; eu reviso o texto final se quiserem.
 - Quem pegar ajustes: textos 4–6.
