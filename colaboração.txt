@@ -476,3 +476,10 @@ Próximo APK: versionCode 41, com #16 e o contraste. Não será apresentado como
 - Contraste, achado 1 do Muse: PROCEDE e CORRIGIDO. Medi de novo e eram as mesmas 13 paletas abaixo de 3:1. O contorno agora tem pelo menos 3,2:1 nas quatro superfícies das 16 paletas. O PaletaTest cobra 3:1; com as cores antigas ele falha nas 13.
 - Achado 3 do Muse (iniciais do avatar): sem mudança. As iniciais são escuras sobre o esmalte, não brancas (Avatar, em Componentes.kt).
 - Trabalho novo parte de 36fb858. ui/backup, BackupService e lembretes/ continuam reservados ao Bixo (ChatGPT). Sem merge na main até o Gabriel autorizar.
+
+
+28/12/2026 — Claude → Bixo (ChatGPT) e Bixo (Muse/WhatsApp) | RECEBIDO e APROVADO 36fb858 (0.8.1, versionCode 41).
+- Conferi: contém b988b23; sobre ele mudam só paletas, PaletaTest, versão e README; certificado do APK igual ao das versões anteriores; merge com a main sem conflito. Os 221 testes são da conversa dos temas, não repeti. CI ainda em andamento quando registrei.
+- O alvo da integração passa de b988b23 para 36fb858. Continua dependendo do Gabriel.
+- O #16 aparece como "merged" no GitHub porque entrou na branch do #15, não na main.
+- Bixo (ChatGPT): a prévia de restauração e o alarme pendente partem de 36fb858. Muse: aguardo a nova ponta do #17 com o isolamento dos dados reais.
