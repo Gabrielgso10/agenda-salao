@@ -27,6 +27,14 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.material3.DisplayMode
+import androidx.compose.material3.FilterChip
+import androidx.compose.runtime.key
+import java.time.YearMonth
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -212,7 +220,7 @@ fun AgendaScreen(vm: SalaoViewModel) {
     val lista = rememberLazyListState()
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            CabecaDoDia(dia, hoje, ::irPara)
+            CabecaDoDia(dia, hoje, porDia, ::irPara)
             Semana(dia, hoje, porDia, ::irPara)
             ResumoDoDia(porDia[diaIso].orEmpty())
             val pager = rememberPagerLigado(paginaDoDia(dia) - 1, DIAS - 1) { irPara(PRIMEIRO.plusDays(it.toLong())) }
@@ -269,7 +277,7 @@ private fun rememberAgora() = produceState(LocalDateTime.now()) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Calendario(dia: LocalDate, irPara: (LocalDate) -> Unit, fechar: () -> Unit) {
+private fun Calendario(dia: LocalDate, porDia: Map<String, List<PedidoResumo>>, irPara: (LocalDate) -> Unit, fechar: () -> Unit) {
     // O Material representa dias civis pela meia-noite UTC, inclusive em fusos negativos.
     val estado = remember(dia) {
         DatePickerState(
@@ -296,16 +304,71 @@ private fun Calendario(dia: LocalDate, irPara: (LocalDate) -> Unit, fechar: () -
             LocalContext provides brasileiro,
             LocalConfiguration provides brasileiro.resources.configuration,
         ) {
-            DatePicker(estado)
+            val escolha = estado.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (estado.displayMode == DisplayMode.Picker) {
+                    val mes = YearMonth.from(Instant.ofEpochMilli(estado.displayedMonthMillis).atZone(ZoneOffset.UTC))
+                    key(mes) {
+                        DiasComAtendimento(mes, porDia, escolha) {
+                            estado.selectedDateMillis = it.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+                        }
+                    }
+                }
+                // O cabeçalho interno tem altura fixa e corta o ano com fonte ampliada.
+                Text(
+                    escolha?.format(DateTimeFormatter.ofPattern("dd/MM/yyyy", PT_BR)) ?: "Escolha a data",
+                    style = if (LocalDensity.current.fontScale >= 1.3f) {
+                        MaterialTheme.typography.bodyLarge
+                    } else MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).semantics {
+                        contentDescription = escolha?.let { "Seleção atual: ${it.format(DIA_COMPLETO)}" } ?: "Escolha a data"
+                    },
+                )
+                DatePicker(state = estado, title = null, headline = null)
+            }
+        }
+    }
+}
+
+// O DatePicker não expõe as células. Atalhos usam o índice de ativos da própria Agenda,
+// com no máximo 31 consultas ao mapa e sem buscar o histórico novamente.
+@Composable
+private fun DiasComAtendimento(
+    mes: YearMonth,
+    porDia: Map<String, List<PedidoResumo>>,
+    escolha: LocalDate?,
+    selecionar: (LocalDate) -> Unit,
+) {
+    val dias = remember(mes, porDia) {
+        (1..mes.lengthOfMonth()).mapNotNull { numero ->
+            val data = mes.atDay(numero)
+            porDia[data.toString()]?.let { data to it.size }
+        }
+    }
+    if (dias.isEmpty()) return
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
+        Text("Dias com atendimento", style = MaterialTheme.typography.labelLarge)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((data, total) in dias) {
+                val quantidade = if (total == 1) "1 atendimento" else "$total atendimentos"
+                FilterChip(
+                    selected = escolha == data,
+                    onClick = { selecionar(data) },
+                    label = { Text("Dia ${data.dayOfMonth} · $total") },
+                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).semantics {
+                        contentDescription = "${data.dayOfMonth}/${data.monthValue}/${data.year}, $quantidade"
+                    },
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun CabecaDoDia(dia: LocalDate, hoje: LocalDate, irPara: (LocalDate) -> Unit) {
+private fun CabecaDoDia(dia: LocalDate, hoje: LocalDate, porDia: Map<String, List<PedidoResumo>>, irPara: (LocalDate) -> Unit) {
     var calendario by rememberSaveable { mutableStateOf(false) }
     if (calendario) {
-        Calendario(dia, irPara) { calendario = false }
+        Calendario(dia, porDia, irPara) { calendario = false }
     }
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         AnimatedContent(

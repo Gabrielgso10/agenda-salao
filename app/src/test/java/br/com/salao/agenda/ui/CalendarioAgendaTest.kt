@@ -1,6 +1,13 @@
 package br.com.salao.agenda.ui
 
 import android.content.Context
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
+import org.junit.Assert.assertFalse
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
@@ -65,6 +72,8 @@ class CalendarioAgendaTest {
         conferir("Janeiro")
         compose.onNodeWithContentDescription("Calendário,", substring = true).performClick()
         compose.onNodeWithContentDescription("Mudar para o mês anterior").performClick()
+        compose.onNodeWithContentDescription("31/12/1999, 1 atendimento").assertExists()
+        compose.onNodeWithContentDescription("1/1/2000, 1 atendimento").assertDoesNotExist()
         compose.onNodeWithContentDescription("31 de dezembro de 1999", substring = true).performClick()
         compose.onNodeWithText("OK").performClick()
         conferir("Dezembro")
@@ -73,5 +82,41 @@ class CalendarioAgendaTest {
         conferir("Dezembro")
         compose.onNodeWithContentDescription("Voltar para hoje").performClick()
         conferir("Atual")
+    }
+
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @Test fun atalhosRefletemCancelamentoComFonteGrande() {
+        val hoje = LocalDate.now()
+        val dia = hoje.withDayOfMonth(if (hoje.dayOfMonth == 1) 2 else 1)
+        val ids = runBlocking {
+            val cliente = repo.cadastrarCliente("Histórico", "")
+            listOf("10:00", "12:00").map { repo.agendar(cliente, "Corte", dia.toString(), it, 60, 8000) }
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.8f)) {
+                TemaSalao { ComPalco { AgendaScreen(vm) } }
+            }
+        }
+        fun atalho(qtd: Int) = "${dia.dayOfMonth}/${dia.monthValue}/${dia.year}, $qtd atendimento" + if (qtd == 1) "" else "s"
+        fun esperar(qtd: Int) = compose.waitUntil(8000) {
+            compose.waitForIdle()
+            compose.onAllNodesWithContentDescription(atalho(qtd)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithContentDescription("Calendário,", substring = true).performClick()
+        esperar(2)
+        runBlocking { repo.cancelarAgendamento(ids.first()) }
+        esperar(1)
+        compose.onNodeWithContentDescription(atalho(1)).assertHeightIsAtLeast(48.dp).performClick()
+        val resultados = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithContentDescription("Seleção atual:", substring = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(resultados) }
+        val layout = resultados.single()
+        assertFalse(layout.hasVisualOverflow)
+        compose.onNodeWithText("Cancelar").performClick()
+        compose.onNodeWithContentDescription("Calendário,", substring = true).performClick()
+        esperar(1)
+        compose.onNodeWithContentDescription(atalho(1)).performClick()
+        compose.onNodeWithText("OK").performClick()
+        compose.onNodeWithText("Histórico").assertExists()
     }
 }
