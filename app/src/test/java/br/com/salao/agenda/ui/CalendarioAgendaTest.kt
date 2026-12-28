@@ -65,7 +65,7 @@ class CalendarioAgendaTest {
         conferir("Janeiro")
         compose.onNodeWithContentDescription("Calendário,", substring = true).performClick()
         compose.onNodeWithContentDescription("Mudar para o mês anterior").performClick()
-        compose.onNodeWithText("31").performClick()
+        compose.onNodeWithContentDescription("31 de dezembro de 1999", substring = true).performClick()
         compose.onNodeWithText("OK").performClick()
         conferir("Dezembro")
         compose.onNodeWithContentDescription("Próximo dia").performClick()
