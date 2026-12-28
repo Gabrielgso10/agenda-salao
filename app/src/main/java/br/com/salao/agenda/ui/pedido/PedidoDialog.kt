@@ -76,6 +76,7 @@ import br.com.salao.agenda.ui.components.Etiqueta
 import br.com.salao.agenda.ui.components.Ficha
 import br.com.salao.agenda.ui.components.Folha
 import br.com.salao.agenda.ui.components.NumeroRolante
+import br.com.salao.agenda.ui.components.Observacao
 import br.com.salao.agenda.ui.components.TituloSecao
 import br.com.salao.agenda.ui.components.visto
 import br.com.salao.agenda.ui.components.fotoDaCliente
@@ -168,6 +169,9 @@ fun PedidoDialog(
                 style = MaterialTheme.typography.bodyMedium, color = TintaSuave,
             )
         }
+
+        if (p.observacoesCliente.isNotBlank()) Observacao("Sobre a cliente", p.observacoesCliente, Modifier.padding(top = 14.dp))
+        if (p.observacoes.isNotBlank()) Observacao("Deste atendimento", p.observacoes, Modifier.padding(top = 10.dp))
 
         Column(
             Modifier.fillMaxWidth().padding(top = 16.dp).background(PainelAlto, RoundedCornerShape(24.dp)).padding(18.dp),
@@ -360,6 +364,9 @@ private val ICONES_MODALIDADE = mapOf(
 private fun PagamentoDialog(vm: SalaoViewModel, p: PedidoResumo, aoReceber: (Long) -> Unit, aoFechar: () -> Unit) {
     var valor by rememberSaveable { mutableStateOf(Dinheiro.formatar(p.saldo).removePrefix("R$").trim()) }
     var modalidade by rememberSaveable { mutableStateOf(MODALIDADES.first()) }
+    /** Null enquanto vale hoje, para não errar o dia se a folha ficar aberta na virada da meia-noite. */
+    var data by rememberSaveable { mutableStateOf<String?>(null) }
+    var escolhendoData by remember { mutableStateOf(false) }
     val vibrar = LocalHapticFeedback.current
     Folha(
         titulo = "Registrar pagamento",
@@ -369,7 +376,7 @@ private fun PagamentoDialog(vm: SalaoViewModel, p: PedidoResumo, aoReceber: (Lon
             Botao(
                 "Registrar",
                 onClick = {
-                    vm.receber(p.id, valor, modalidade) {
+                    vm.receber(p.id, valor, modalidade, data) {
                         vibrar.performHapticFeedback(HapticFeedbackType.LongPress)
                         Dinheiro.paraCentavos(valor)?.let(aoReceber)
                         fechar()
@@ -384,6 +391,20 @@ private fun PagamentoDialog(vm: SalaoViewModel, p: PedidoResumo, aoReceber: (Lon
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             MODALIDADES.forEach { m -> Ficha(m, modalidade == m, onClick = { modalidade = m }, icone = ICONES_MODALIDADE[m]) }
         }
+        Text("Recebido em", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))
+        Botao(
+            data?.let { LocalDate.parse(it).format(DD_MM_AAAA) } ?: "Hoje",
+            onClick = { escolhendoData = true },
+            estilo = EstiloBotao.SUAVE, icone = Icons.Rounded.CalendarMonth, modifier = Modifier.fillMaxWidth(),
+        )
+    }
+    if (escolhendoData) {
+        val hoje = LocalDate.now()
+        EscolherData(
+            data?.let(LocalDate::parse) ?: hoje, ultimo = hoje,
+            aoEscolher = { dia -> data = dia.toString().takeIf { dia != hoje } },
+            aoFechar = { escolhendoData = false },
+        )
     }
 }
 

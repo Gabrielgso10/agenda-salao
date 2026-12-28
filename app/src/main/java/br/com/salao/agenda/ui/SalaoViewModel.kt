@@ -19,8 +19,10 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -67,8 +69,37 @@ class SalaoViewModel(private val repo: SalaoRepository) : ViewModel() {
         viewModelScope.launch { _mensagens.send(msg) }
     }
 
-    fun cadastrarCliente(nome: String, telefone: String, foto: String?, aoConcluir: () -> Unit) =
-        executar("Cliente cadastrada.", aoConcluir) { repo.cadastrarCliente(nome, telefone, foto?.ifEmpty { null }) }
+    /** O que a notificação tocada pede para abrir. Fica guardado até o app ser desbloqueado. */
+    sealed interface Destino {
+        data class Atendimento(val id: Long, val data: String) : Destino
+        data object Backup : Destino
+    }
+
+    private val _destino = MutableStateFlow<Destino?>(null)
+    val destino: StateFlow<Destino?> = _destino.asStateFlow()
+
+    fun irParaAtendimento(id: Long) {
+        viewModelScope.launch {
+            val ag = repo.agendamento(id)
+            if (ag == null) _mensagens.send("Esse atendimento não está mais na agenda.") else _destino.value = Destino.Atendimento(id, ag.data)
+        }
+    }
+
+    fun irParaBackup() {
+        _destino.value = Destino.Backup
+    }
+
+    fun destinoAberto(aberto: Destino) {
+        _destino.compareAndSet(aberto, null)
+    }
+
+    /** [aoConcluir] recebe o id da nova cliente. */
+    fun cadastrarCliente(nome: String, telefone: String, foto: String?, observacoes: String, aoConcluir: (Long) -> Unit) {
+        var id = 0L
+        executar("Cliente cadastrada.", { aoConcluir(id) }) {
+            id = repo.cadastrarCliente(nome, telefone, foto?.ifEmpty { null }, observacoes)
+        }
+    }
 
     /** Copia a imagem escolhida para o app; ela só vai para a ficha quando a pessoa salvar. */
     fun guardarFoto(origem: String, aoGuardar: (String) -> Unit) {
@@ -129,8 +160,8 @@ class SalaoViewModel(private val repo: SalaoRepository) : ViewModel() {
         }
     }
 
-    fun editarCliente(id: Long, nome: String, telefone: String, foto: String?, aoConcluir: () -> Unit) =
-        executar("Cliente atualizada.", aoConcluir) { repo.editarCliente(id, nome, telefone, foto) }
+    fun editarCliente(id: Long, nome: String, telefone: String, foto: String?, observacoes: String, aoConcluir: () -> Unit) =
+        executar("Cliente atualizada.", aoConcluir) { repo.editarCliente(id, nome, telefone, foto, observacoes) }
 
     fun excluirCliente(id: Long) = executar("Cliente excluída.") { repo.excluirCliente(id) }
 
@@ -154,6 +185,7 @@ class SalaoViewModel(private val repo: SalaoRepository) : ViewModel() {
         hora: String,
         duracao: String,
         valor: String,
+        observacoes: String,
         aoConcluir: () -> Unit,
     ) {
         if (pedidoId == null && clienteId == null) return erro("Escolha a cliente.")
@@ -162,11 +194,11 @@ class SalaoViewModel(private val repo: SalaoRepository) : ViewModel() {
         val centavos = Dinheiro.paraCentavos(valor) ?: return erro("Valor inválido. Exemplo: 80,00.")
         if (pedidoId == null) {
             executar("Agendamento salvo.", aoConcluir) {
-                repo.agendar(clienteId!!, servico, data, horaNormal, minutos, centavos, servicoId)
+                repo.agendar(clienteId!!, servico, data, horaNormal, minutos, centavos, servicoId, observacoes)
             }
         } else {
             executar("Agendamento atualizado.", aoConcluir) {
-                repo.editarAgendamento(pedidoId, servico, data, horaNormal, minutos, centavos, servicoId)
+                repo.editarAgendamento(pedidoId, servico, data, horaNormal, minutos, centavos, servicoId, observacoes)
             }
         }
     }
@@ -174,9 +206,10 @@ class SalaoViewModel(private val repo: SalaoRepository) : ViewModel() {
     fun cancelarAgendamento(id: Long, aoConcluir: () -> Unit) =
         executar("Agendamento cancelado.", aoConcluir) { repo.cancelarAgendamento(id) }
 
-    fun receber(pedidoId: Long, valor: String, modalidade: String, aoConcluir: () -> Unit) {
+    /** [data] null registra com a data de hoje. */
+    fun receber(pedidoId: Long, valor: String, modalidade: String, data: String?, aoConcluir: () -> Unit) {
         val centavos = Dinheiro.paraCentavos(valor) ?: return erro("Valor inválido. Exemplo: 50,00.")
-        executar("Pagamento registrado.", aoConcluir) { repo.registrarPagamento(pedidoId, centavos, modalidade) }
+        executar("Pagamento registrado.", aoConcluir) { repo.registrarPagamento(pedidoId, centavos, modalidade, data) }
     }
 
     fun desfazerPagamento(id: Long, aoConcluir: () -> Unit) =

@@ -43,6 +43,7 @@ class BackupWorker internal constructor(
                 aoCriar = prefs::registrarPlanilhaCriada,
             )
             prefs.registrarSucesso(id, LocalDateTime.now().withNano(0).toString())
+            AvisoBackup.retirar(applicationContext)
             Result.success()
         } catch (e: Exception) {
             if (e is BackupOcupado) return Result.retry()

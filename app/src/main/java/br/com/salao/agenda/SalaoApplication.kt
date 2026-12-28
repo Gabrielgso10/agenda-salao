@@ -1,6 +1,7 @@
 package br.com.salao.agenda
 
 import android.app.Application
+import br.com.salao.agenda.backup.AvisoBackup
 import br.com.salao.agenda.backup.BackupService
 import br.com.salao.agenda.backup.PreferenciasBackup
 import br.com.salao.agenda.data.SalaoDatabase
@@ -22,6 +23,7 @@ class SalaoApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         LembretesAndroid.criarCanal(this)
+        AvisoBackup.criarCanal(this)
         AvisoAtrasos.agendar(this)
     }
 }

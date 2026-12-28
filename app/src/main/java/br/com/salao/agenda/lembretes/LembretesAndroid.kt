@@ -28,6 +28,8 @@ class LembretesAndroid(private val context: Context, private val ajustes: () -> 
             .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val disparo = inicio - ajustes.antecedenciaMin * 60_000L
         val agora = System.currentTimeMillis()
+        // O Android limita os alarmes por app; os mais distantes entram pela renovação diária ([ManutencaoWorker]).
+        if (disparo - agora > JANELA_MS) return
         // Após um ajuste do relógio, preserve só o aviso inexato que ainda não foi entregue.
         if (inicio <= agora || (disparo <= agora && !pendenteAntes)) return
         val intent = Intent(context, LembreteReceiver::class.java)
@@ -45,6 +47,8 @@ class LembretesAndroid(private val context: Context, private val ajustes: () -> 
         context.getSystemService(NotificationManager::class.java).cancel(agendamentoId.toInt())
         cancelarAlarme(agendamentoId)
     }
+
+    @Synchronized override fun cancelarTodos() = Entregas.atendimentosPendentes(context).forEach(::cancelar)
 
     private fun cancelarAlarme(id: Long): Boolean {
         val pendenteAntes = Entregas.cancelar(context, id)
@@ -65,6 +69,7 @@ class LembretesAndroid(private val context: Context, private val ajustes: () -> 
 
     companion object {
         const val CANAL = "lembretes_atendimento"
+        internal const val JANELA_MS = 14 * 24 * 60 * 60_000L
 
         fun porExtenso(minutos: Int) = when {
             minutos == 60 -> "1 hora"

@@ -49,6 +49,14 @@ class BackupViewModel internal constructor(
     private val _ocupado = MutableStateFlow(false)
     val ocupado: StateFlow<Boolean> = _ocupado.asStateFlow()
 
+    /** Depois da primeira cópia, ou ao reconectar, a tela oferece ligar o envio diário, que começa desligado. */
+    private val _sugerirAutomatico = MutableStateFlow(false)
+    val sugerirAutomatico: StateFlow<Boolean> = _sugerirAutomatico.asStateFlow()
+
+    fun sugestaoVista() {
+        _sugerirAutomatico.value = false
+    }
+
     private val _mensagens = Channel<String>(Channel.BUFFERED)
     val mensagens: Flow<String> = _mensagens.receiveAsFlow()
 
@@ -125,9 +133,11 @@ class BackupViewModel internal constructor(
         val agora = LocalDateTime.now().withNano(0).toString()
         when (acao) {
             Acao.Backup -> {
+                val primeira = estado.value.ultimoBackup == null
                 val id = app.backupService.enviar(api, estado.value.planilhaId, agora, aoCriar = prefs::registrarPlanilhaCriada)
                 prefs.registrarSucesso(id, agora)
                 _mensagens.send("Backup salvo na planilha.")
+                _sugerirAutomatico.value = primeira && !estado.value.automatico
             }
             is Acao.Restaurar -> {
                 val id = acao.id ?: throw RegraNegocioException("Nenhuma planilha de backup conectada ainda.")

@@ -91,6 +91,7 @@ fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel())
     val estado by vm.estado.collectAsStateWithLifecycle()
     val ocupado by vm.ocupado.collectAsStateWithLifecycle()
     val previa by vm.previa.collectAsStateWithLifecycle()
+    val sugerirAutomatico by vm.sugerirAutomatico.collectAsStateWithLifecycle()
     var entrada by rememberSaveable { mutableStateOf("") }
     var confirmarRestauracao by rememberSaveable { mutableStateOf(false) }
     var confirmarDesconexao by rememberSaveable { mutableStateOf(false) }
@@ -230,6 +231,16 @@ fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel())
             acaoLiberada = !ocupado,
             aoConfirmar = { vm.confirmarRestauracao(exibida) },
             aoFechar = vm::cancelarPrevia,
+        )
+    }
+    if (sugerirAutomatico) {
+        Confirmacao(
+            titulo = "Fazer backup todo dia?",
+            texto = "A cópia foi salva. O app pode enviar uma nova por dia sozinho, quando houver internet.",
+            acao = "Ligar backup diário",
+            voltar = "Agora não",
+            aoConfirmar = { fechar -> vm.definirAutomatico(true); fechar() },
+            aoFechar = vm::sugestaoVista,
         )
     }
     if (confirmarDesconexao) {

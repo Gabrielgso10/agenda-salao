@@ -1,16 +1,28 @@
 package br.com.salao.agenda.ui
 
 import android.content.Context
+import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import br.com.salao.agenda.data.Cliente
 import br.com.salao.agenda.data.SalaoDatabase
 import br.com.salao.agenda.data.SalaoRepository
 import br.com.salao.agenda.ui.theme.TemaSalao
@@ -27,6 +39,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** Percorre os caminhos do dia a dia pela interface inteira, com a barra, as folhas e os avisos. */
@@ -125,5 +138,156 @@ class SalaoAppTest {
         compose.onNodeWithText("Restaurar backup existente").assertIsDisplayed()
         compose.onNodeWithContentDescription("Voltar").performClick()
         esperar("Monte o seu cardápio")
+    }
+
+    @Test fun cadastraClienteNovaSemSairDoAgendamento() {
+        abrirApp()
+        compose.onNodeWithText("Agendar").performClick()
+        compose.onNodeWithText("Horário (ex.: 1430 ou 14:30)").performTextInput("1430")
+        compose.onNodeWithText("Buscar cliente").performTextInput("Carla Dias")
+        compose.onNodeWithText("Cadastrar “Carla Dias”").performClick()
+        esperar("Nova cliente")
+        compose.onNodeWithText("Observações (alergia, tinta, preferência)").performTextInput("Alergia a amônia")
+        compose.onAllNodesWithText("Salvar").onLast().performClick()
+        // Volta ao agendamento com ela escolhida e o que já estava preenchido.
+        esperar("Trocar")
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Nome completo").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("Alergia a amônia").assertExists()
+        compose.onNodeWithText("14:30", substring = true).assertExists()
+        compose.onNodeWithText("Nome do serviço").performScrollTo().performTextInput("Corte")
+        compose.onNodeWithText("Valor (R$)").performScrollTo().performTextInput("50")
+        compose.onNodeWithText("Salvar").performClick()
+        compose.waitUntil(5_000) { runBlocking { repo.pedidos.first() }.isNotEmpty() }
+        val p = runBlocking { repo.pedidos.first().single() }
+        assertEquals(listOf("Carla Dias", "14:30", "Alergia a amônia"), listOf(p.nome, p.hora, p.observacoesCliente))
+    }
+
+    @Test fun telefoneDigitadoNaBuscaVaiParaOCampoDeTelefone() {
+        abrirApp()
+        compose.onNodeWithText("Agendar").performClick()
+        compose.onNodeWithText("Buscar cliente").performTextInput("11987654321")
+        compose.onNodeWithText("Cadastrar “11987654321”").performClick()
+        esperar("Nome completo")
+        compose.onNode(hasText("Telefone com DDD (WhatsApp)") and hasText("11987654321")).assertExists()
+    }
+
+    @Test fun tocarNoEspacoLivrePreencheAHora() {
+        val amanha = LocalDate.now().plusDays(1).toString()
+        runBlocking {
+            val cli = repo.cadastrarCliente("Ana Souza", "")
+            repo.agendar(cli, "Escova", amanha, "09:00", 60, 8000)
+            repo.agendar(cli, "Corte", amanha, "10:40", 60, 8000)
+        }
+        abrirApp()
+        compose.onNodeWithContentDescription("Próximo dia").performClick()
+        esperar("40 min livre")
+        compose.onNodeWithText("40 min livre").performClick()
+        esperar("Novo agendamento")
+        compose.onNode(hasText("Horário (ex.: 1430 ou 14:30)") and hasText("10:00")).assertExists()
+        compose.onNode(hasText("Duração (min)") and hasText("40")).assertExists()
+        compose.onNodeWithContentDescription("Fechar").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Novo agendamento").fetchSemanticsNodes().isEmpty() }
+
+        compose.onNodeWithText("Livre a partir das 11:40").performClick()
+        esperar("Novo agendamento")
+        compose.onNode(hasText("Horário (ex.: 1430 ou 14:30)") and hasText("11:40")).assertExists()
+        compose.onNodeWithContentDescription("Fechar").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Novo agendamento").fetchSemanticsNodes().isEmpty() }
+
+        // O botão continua abrindo sem hora.
+        compose.onNodeWithText("Agendar").performClick()
+        esperar("Novo agendamento")
+        compose.onNodeWithText("11:40").assertDoesNotExist()
+    }
+
+    @Test fun lembreteTocadoAbreOAtendimentoDeQualquerTela() {
+        val dia = LocalDate.now().plusDays(9)
+        val id = runBlocking { repo.agendar(repo.cadastrarCliente("Bia Reis", "", observacoes = "Prefere silêncio"), "Corte", dia.toString(), "10:00", 60, 8000) }
+        abrirApp()
+        for (sair in listOf<() -> Unit>(
+            { compose.onNodeWithText("Financeiro").performClick() },
+            { compose.onNodeWithContentDescription("Backup na planilha Google").performClick() },
+            {},
+        )) {
+            sair()
+            compose.waitForIdle()
+            compose.runOnIdle { vm.irParaAtendimento(id) }
+            esperar("Receber pagamento")
+            compose.onNodeWithText("Prefere silêncio").assertExists()
+            compose.onNodeWithContentDescription("Fechar").performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithText("Receber pagamento").fetchSemanticsNodes().isEmpty() }
+            compose.onNodeWithText(dia.format(DateTimeFormatter.ofPattern("d 'de' MMMM", Locale.forLanguageTag("pt-BR")))).assertIsDisplayed()
+        }
+        // Depois disso as abas seguem funcionando.
+        compose.onNodeWithText("Financeiro").performClick()
+        compose.onNodeWithText("Recebido no mês").assertIsDisplayed()
+    }
+
+    @Test fun notificacaoTocadaComOAppFechadoAbreOAtendimento() {
+        val id = runBlocking { repo.agendar(repo.cadastrarCliente("Bia Reis", ""), "Corte", LocalDate.now().plusDays(3).toString(), "10:00", 60, 8000) }
+        vm.irParaAtendimento(id)
+        // Com a tela parada, a resposta do banco só chega se a fila principal andar.
+        compose.waitUntil(5_000) { shadowOf(Looper.getMainLooper()).idle(); vm.destino.value != null }
+        abrirApp()
+        esperar("Receber pagamento")
+    }
+
+    @Test fun notificacaoDeBackupComOAppFechadoAbreOBackup() {
+        vm.irParaBackup()
+        abrirApp()
+        esperar("Restaurar backup existente")
+        assertEquals(null, vm.destino.value)
+    }
+
+    @Test fun lembreteDeAtendimentoExcluidoSoAvisa() {
+        abrirApp()
+        compose.runOnIdle { vm.irParaAtendimento(99) }
+        esperar("Esse atendimento não está mais na agenda.")
+        assertEquals(null, vm.destino.value)
+    }
+
+    @Test fun avisaBackupParadoEPodeSerAdiado() {
+        runBlocking { db.dao().inserirCliente(Cliente(nome = "Ana", cadastradoEm = "2026-01-01")) }
+        abrirApp()
+        esperar("Fazer backup")
+        compose.onNodeWithText("Fazer backup").performClick()
+        esperar("Restaurar backup existente")
+        compose.onNodeWithContentDescription("Voltar").performClick()
+        esperar("Fazer backup")
+        compose.onNodeWithContentDescription("Lembrar do backup amanhã").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Fazer backup").fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Config(qualifiers = "+pt-rBR")
+    @Test fun recebimentoDeOntemFicaComADataDeOntem() {
+        val ontem = LocalDate.now().minusDays(1)
+        runBlocking { repo.agendar(repo.cadastrarCliente("Ana Souza", ""), "Escova", LocalDate.now().toString(), "10:00", 60, 8000) }
+        abrirApp()
+        esperar("Ana Souza")
+        compose.onNodeWithText("Ana Souza").performClick()
+        compose.onNodeWithText("Receber pagamento").performClick()
+        compose.onNodeWithText("Hoje").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Usar o modo de entrada de texto").performClick()
+        compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement(ontem.format(DateTimeFormatter.ofPattern("ddMMyyyy")))
+        compose.onNodeWithText("OK").performClick()
+        compose.onNodeWithText(ontem.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))).assertExists()
+        compose.onNodeWithText("Registrar").performClick()
+        compose.waitUntil(5_000) { runBlocking { repo.pagamentos.first() }.isNotEmpty() }
+        assertEquals(ontem.toString(), runBlocking { repo.pagamentos.first().single().data })
+    }
+
+    @Test fun conferenciaMostraOQuePrecisaDeAtencaoELevaAoBackup() {
+        abrirApp()
+        compose.onNodeWithText("Ajustes").performClick()
+        esperar("Está tudo funcionando?")
+        compose.onNodeWithText("Está tudo funcionando?").performScrollTo()
+        compose.onRoot().performTouchInput { swipeUp(startY = height * 0.6f, endY = height * 0.3f, durationMillis = 500) }
+        compose.onNodeWithText("Está tudo funcionando?").performClick()
+        esperar("Este celular ainda não enviou nenhuma cópia.")
+        compose.onNodeWithText("Abrir backup").performScrollTo().performClick()
+        esperar("Restaurar backup existente")
+        compose.onNodeWithContentDescription("Voltar").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Este celular ainda não enviou nenhuma cópia.").assertDoesNotExist()
     }
 }

@@ -136,6 +136,10 @@ data class PedidoResumo(
     val valorCentavos: Long,
     val recebido: Long,
     val status: String,
+    /** Anotação deste atendimento. */
+    val observacoes: String = "",
+    /** Anotação da ficha da cliente, válida para todos os atendimentos. */
+    val observacoesCliente: String = "",
 ) {
     val cancelado: Boolean get() = status == StatusAgendamento.CANCELADO
     /** Agendamento cancelado não tem mais nada a receber. */

@@ -18,6 +18,10 @@ internal object Entregas {
         return intent.putExtra(EXTRA, geracao)
     }
 
+    /** Ids negativos são de outros avisos, como o de cobranças. */
+    @Synchronized fun atendimentosPendentes(context: Context): List<Long> =
+        registro(context).all.keys.mapNotNull(String::toLongOrNull).filter { it > 0 }
+
     /** Consulta e invalida a geração no mesmo bloqueio usado por consumir. */
     @Synchronized fun cancelar(context: Context, id: Long): Boolean {
         val prefs = registro(context)

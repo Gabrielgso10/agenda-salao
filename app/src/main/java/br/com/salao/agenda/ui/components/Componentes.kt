@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
@@ -70,6 +72,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import br.com.salao.agenda.ui.theme.Ambar
 import br.com.salao.agenda.ui.theme.Blush
 import br.com.salao.agenda.ui.theme.FonteTitulo
 import br.com.salao.agenda.ui.theme.Movimento
@@ -86,6 +89,7 @@ import br.com.salao.agenda.ui.theme.encolhe
 import br.com.salao.agenda.ui.theme.esmalteDe
 import kotlin.math.roundToInt
 
+/** Com [linhas] maior que 1, aceita texto corrido e cresce junto com ele. */
 @Composable
 fun Campo(
     valor: String,
@@ -95,6 +99,7 @@ fun Campo(
     modifier: Modifier = Modifier,
     icone: ImageVector? = null,
     erro: Boolean = false,
+    linhas: Int = 1,
 ) {
     OutlinedTextField(
         value = valor,
@@ -102,7 +107,8 @@ fun Campo(
         label = { Text(rotulo) },
         leadingIcon = icone?.let { { Icon(it, contentDescription = null) } },
         modifier = modifier.fillMaxWidth().padding(vertical = 5.dp),
-        singleLine = true,
+        singleLine = linhas == 1,
+        minLines = linhas,
         isError = erro,
         shape = RoundedCornerShape(18.dp),
         colors = coresDoCampo(),
@@ -195,6 +201,21 @@ fun Cartao(
             .padding(margem),
         content = content,
     )
+}
+
+/** Anotação da ficha ou do atendimento, destacada para ser lida antes de começar. */
+@Composable
+fun Observacao(titulo: String, texto: String, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().background(lerp(PainelAlto, Ambar, 0.10f), RoundedCornerShape(18.dp)).padding(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(Icons.Rounded.EditNote, contentDescription = null, tint = Ambar, modifier = Modifier.size(22.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(titulo, style = MaterialTheme.typography.labelMedium, color = TintaSuave)
+            Text(texto, style = MaterialTheme.typography.bodyMedium, color = Tinta)
+        }
+    }
 }
 
 /** Pílula pequena de estado ou categoria, com um ponto da cor ao lado do texto. */

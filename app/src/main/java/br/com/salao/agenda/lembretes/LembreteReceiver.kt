@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -37,9 +38,7 @@ class LembreteReceiver : BroadcastReceiver() {
             intent.getStringExtra(EXTRA_SERVICO)
         } else intent.getStringExtra(EXTRA_TEXTO)
         val abrir = PendingIntent.getActivity(
-            context, 0,
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
-            PendingIntent.FLAG_IMMUTABLE,
+            context, 0, MainActivity.abrirAtendimento(context, id), PendingIntent.FLAG_IMMUTABLE,
         )
         val versaoPublica = NotificationCompat.Builder(context, LembretesAndroid.CANAL)
             .setSmallIcon(R.drawable.ic_notificacao)
@@ -84,6 +83,12 @@ class ReagendarLembretesReceiver : BroadcastReceiver() {
             try {
                 app.repository.reagendarLembretesFuturos()
                 AvisoAtrasos.agendar(context, recriar = true)
+                // Atualizado e ainda não aberto, o app também precisa trazer os horários que entram na janela.
+                try {
+                    ManutencaoWorker.configurar(app)
+                } catch (e: IllegalStateException) {
+                    Log.e("ReagendarLembretes", "Conferência diária não ligada: ${e.javaClass.simpleName}")
+                }
             } finally {
                 pendente.finish()
             }

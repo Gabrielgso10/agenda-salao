@@ -1,8 +1,11 @@
 package br.com.salao.agenda
 
+import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
@@ -20,6 +23,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import br.com.salao.agenda.lembretes.ManutencaoWorker
 import br.com.salao.agenda.preferencias.Ajustes
 import br.com.salao.agenda.security.AppLockViewModel
 import br.com.salao.agenda.security.Autenticador
@@ -38,7 +42,7 @@ class MainActivity : FragmentActivity() {
     private val bloqueio: AppLockViewModel by viewModels {
         viewModelFactory { initializer { AppLockViewModel({ preferencias.ajustes.value.bloquearAposMin * 60_000L }) } }
     }
-    private val salao: SalaoViewModel by viewModels {
+    internal val salao: SalaoViewModel by viewModels {
         viewModelFactory { initializer { SalaoViewModel((application as SalaoApplication).repository) } }
     }
     private var avisoSemBloqueioVisto = false
@@ -46,6 +50,9 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         vestirJanela(preferencias.ajustes.value)
         super.onCreate(savedInstanceState)
+        ManutencaoWorker.configurar(this)
+        // Ao girar o celular ou reabrir pelos apps recentes, o toque na notificação já foi atendido.
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) atender(intent)
         // A miniatura dos apps recentes não mostra clientes nem valores; prints normais continuam liberados.
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
         setContent {
@@ -96,6 +103,20 @@ class MainActivity : FragmentActivity() {
         if (Build.VERSION.SDK_INT >= 31) splashScreen.setSplashScreenTheme(ajustes.tema.abertura(claro))
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        atender(intent)
+    }
+
+    /** Só anota o destino: nada aparece antes do desbloqueio. */
+    private fun atender(intent: Intent) {
+        val id = intent.getLongExtra(EXTRA_ATENDIMENTO, 0L)
+        when {
+            id > 0 -> salao.irParaAtendimento(id)
+            intent.getBooleanExtra(EXTRA_BACKUP, false) -> salao.irParaBackup()
+        }
+    }
+
     override fun onStart() {
         super.onStart()
         bloqueio.aoVoltar()
@@ -104,5 +125,19 @@ class MainActivity : FragmentActivity() {
     override fun onStop() {
         super.onStop()
         if (!isChangingConfigurations) bloqueio.aoIrParaSegundoPlano()
+    }
+
+    companion object {
+        private const val EXTRA_ATENDIMENTO = "atendimento"
+        private const val EXTRA_BACKUP = "backup"
+
+        // O endereço diferencia os PendingIntents: o Android ignora os extras ao compará-los.
+        private fun abrir(context: Context, destino: String) = Intent(context, MainActivity::class.java)
+            .setData(Uri.parse("agendasalao:$destino"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+        fun abrirAtendimento(context: Context, id: Long) = abrir(context, "atendimento/$id").putExtra(EXTRA_ATENDIMENTO, id)
+
+        fun abrirBackup(context: Context) = abrir(context, "backup").putExtra(EXTRA_BACKUP, true)
     }
 }

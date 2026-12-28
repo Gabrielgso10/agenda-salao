@@ -293,6 +293,38 @@ Esperado: número com DDD correto, texto com nome/serviço/horário certos e sem
 outra cliente; editar o modelo em Configurações reflete na próxima abertura.
 Evidência: captura com dados fictícios.
 
+### Novidades da 0.10.0 (com dados fictícios, no aparelho de teste)
+
+**R22 Agendar pelo horário livre, com cliente nova.**
+Passos: na Agenda, tocar num horário livre; no agendamento, digitar um nome que não existe
+e cadastrar a cliente ali mesmo; salvar. Em Clientes, buscar uma cliente com acento sem
+digitar o acento, e outra pelo telefone só com números.
+Esperado: o dia e a hora já vêm preenchidos; a cliente nova fica escolhida sem perder o que
+já estava digitado; as duas buscas encontram.
+Evidência: captura do agendamento salvo e das buscas.
+
+**R23 Observações e data do pagamento.**
+Passos: escrever uma observação na cliente e outra no atendimento; abrir o pedido; registrar
+um pagamento com a data de ontem e conferir o Financeiro; tentar uma data futura.
+Esperado: as duas observações aparecem no pedido; o valor entra no dia de ontem; data
+futura não pode ser escolhida.
+Evidência: captura do pedido e do Financeiro.
+
+**R24 Tocar no lembrete abre o atendimento.**
+Passos: com o app fechado, tocar num lembrete; repetir com o app aberto em outra aba e com
+o app bloqueado.
+Esperado: abre o atendimento do lembrete; com o app bloqueado, só depois da digital ou da
+senha, sem mostrar nada antes.
+Evidência: o que abriu em cada caso.
+
+**R25 Backup parado e "Está tudo funcionando?".**
+Passos: em Configurações, abrir **Está tudo funcionando?** e conferir cada linha; negar as
+notificações e olhar de novo. Num aparelho com dados e sem backup recente, conferir a faixa
+na Agenda; fazer o backup.
+Esperado: cada linha diz a verdade sobre o aparelho e leva ao lugar de resolver; a faixa e a
+notificação somem depois do backup.
+Evidência: capturas antes e depois.
+
 ## Critério de aprovação da porteira
 
 - Todos os cenários [PORTEIRA] executados com evidência registrada. Nenhuma porteira

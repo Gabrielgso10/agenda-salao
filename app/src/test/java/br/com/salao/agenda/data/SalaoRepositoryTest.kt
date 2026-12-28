@@ -294,6 +294,36 @@ class SalaoRepositoryTest {
         assertTrue(repo.parcelasAtrasadas().isEmpty())
     }
 
+    @Test fun pagamentoAceitaDataPassadaEVaiParaOMesCerto() = runTest {
+        val cli = repo.cadastrarCliente("Ana", "")
+        val pedido = repo.agendar(cli, "Escova", dia, "10:00", 60, 8000)
+        repo.registrarPagamento(pedido, 3000, "Pix", "2026-11-30")
+        repo.registrarPagamento(pedido, 1000, "Pix")
+        assertEquals(listOf(dia, "2026-11-30"), repo.pagamentos.first().map { it.data })
+    }
+
+    @Test fun recusaPagamentoNoFuturoOuComDataInvalida() = runTest {
+        val cli = repo.cadastrarCliente("Ana", "")
+        val pedido = repo.agendar(cli, "Escova", dia, "10:00", 60, 8000)
+        falha { repo.registrarPagamento(pedido, 3000, "Pix", "2026-12-19") }
+        falha { repo.registrarPagamento(pedido, 3000, "Pix", "ontem") }
+        assertTrue(repo.pagamentos.first().isEmpty())
+    }
+
+    @Test fun observacoesAparecemNoPedidoESoMudamQuandoInformadas() = runTest {
+        val cli = repo.cadastrarCliente("Ana", "", observacoes = " Alergia a amônia ")
+        val id = repo.agendar(cli, "Tinta", dia, "10:00", 60, 8000, observacoes = "Fórmula 7.1")
+        repo.editarCliente(cli, "Ana Souza", "")
+        repo.editarAgendamento(id, "Tinta", dia, "11:00", 60, 8000, null)
+        var p = repo.pedidos.first().single()
+        assertEquals("Alergia a amônia" to "Fórmula 7.1", p.observacoesCliente to p.observacoes)
+        repo.editarCliente(cli, "Ana Souza", "", observacoes = "")
+        repo.editarAgendamento(id, "Tinta", dia, "11:00", 60, 8000, null, "Fórmula 8.0")
+        p = repo.pedidos.first().single()
+        assertEquals("" to "Fórmula 8.0", p.observacoesCliente to p.observacoes)
+        falha { repo.editarCliente(cli, "Ana", "", observacoes = "a".repeat(1001)) }
+    }
+
     private class LembretesFalsos : Lembretes {
         val agendados = mutableMapOf<Long, String>()
         val horas = mutableMapOf<Long, String>()
@@ -304,5 +334,6 @@ class SalaoRepositoryTest {
         override fun cancelar(agendamentoId: Long) {
             agendados.remove(agendamentoId)
         }
+        override fun cancelarTodos() = agendados.clear()
     }
 }

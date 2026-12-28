@@ -108,6 +108,29 @@ class BackupViewModelTest {
         }
     }
 
+    @Test fun sugereBackupDiarioSoDepoisDaPrimeiraCopia() {
+        val api = object : PlanilhasApi {
+            override suspend fun criar(titulo: String, abas: List<String>) = "nova"
+            override suspend fun garantirAbas(id: String, abas: List<String>) = Unit
+            override suspend fun substituir(id: String, conteudo: Map<String, List<Linha>>) = Unit
+            override suspend fun ler(id: String, abas: List<String>): Map<String, List<Linha>> = error("não deveria ler")
+        }
+        lateinit var vm: BackupViewModel
+        comViewModel({ ContaGoogle.Resultado.Token("ficticio") }, api) { vm = it; it.fazerBackup() }
+        assertTrue(vm.sugerirAutomatico.value)
+        vm.sugestaoVista()
+        runBlocking {
+            Dispatchers.setMain(Dispatchers.Unconfined)
+            try {
+                vm.fazerBackup()
+                withTimeout(10000) { vm.mensagens.first(); vm.ocupado.first { !it } }
+            } finally {
+                Dispatchers.resetMain()
+            }
+        }
+        assertEquals(false, vm.sugerirAutomatico.value)
+    }
+
     private fun respostaDoGoogle(status: Status) =
         Intent().also { SafeParcelableSerializer.serializeToIntentExtra(status, it, "status") }
 

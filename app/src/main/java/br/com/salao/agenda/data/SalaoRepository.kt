@@ -13,6 +13,8 @@ import java.time.LocalDate
 import java.time.format.DateTimeParseException
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Contato escolhido para virar cliente. */
 data class NovaCliente(val nome: String, val telefone: String)
@@ -27,6 +29,9 @@ class SalaoRepository(
     private val fotos: GuardaFotos = GuardaFotos.Nenhum,
 ) {
     private val dao = db.dao()
+
+    /** Banco e alarmes mudam juntos: sem isto, a renovação diária poderia remarcar um horário cancelado naquele instante. */
+    private val alarmes = Mutex()
 
     val clientes: Flow<List<Cliente>> = dao.clientes()
     val servicos: Flow<List<Servico>> = dao.servicos()
@@ -50,10 +55,18 @@ class SalaoRepository(
         return nomeLimpo to telefone.trim()
     }
 
+    private fun validarObservacoes(texto: String): String = texto.trim().also {
+        if (it.length > MAX_OBSERVACOES) throw RegraNegocioException("Observação longa demais. Use até $MAX_OBSERVACOES letras.")
+    }
+
+    /** Data de cadastro da primeira cliente, ou null se ainda não há nenhuma. */
+    suspend fun cadastroMaisAntigo(): String? = dao.cadastroMaisAntigo()
+
     /** [foto] é o nome devolvido por [guardarFoto]. */
-    suspend fun cadastrarCliente(nome: String, telefone: String, foto: String? = null): Long {
+    suspend fun cadastrarCliente(nome: String, telefone: String, foto: String? = null, observacoes: String = ""): Long {
         val (n, t) = validarCliente(nome, telefone)
-        return dao.inserirCliente(Cliente(nome = n, telefone = t, cadastradoEm = hoje(), foto = foto))
+        val obs = validarObservacoes(observacoes)
+        return dao.inserirCliente(Cliente(nome = n, telefone = t, observacoes = obs, cadastradoEm = hoje(), foto = foto))
     }
 
     /**
@@ -71,13 +84,14 @@ class SalaoRepository(
         ResultadoImportacao(cadastradas = lista.size, repetidas = novas.size - lista.size)
     }
 
-    /** [foto] null mantém a atual; vazio remove. */
-    suspend fun editarCliente(id: Long, nome: String, telefone: String, foto: String? = null) {
+    /** [foto] null mantém a atual; vazio remove. [observacoes] null mantém as atuais. */
+    suspend fun editarCliente(id: Long, nome: String, telefone: String, foto: String? = null, observacoes: String? = null) {
         val (n, t) = validarCliente(nome, telefone)
+        val obs = observacoes?.let(::validarObservacoes)
         // Ler e gravar juntos: a foto automática pode chegar no meio da edição e não pode ser perdida.
         val antiga = db.withTransaction {
             val atual = dao.cliente(id) ?: throw RegraNegocioException("Cliente não encontrada.")
-            dao.atualizarCliente(atual.copy(nome = n, telefone = t, foto = foto ?: atual.foto))
+            dao.atualizarCliente(atual.copy(nome = n, telefone = t, observacoes = obs ?: atual.observacoes, foto = foto ?: atual.foto))
             atual.foto
         }
         if (foto != null && foto != antiga) apagarFoto(antiga)
@@ -166,11 +180,13 @@ class SalaoRepository(
         duracaoMin: Int,
         valorCentavos: Long,
         servicoId: Long? = null,
-    ): Long {
+        observacoes: String = "",
+    ): Long = alarmes.withLock {
         val (novo, cliente) = db.withTransaction {
             val cliente = dao.cliente(clienteId) ?: throw RegraNegocioException("Escolha a cliente.")
             if (servico.isBlank()) throw RegraNegocioException("Informe o serviço.")
             if (valorCentavos <= 0) throw RegraNegocioException("Informe um valor maior que zero.")
+            val obs = validarObservacoes(observacoes)
             validarHorario(data, hora, duracaoMin, ignorarId = null)
             val ag = Agendamento(
                 clienteId = clienteId,
@@ -179,14 +195,16 @@ class SalaoRepository(
                 hora = hora,
                 duracaoMin = duracaoMin,
                 valorCentavos = valorCentavos,
+                observacoes = obs,
                 servicoId = servicoId,
             )
             ag.copy(id = dao.inserirAgendamento(ag)) to cliente
         }
         lembretes.agendar(novo, cliente.nome)
-        return novo.id
+        novo.id
     }
 
+    /** [observacoes] null mantém as atuais. */
     suspend fun editarAgendamento(
         id: Long,
         servico: String,
@@ -195,7 +213,8 @@ class SalaoRepository(
         duracaoMin: Int,
         valorCentavos: Long,
         servicoId: Long?,
-    ) {
+        observacoes: String? = null,
+    ) = alarmes.withLock {
         val (editado, cliente) = db.withTransaction {
             val atual = dao.agendamento(id) ?: throw RegraNegocioException("Agendamento não encontrado.")
             if (atual.status != StatusAgendamento.ATIVO) throw RegraNegocioException("Agendamento cancelado não pode ser editado.")
@@ -205,6 +224,7 @@ class SalaoRepository(
             if (valorCentavos < recebido) {
                 throw RegraNegocioException("O valor não pode ficar menor do que já foi recebido.")
             }
+            val obs = observacoes?.let(::validarObservacoes)
             validarHorario(data, hora, duracaoMin, ignorarId = id)
             val novo = atual.copy(
                 servico = servico.trim(),
@@ -212,6 +232,7 @@ class SalaoRepository(
                 hora = hora,
                 duracaoMin = duracaoMin,
                 valorCentavos = valorCentavos,
+                observacoes = obs ?: atual.observacoes,
                 servicoId = servicoId,
             )
             dao.atualizarAgendamento(novo)
@@ -225,7 +246,7 @@ class SalaoRepository(
     }
 
     /** Cancela mantendo o histórico. Pagamentos já feitos continuam registrados. */
-    suspend fun cancelarAgendamento(id: Long) {
+    suspend fun cancelarAgendamento(id: Long) = alarmes.withLock {
         val atual = dao.agendamento(id) ?: throw RegraNegocioException("Agendamento não encontrado.")
         db.withTransaction {
             dao.atualizarAgendamento(atual.copy(status = StatusAgendamento.CANCELADO))
@@ -234,7 +255,7 @@ class SalaoRepository(
         lembretes.cancelar(id)
     }
 
-    suspend fun excluirPedido(id: Long) {
+    suspend fun excluirPedido(id: Long) = alarmes.withLock {
         db.withTransaction {
             if (dao.qtdPagamentos(id) > 0) {
                 throw RegraNegocioException("Este pedido tem pagamentos registrados e não pode ser excluído. Use Cancelar.")
@@ -245,12 +266,17 @@ class SalaoRepository(
         lembretes.cancelar(id)
     }
 
-    /** Recria alarmes após reinício, atualização ou mudança no relógio local. */
-    suspend fun reagendarLembretesFuturos() {
-        val data = dataAtual()
-        val hoje = data.toString()
-        // De UTC−12 a UTC+14 o calendário pode avançar duas datas. O alarme antigo ainda pode estar ativo.
-        dao.agendamentosAtivosDesde(data.minusDays(2).toString()).forEach { ag ->
+    suspend fun agendamento(id: Long): Agendamento? = dao.agendamento(id)
+
+    /** Recria alarmes após reinício, atualização ou mudança no relógio, e uma vez por dia para os horários que entram na janela. */
+    suspend fun reagendarLembretesFuturos() = alarmes.withLock { reagendar() }
+
+    /** De UTC−12 a UTC+14 o calendário pode avançar duas datas, e o alarme antigo ainda pode estar ativo. */
+    private suspend fun comAlarmePossivel() = dao.agendamentosAtivosDesde(dataAtual().minusDays(2).toString())
+
+    private suspend fun reagendar() {
+        val hoje = hoje()
+        comAlarmePossivel().forEach { ag ->
             if (ag.data < hoje) lembretes.cancelar(ag.id)
             else lembretes.agendar(ag, dao.cliente(ag.clienteId)?.nome ?: "")
         }
@@ -258,7 +284,14 @@ class SalaoRepository(
 
     // ---------- Pagamentos ----------
 
-    suspend fun registrarPagamento(pedidoId: Long, centavos: Long, modalidade: String): Long = db.withTransaction {
+    /** [data] é o dia em que o dinheiro entrou; null é hoje. */
+    suspend fun registrarPagamento(pedidoId: Long, centavos: Long, modalidade: String, data: String? = null): Long = db.withTransaction {
+        val dia = try {
+            data?.let(LocalDate::parse) ?: dataAtual()
+        } catch (e: DateTimeParseException) {
+            throw RegraNegocioException("Data do pagamento inválida.")
+        }
+        if (dia.isAfter(dataAtual())) throw RegraNegocioException("A data do pagamento não pode ser no futuro.")
         if (centavos <= 0) throw RegraNegocioException("Informe um valor maior que zero.")
         val pedido = dao.agendamento(pedidoId) ?: throw RegraNegocioException("Pedido não encontrado.")
         if (pedido.status != StatusAgendamento.ATIVO) throw RegraNegocioException("Pedido cancelado não recebe pagamento.")
@@ -269,7 +302,7 @@ class SalaoRepository(
                 agendamentoId = pedidoId,
                 valorCentavos = centavos,
                 modalidade = modalidade,
-                data = hoje(),
+                data = dia.toString(),
                 chave = UUID.randomUUID().toString(),
             )
         )
@@ -345,8 +378,8 @@ class SalaoRepository(
      * Substitui TODOS os dados pelos do backup, numa única transação: se qualquer registro estiver
      * inconsistente (ex.: pagamento de um pedido que não existe), nada é alterado.
      */
-    suspend fun importar(dados: DadosBackup) {
-        val antigos = dao.agendamentosAtivosDesde(hoje()).map { it.id }
+    suspend fun importar(dados: DadosBackup) = alarmes.withLock {
+        val antigos = comAlarmePossivel().map { it.id }
         db.withTransaction {
             // A planilha não guarda fotos. Fica a de quem volta igual; para os outros, o mesmo id pode ser de outra pessoa.
             val comFoto = dao.todosClientes().filter { it.foto != null }.associateBy { Triple(it.id, it.nome, it.telefone) }
@@ -363,7 +396,13 @@ class SalaoRepository(
             dao.inserirParcelas(dados.parcelas)
         }
         antigos.forEach(lembretes::cancelar)
-        reagendarLembretesFuturos()
+        // Um salto maior do relógio deixa o alarme fora dessa margem, e os ids agora são de outra base.
+        lembretes.cancelarTodos()
+        reagendar()
+    }
+
+    companion object {
+        const val MAX_OBSERVACOES = 1000
     }
 }
 
