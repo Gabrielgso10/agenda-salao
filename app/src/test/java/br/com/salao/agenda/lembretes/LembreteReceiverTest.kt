@@ -43,4 +43,12 @@ class LembreteReceiverTest {
         assertEquals("Atendimento em breve", publica.extras.getCharSequence(Notification.EXTRA_TITLE))
         assertNull(publica.extras.getCharSequence(Notification.EXTRA_TEXT))
     }
+
+    @Test fun cadaNotificacaoAbreOProprioAtendimento() {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        LembreteReceiver().onReceive(app, intent)
+        LembreteReceiver().onReceive(app, Entregas.marcar(app, 74L, Intent(intent).putExtra(LembreteReceiver.EXTRA_ID, 74L)))
+        val destinos = avisos.activeNotifications.associate { it.id to shadowOf(it.notification.contentIntent).savedIntent.dataString }
+        assertEquals(mapOf(73 to "agendasalao:atendimento/73", 74 to "agendasalao:atendimento/74"), destinos)
+    }
 }

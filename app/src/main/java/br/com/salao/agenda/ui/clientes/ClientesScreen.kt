@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Contacts
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -61,6 +62,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.salao.agenda.data.Cliente
 import br.com.salao.agenda.data.PedidoResumo
 import br.com.salao.agenda.domain.Dinheiro
+import br.com.salao.agenda.domain.combinaComBusca
 import br.com.salao.agenda.ui.FOLGA_DA_BARRA
 import br.com.salao.agenda.ui.SalaoViewModel
 import br.com.salao.agenda.ui.SombraDaBarra
@@ -75,6 +77,7 @@ import br.com.salao.agenda.ui.components.Desenho
 import br.com.salao.agenda.ui.components.EstiloBotao
 import br.com.salao.agenda.ui.components.Etiqueta
 import br.com.salao.agenda.ui.components.Folha
+import br.com.salao.agenda.ui.components.Observacao
 import br.com.salao.agenda.ui.components.Origens
 import br.com.salao.agenda.ui.components.Vazio
 import br.com.salao.agenda.ui.components.coresDoCampo
@@ -115,7 +118,7 @@ fun ClientesScreen(vm: SalaoViewModel) {
 
     val porCliente = remember(pedidos) { pedidos.groupBy { it.clienteId } }
     val filtradas = remember(clientes, busca) {
-        clientes.filter { busca.isBlank() || it.nome.contains(busca.trim(), ignoreCase = true) || it.telefone.contains(busca.trim()) }
+        clientes.filter { combinaComBusca(it.nome, it.telefone, busca) }
     }
     val lista = rememberLazyListState()
     val cascata = rememberCascata(clientes.isNotEmpty())
@@ -242,15 +245,23 @@ private fun CartaoCliente(
             enter = expandVertically(Movimento.amplo()) + fadeIn(),
             exit = shrinkVertically(Movimento.amplo()) + fadeOut(),
         ) {
-            FichaCliente(pedidos, origens, aoAbrir, aoEditar, aoExcluir)
+            FichaCliente(c.observacoes, pedidos, origens, aoAbrir, aoEditar, aoExcluir)
         }
     }
 }
 
 @Composable
-private fun FichaCliente(pedidos: List<PedidoResumo>, origens: Origens, aoAbrir: (Long) -> Unit, aoEditar: () -> Unit, aoExcluir: () -> Unit) {
+private fun FichaCliente(
+    observacoes: String,
+    pedidos: List<PedidoResumo>,
+    origens: Origens,
+    aoAbrir: (Long) -> Unit,
+    aoEditar: () -> Unit,
+    aoExcluir: () -> Unit,
+) {
     var todos by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (observacoes.isNotBlank()) Observacao("Observações", observacoes)
         pedidos.forEachIndexed { i, p ->
             AnimatedVisibility(todos || i < PEDIDOS_RECENTES) { LinhaPedido(p, origens) { aoAbrir(p.id) } }
         }
@@ -282,10 +293,20 @@ private fun LinhaPedido(p: PedidoResumo, origens: Origens, aoAbrir: () -> Unit) 
     }
 }
 
+/** Ficha de cadastro. [nomeInicial] e [telefoneInicial] trazem o que já foi digitado na busca do agendamento. */
 @Composable
-private fun ClienteDialog(vm: SalaoViewModel, cliente: Cliente?, origem: () -> Rect?, aoFechar: () -> Unit) {
-    var nome by rememberSaveable { mutableStateOf(cliente?.nome ?: "") }
-    var telefone by rememberSaveable { mutableStateOf(cliente?.telefone ?: "") }
+fun ClienteDialog(
+    vm: SalaoViewModel,
+    cliente: Cliente?,
+    origem: () -> Rect? = { null },
+    nomeInicial: String = "",
+    telefoneInicial: String = "",
+    aoCadastrar: (Long) -> Unit = {},
+    aoFechar: () -> Unit,
+) {
+    var nome by rememberSaveable { mutableStateOf(cliente?.nome ?: nomeInicial) }
+    var telefone by rememberSaveable { mutableStateOf(cliente?.telefone ?: telefoneInicial) }
+    var observacoes by rememberSaveable { mutableStateOf(cliente?.observacoes ?: "") }
     /** Null enquanto a pessoa não mexe na foto; vazio quando remove. */
     var fotoNova by rememberSaveable { mutableStateOf<String?>(null) }
     val foto = fotoNova ?: cliente?.foto
@@ -303,7 +324,11 @@ private fun ClienteDialog(vm: SalaoViewModel, cliente: Cliente?, origem: () -> R
             Botao(
                 "Salvar",
                 onClick = {
-                    if (cliente == null) vm.cadastrarCliente(nome, telefone, fotoNova, fechar) else vm.editarCliente(cliente.id, nome, telefone, fotoNova, fechar)
+                    if (cliente == null) {
+                        vm.cadastrarCliente(nome, telefone, fotoNova, observacoes) { id -> aoCadastrar(id); fechar() }
+                    } else {
+                        vm.editarCliente(cliente.id, nome, telefone, fotoNova, observacoes, fechar)
+                    }
                 },
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -311,6 +336,7 @@ private fun ClienteDialog(vm: SalaoViewModel, cliente: Cliente?, origem: () -> R
     ) {
         Campo(nome, { nome = it }, "Nome completo", icone = Icons.Rounded.Person)
         Campo(telefone, { telefone = it }, "Telefone com DDD (WhatsApp)", KeyboardType.Phone, icone = Icons.Rounded.Phone)
+        Campo(observacoes, { observacoes = it }, "Observações (alergia, tinta, preferência)", icone = Icons.Rounded.EditNote, linhas = 2)
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Botao(
                 if (foto.isNullOrEmpty()) "Escolher foto" else "Trocar foto",

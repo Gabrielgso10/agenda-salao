@@ -1,9 +1,11 @@
 # Política de Privacidade — Agenda do Salão
 
-Última atualização: 27 de dezembro de 2026
+Última atualização: 28 de dezembro de 2026
 
 ## Dados tratados
 O app guarda no celular o que você cadastra: clientes (nome, telefone, observações e foto), serviços, agendamentos, pagamentos e parcelas.
+
+As observações são um campo livre. Anote só o necessário para atender: informações de saúde, como alergias, são dados sensíveis. Se você usar o backup, as observações vão junto para a sua planilha no Google Drive, e quem tiver acesso a ela consegue ler.
 
 ## Acesso aos contatos do celular
 O app só pede acesso aos contatos quando você toca em **Importar dos contatos**, e a permissão pode ser recusada sem afetar o resto do app. Com ela, o app lê no próprio celular o nome e os telefones da sua agenda para mostrar a lista. Os contatos do celular nunca são alterados.

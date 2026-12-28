@@ -12,6 +12,9 @@ interface SalaoDao {
     @Query("SELECT * FROM clientes ORDER BY nome COLLATE NOCASE")
     fun clientes(): Flow<List<Cliente>>
 
+    @Query("SELECT MIN(cadastradoEm) FROM clientes")
+    suspend fun cadastroMaisAntigo(): String?
+
     @Query("SELECT * FROM clientes WHERE id = :id")
     suspend fun cliente(id: Long): Cliente?
 
@@ -94,7 +97,8 @@ interface SalaoDao {
     @Query(
         """
         SELECT a.id, a.clienteId, c.nome, c.telefone, a.servicoId, a.servico, a.data, a.hora, a.duracaoMin,
-               a.valorCentavos, COALESCE(SUM(p.valorCentavos), 0) AS recebido, a.status
+               a.valorCentavos, COALESCE(SUM(p.valorCentavos), 0) AS recebido, a.status,
+               a.observacoes, c.observacoes AS observacoesCliente
         FROM agendamentos a
         JOIN clientes c ON c.id = a.clienteId
         LEFT JOIN pagamentos p ON p.agendamentoId = a.id
@@ -126,7 +130,8 @@ interface SalaoDao {
     @Query(
         """
         SELECT a.id, a.clienteId, c.nome, c.telefone, a.servicoId, a.servico, a.data, a.hora, a.duracaoMin,
-               a.valorCentavos, COALESCE(SUM(p.valorCentavos), 0) AS recebido, a.status
+               a.valorCentavos, COALESCE(SUM(p.valorCentavos), 0) AS recebido, a.status,
+               a.observacoes, c.observacoes AS observacoesCliente
         FROM agendamentos a
         JOIN clientes c ON c.id = a.clienteId
         LEFT JOIN pagamentos p ON p.agendamentoId = a.id

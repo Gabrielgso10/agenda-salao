@@ -94,6 +94,7 @@ import br.com.salao.agenda.ui.theme.encolhe
 import br.com.salao.agenda.ui.theme.entrada
 import br.com.salao.agenda.ui.theme.rememberCascata
 
+private const val CHAVE_CONFERIR = "conferir"
 private val MODOS = listOf(
     Triple(ModoTema.ESCURO, "Escuro", Icons.Rounded.DarkMode),
     Triple(ModoTema.CLARO, "Claro", Icons.Rounded.LightMode),
@@ -109,6 +110,7 @@ fun AjustesScreen(vm: SalaoViewModel, preferencias: Preferencias, troca: TrocaDe
     val ajustes by preferencias.ajustes.collectAsStateWithLifecycle()
     val origens = remember { Origens() }
     val cascata = rememberCascata()
+    var conferindo by rememberSaveable { mutableStateOf(false) }
     var editando by rememberSaveable { mutableStateOf<Mensagem?>(null) }
     var podeNotificar by remember { mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled()) }
     // A permissão pode ter mudado nas configurações do Android enquanto o app estava atrás.
@@ -228,8 +230,12 @@ fun AjustesScreen(vm: SalaoViewModel, preferencias: Preferencias, troca: TrocaDe
                 }
             }
 
-            Column(Modifier.entrada(cascata, 4)) {
-                Secao("Dados")
+            Column(Modifier.entrada(cascata, 4), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Secao("Dados", Modifier.padding(bottom = 0.dp))
+                Linha(
+                    "Está tudo funcionando?", "Confere notificações, bateria e backup.", "Conferir",
+                    Modifier.origem(origens, CHAVE_CONFERIR),
+                ) { conferindo = true }
                 Linha("Backup na planilha Google", "Fazer uma cópia, restaurar ou ligar o envio diário.", "Abrir backup", aoTocar = aoAbrirBackup)
                 Text(
                     "Agenda do Salão ${BuildConfig.VERSION_NAME}\nEstas preferências ficam só neste celular.",
@@ -241,6 +247,9 @@ fun AjustesScreen(vm: SalaoViewModel, preferencias: Preferencias, troca: TrocaDe
         SombraDaBarra()
     }
 
+    // Fecha antes de sair daqui: guardada como aberta, a folha voltaria sozinha na volta do Backup.
+    if (conferindo) TudoFuncionando(vm, ajustes, { conferindo = false; aoAbrirBackup() }, origem = { origens.de(CHAVE_CONFERIR) }) { conferindo = false }
+
     editando?.let { m ->
         EditarMensagem(
             m, m.texto(ajustes), origem = { origens.de(m) },
@@ -250,7 +259,7 @@ fun AjustesScreen(vm: SalaoViewModel, preferencias: Preferencias, troca: TrocaDe
     }
 }
 
-private fun abrirNotificacoes(context: Context, vm: SalaoViewModel) {
+internal fun abrirNotificacoes(context: Context, vm: SalaoViewModel) {
     try {
         context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
     } catch (e: ActivityNotFoundException) {

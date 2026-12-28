@@ -2,26 +2,29 @@
 
 App Android para a dona do salão controlar agenda, clientes e recebimentos. Funciona sem internet; os dados ficam só no celular.
 
-**Versão atual:** 0.9.1 (calendário da Agenda com os dias que têm atendimento marcados)
+**Versão atual:** 0.10.0 (cliente nova dentro do agendamento, horário livre com um toque, observações e aviso de backup parado)
 
 ## O que já faz
-- Cadastro de clientes com busca; exclusão só para quem não tem pedidos.
+- Cadastro de clientes com busca que ignora acentos e a pontuação do telefone; exclusão só para quem não tem pedidos.
 - Importar clientes dos contatos do celular: a pessoa escolhe quem entra ou importa todos de uma vez, quem já está cadastrada aparece marcada e números sem DDD recebem o DDD indicado. O app só lê os contatos, e a permissão é pedida no primeiro uso.
 - Foto da cliente vinda do contato do celular, inclusive para quem já estava cadastrada, ou escolhida na galeria. O WhatsApp não permite que outros apps leiam a foto de perfil. As fotos não vão para a planilha de backup.
 - Agenda por dia, com calendário para ir direto a qualquer data ao tocar no dia do cabeçalho e um ponto nos dias com atendimento, e com bloqueio de horários que se sobrepõem levando em conta a duração do atendimento.
+- Tocar num horário livre da Agenda abre o agendamento já com o dia e a hora, e a cliente nova pode ser cadastrada ali mesmo.
+- Observações na cliente e no atendimento, à vista ao abrir o pedido.
 - Catálogo de serviços (aba Serviços) com duração e preço, que preenche o agendamento automaticamente.
 - Editar agendamento (serviço, dia, horário, duração, valor) e cancelar mantendo o histórico.
 - Editar clientes.
 - Configurações: 8 temas de cores em versão escura, clara ou igual ao celular; avisos; textos do WhatsApp; tempo de bloqueio.
-- Lembrete no celular antes de cada atendimento, 30 minutos por padrão (sem o nome da cliente na tela bloqueada); recriado após reiniciar o celular.
+- Lembrete no celular antes de cada atendimento, 30 minutos por padrão (sem o nome da cliente na tela bloqueada); recriado após reiniciar o celular. Tocar nele abre o atendimento. O Android recebe só os avisos dos próximos 14 dias, renovados todo dia.
 - Botão que abre o WhatsApp com a mensagem de confirmação pronta para a cliente.
-- Pagamentos parciais (Pix, dinheiro, débito, crédito, outros) com controle de saldo.
+- Pagamentos parciais (Pix, dinheiro, débito, crédito, outros) com controle de saldo e a data em que o dinheiro entrou, para lançar depois o que foi recebido em outro dia.
 - Pedido com pagamento não pode ser excluído; o histórico financeiro fica protegido.
 - Financeiro por mês: recebido, atendimentos, valor dos atendimentos, ticket médio, por forma de pagamento.
 - Gráficos de recebido por dia e dos últimos 6 meses; fechamento do mês para compartilhar.
 - Parcelamento do saldo com vencimentos mensais; pagamentos quitam as parcelas em ordem.
 - Lista de cobranças atrasadas, aviso diário (às 9h por padrão) e mensagem de cobrança pronta no WhatsApp.
 - Bloqueio do app com a digital, rosto ou senha do próprio celular. Pede de novo depois de 1 minuto fora do app, ou de 5 ou 15, como escolhido em Configurações.
+- Aviso na Agenda e por notificação quando o backup está parado, e a folha **Está tudo funcionando?** em Configurações.
 - Dados fora do backup automático do Android; o backup oficial é a planilha Google.
 - Backup numa planilha Google (login com a conta Google, escopo `drive.file`: o app só vê a planilha que criou), manual ou automático diário, e restauração "tudo ou nada", com prévia do que será trazido antes de confirmar.
 

@@ -69,4 +69,14 @@ class LembretesAndroidTest {
 
     @Test fun tempoPorExtenso() =
         assertEquals(listOf("15 minutos", "1 hora", "2 horas"), listOf(15, 60, 120).map(LembretesAndroid::porExtenso))
+
+    @Test fun marcaSoOsProximosQuatorzeDiasERetiraOQueFoiParaLonge() {
+        fun em(dias: Long) = atendimento.copy(data = LocalDate.now().plusDays(dias).toString())
+        lembretes.agendar(em(16), "Ana")
+        assertTrue(doAtendimento().isEmpty())
+        lembretes.agendar(em(13), "Ana")
+        assertEquals(1, doAtendimento().size)
+        lembretes.agendar(em(60), "Ana")
+        assertTrue(doAtendimento().isEmpty())
+    }
 }

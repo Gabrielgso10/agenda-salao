@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.TypedValue
 import android.view.ContextThemeWrapper
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.test.core.app.ApplicationProvider
@@ -38,6 +39,16 @@ class PaletaTest {
                     "perigo" to contraste(p.sobreVermelho, p.vermelho),
                     "visto" to contraste(p.sobreVerde, p.verde),
                 ).filter { it.second < 4.5f }.map { "$nome: ${it.first}" }
+        }
+        assertEquals(emptyList<String>(), ruins)
+    }
+
+    /** Os cartões de observação e de backup parado misturam um pouco de âmbar ao painel. */
+    @Test fun todoTextoTemContrasteSobreOsCartoesAmbar() {
+        val ruins = paletas().flatMap { (nome, p) ->
+            val textos = mapOf("tinta" to p.tinta, "tintaSuave" to p.tintaSuave, "destaque" to p.destaque, "ambar" to p.ambar)
+            val cartao = lerp(p.painelAlto, p.ambar, 0.10f)
+            textos.filter { contraste(it.value, cartao) < 4.5f }.map { "$nome: ${it.key}" }
         }
         assertEquals(emptyList<String>(), ruins)
     }

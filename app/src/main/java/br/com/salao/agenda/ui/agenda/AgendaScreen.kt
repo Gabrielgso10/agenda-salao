@@ -9,11 +9,13 @@ import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -32,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,16 +46,21 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -61,6 +69,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -83,6 +92,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import br.com.salao.agenda.backup.EstadoBackup
+import br.com.salao.agenda.backup.avisoDeBackup
 import br.com.salao.agenda.data.PedidoResumo
 import br.com.salao.agenda.data.StatusAgendamento
 import br.com.salao.agenda.domain.Dinheiro
@@ -95,7 +106,6 @@ import br.com.salao.agenda.ui.components.BotaoFlutuante
 import br.com.salao.agenda.ui.components.CHAVE_BOTAO
 import br.com.salao.agenda.ui.components.Botao
 import br.com.salao.agenda.ui.components.Cartao
-import br.com.salao.agenda.ui.components.Confirmacao
 import br.com.salao.agenda.ui.components.Desenho
 import br.com.salao.agenda.ui.components.EstiloBotao
 import br.com.salao.agenda.ui.components.Etiqueta
@@ -173,8 +183,9 @@ private fun rememberPagerLigado(pagina: Int, total: Int, aoArrastar: (Int) -> Un
     return pager
 }
 
+/** Com [backup], avisa no alto da tela quando a agenda está há dias sem cópia. */
 @Composable
-fun AgendaScreen(vm: SalaoViewModel) {
+fun AgendaScreen(vm: SalaoViewModel, backup: EstadoBackup? = null, aoAbrirBackup: () -> Unit = {}) {
     val clientes by vm.clientes.collectAsStateWithLifecycle()
     val servicos by vm.servicos.collectAsStateWithLifecycle()
     val pedidos by vm.pedidos.collectAsStateWithLifecycle()
@@ -183,6 +194,10 @@ fun AgendaScreen(vm: SalaoViewModel) {
     val agora by rememberAgora()
     val hoje = agora.toLocalDate()
     var novo by rememberSaveable { mutableStateOf(false) }
+    /** Espaço livre tocado: linha, minuto de início e fim. Null quando o agendamento vem do botão. */
+    var vagaChave by rememberSaveable { mutableStateOf<String?>(null) }
+    var vagaInicio by rememberSaveable { mutableStateOf<Int?>(null) }
+    var vagaFim by rememberSaveable { mutableStateOf<Int?>(null) }
     var abertoId by rememberSaveable { mutableStateOf<Long?>(null) }
     var editandoId by rememberSaveable { mutableStateOf<Long?>(null) }
     val origens = remember { Origens() }
@@ -191,6 +206,21 @@ fun AgendaScreen(vm: SalaoViewModel) {
     val porDia = remember(pedidos) {
         pedidos.filter { it.status == StatusAgendamento.ATIVO }.groupBy { it.data }.mapValues { (_, l) -> l.sortedBy { it.hora } }
     }
+    val aviso = backup?.let { b ->
+        val primeira = remember(clientes) { clientes.minOfOrNull { it.cadastradoEm } }
+        avisoDeBackup(b.ultimoBackup, primeira, agora)
+    }
+    var avisoAdiadoEm by rememberSaveable { mutableStateOf<String?>(null) }
+
+    // Veio de um toque no lembrete: mostra o dia e abre o atendimento.
+    val destino by vm.destino.collectAsStateWithLifecycle()
+    LaunchedEffect(destino) {
+        val alvo = destino as? SalaoViewModel.Destino.Atendimento ?: return@LaunchedEffect
+        diaIso = alvo.data
+        abertoId = alvo.id
+        vm.destinoAberto(alvo)
+    }
+
     fun irPara(novoDia: LocalDate) {
         val limitado = DOMINGO_ZERO.plusDays(paginaDoDia(novoDia).toLong())
         if (limitado == dia) return
@@ -201,6 +231,7 @@ fun AgendaScreen(vm: SalaoViewModel) {
     val lista = rememberLazyListState()
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
+            AvisoBackupParado(aviso.takeIf { avisoAdiadoEm != hoje.toString() }, aoAbrirBackup) { avisoAdiadoEm = hoje.toString() }
             CabecaDoDia(dia, hoje, porDia, ::irPara)
             Semana(dia, hoje, porDia, ::irPara)
             ResumoDoDia(porDia[diaIso].orEmpty())
@@ -210,36 +241,38 @@ fun AgendaScreen(vm: SalaoViewModel) {
                 LinhaDoTempo(
                     doDia = porDia[data.toString()].orEmpty(),
                     minutoAtual = if (data == hoje) agora.hour * 60 + agora.minute else null,
+                    passado = data < hoje,
                     lista = if (data == dia) lista else rememberLazyListState(),
                     origens = origens,
                     aoAbrir = { abertoId = it },
+                    aoAgendar = { chave, inicio, fim -> vagaChave = chave; vagaInicio = inicio; vagaFim = fim; novo = true },
                 )
             }
         }
         SombraDaBarra()
         BotaoFlutuante(
-            "Agendar", Icons.Rounded.Add, onClick = { novo = true }, origens = origens, lista = lista,
+            "Agendar", Icons.Rounded.Add, onClick = { vagaChave = null; vagaInicio = null; vagaFim = null; novo = true }, origens = origens, lista = lista,
             modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding(),
         )
     }
 
     if (novo) {
-        if (clientes.isEmpty()) {
-            Confirmacao(
-                titulo = "Cadastre uma cliente primeiro",
-                texto = "Para agendar, cadastre a cliente na aba Clientes.",
-                acao = "Entendi",
-                aoConfirmar = { fechar -> fechar() },
-                aoFechar = { novo = false },
-                voltar = null,
-            )
-        } else {
-            AgendamentoDialog(vm, clientes, servicos, diaIso, pedido = null, origem = { origens.de(CHAVE_BOTAO) }, aoFechar = { novo = false })
-        }
+        val inicio = vagaInicio
+        val cabe = inicio?.let { (vagaFim ?: FIM_DO_DIA) - it } ?: DURACAO_PADRAO
+        AgendamentoDialog(
+            vm, clientes, servicos, diaIso, pedido = null,
+            origem = { origens.de(vagaChave ?: CHAVE_BOTAO) },
+            horaInicial = inicio?.let(::comoHora) ?: "",
+            duracaoInicial = minOf(DURACAO_PADRAO, cabe),
+            aoFechar = { novo = false },
+        )
     }
 
     lembrarPedido(pedidos, abertoId)?.let { p ->
-        PedidoDialog(vm, p, aoEditar = { editandoId = p.id }, origem = { origens.de(p.id) }, aoFechar = { abertoId = null })
+        // Um lembrete pode trocar o pedido com a folha aberta: cada um tem o próprio estado.
+        key(p.id) {
+            PedidoDialog(vm, p, aoEditar = { editandoId = p.id }, origem = { origens.de(p.id) }, aoFechar = { abertoId = null })
+        }
     }
 
     lembrarPedido(pedidos, editandoId)?.let { p ->
@@ -387,6 +420,37 @@ private fun CelulaDia(d: LocalDate, escolhido: Boolean, hoje: Boolean, doDia: Li
 
 private fun contagem(n: Int) = if (n == 1) "1 atendimento" else "$n atendimentos"
 
+/** Some sozinho quando uma cópia nova é enviada. [aoAdiar] esconde até amanhã. */
+@Composable
+private fun AvisoBackupParado(texto: String?, aoAbrir: () -> Unit, aoAdiar: () -> Unit) {
+    // Guarda o texto para o cartão ainda ter conteúdo enquanto se fecha.
+    val ultimo = remember { arrayOfNulls<String>(1) }
+    if (texto != null) ultimo[0] = texto
+    AnimatedVisibility(
+        texto != null,
+        enter = expandVertically(Movimento.amplo()) + fadeIn(),
+        exit = shrinkVertically(Movimento.amplo()) + fadeOut(),
+    ) {
+        Cartao(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp), cor = lerp(PainelAlto, Ambar, 0.10f), margem = 0.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.weight(1f).clickable(onClickLabel = "Abrir o backup", role = Role.Button, onClick = aoAbrir)
+                        .padding(start = 16.dp, top = 12.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(Icons.Rounded.CloudOff, contentDescription = null, tint = Ambar)
+                    Column(Modifier.weight(1f)) {
+                        Text(ultimo[0].orEmpty(), style = MaterialTheme.typography.bodyMedium)
+                        Text("Fazer backup", style = MaterialTheme.typography.labelLarge, color = Blush)
+                    }
+                }
+                IconButton(onClick = aoAdiar) { Icon(Icons.Rounded.Close, contentDescription = "Lembrar do backup amanhã", tint = TintaSuave) }
+            }
+        }
+    }
+}
+
 /** Quanto do dia já entrou no caixa. Os números rolam ao trocar de dia. */
 @Composable
 private fun ResumoDoDia(doDia: List<PedidoResumo>) {
@@ -419,6 +483,17 @@ private fun ResumoDoDia(doDia: List<PedidoResumo>) {
     }
 }
 
+private const val FIM_DO_DIA = 24 * 60
+private const val DURACAO_PADRAO = 60
+private const val VAGA_MINIMA = 15
+
+/** Hora sugerida ao tocar num espaço livre: o começo dele ou, se já passou, os próximos 5 minutos redondos. */
+internal fun inicioDaVaga(inicio: Int, fim: Int?, minutoAtual: Int?): Int {
+    if (minutoAtual == null || minutoAtual <= inicio) return inicio
+    val proximo = (minutoAtual + 4) / 5 * 5
+    return if (proximo < (fim ?: FIM_DO_DIA)) proximo else inicio
+}
+
 private sealed interface Linha {
     val chave: Any
 
@@ -426,8 +501,9 @@ private sealed interface Linha {
         override val chave: Any get() = p.id
     }
 
-    data class Livre(val depoisDe: Long, val minutos: Int) : Linha {
-        override val chave: Any get() = "livre-$depoisDe"
+    /** De [inicio] a [fim], em minutos do dia. [fim] null: livre até o fim do dia. */
+    data class Livre(val depoisDe: Long, val inicio: Int, val fim: Int?) : Linha {
+        override val chave: String get() = "livre-$depoisDe"
     }
 
     data object Agora : Linha {
@@ -442,7 +518,7 @@ private fun inicioDe(p: PedidoResumo): Int? = try {
 }
 
 /** Atendimentos em ordem, com os intervalos livres entre eles e a marca da hora atual. */
-private fun montarLinhas(doDia: List<PedidoResumo>, minutoAtual: Int?): List<Linha> = buildList {
+private fun montarLinhas(doDia: List<PedidoResumo>, minutoAtual: Int?, passado: Boolean): List<Linha> = buildList {
     var fimAnterior: Int? = null
     var idAnterior = 0L
     var marcou = minutoAtual == null
@@ -454,17 +530,31 @@ private fun montarLinhas(doDia: List<PedidoResumo>, minutoAtual: Int?): List<Lin
             marcou = true
         }
         val livre = if (inicio != null && fimAnterior != null) inicio - fimAnterior!! else 0
-        if (livre >= 15) add(Linha.Livre(idAnterior, livre))
+        if (livre >= VAGA_MINIMA) add(Linha.Livre(idAnterior, fimAnterior!!, inicio))
         add(Linha.Atendimento(p, inicio, minutoAtual != null && fim != null && fim <= minutoAtual))
         if (fim != null) fimAnterior = maxOf(fimAnterior ?: 0, fim)
         idAnterior = p.id
     }
     if (!marcou && doDia.isNotEmpty()) add(Linha.Agora)
+    // Depois da última cliente o dia segue livre. Num dia que já passou, isso não ajuda ninguém.
+    val fim = fimAnterior
+    if (!passado && fim != null) {
+        val vaga = inicioDaVaga(fim, null, minutoAtual)
+        if (FIM_DO_DIA - vaga >= VAGA_MINIMA) add(Linha.Livre(idAnterior, vaga, null))
+    }
 }
 
 @Composable
-private fun LinhaDoTempo(doDia: List<PedidoResumo>, minutoAtual: Int?, lista: LazyListState, origens: Origens, aoAbrir: (Long) -> Unit) {
-    val linhas = remember(doDia, minutoAtual) { montarLinhas(doDia, minutoAtual) }
+private fun LinhaDoTempo(
+    doDia: List<PedidoResumo>,
+    minutoAtual: Int?,
+    passado: Boolean,
+    lista: LazyListState,
+    origens: Origens,
+    aoAbrir: (Long) -> Unit,
+    aoAgendar: (chave: String, inicio: Int, fim: Int?) -> Unit,
+) {
+    val linhas = remember(doDia, minutoAtual, passado) { montarLinhas(doDia, minutoAtual, passado) }
     val cascata = rememberCascata(doDia.isNotEmpty())
     if (doDia.isEmpty()) {
         // Espera um instante: na abertura do app os dados ainda estão chegando do banco.
@@ -484,7 +574,7 @@ private fun LinhaDoTempo(doDia: List<PedidoResumo>, minutoAtual: Int?, lista: La
             Box(Modifier.animateItem(fadeInSpec = cascata.surgir).entrada(cascata, i)) {
                 when (linha) {
                     is Linha.Atendimento -> LinhaAtendimento(linha, origens) { aoAbrir(linha.p.id) }
-                    is Linha.Livre -> LinhaLivre(linha.minutos)
+                    is Linha.Livre -> LinhaLivre(linha, origens) { aoAgendar(linha.chave, inicioDaVaga(linha.inicio, linha.fim, minutoAtual), linha.fim) }
                     Linha.Agora -> LinhaAgora(minutoAtual ?: 0)
                 }
             }
@@ -544,15 +634,27 @@ private fun comoDuracao(min: Int): String = when {
     else -> "${min / 60}h${"%02d".format(PT_BR, min % 60)}"
 }
 
+/** A linha inteira abre o agendamento já com a hora. */
 @Composable
-private fun LinhaLivre(minutos: Int) {
-    Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun LinhaLivre(linha: Linha.Livre, origens: Origens, aoAgendar: () -> Unit) {
+    val interacao = remember { MutableInteractionSource() }
+    Row(
+        Modifier.fillMaxWidth().origem(origens, linha.chave).encolhe(interacao)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(interacao, ripple(), onClickLabel = "Agendar neste horário", role = Role.Button, onClick = aoAgendar)
+            .height(IntrinsicSize.Min).heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Spacer(Modifier.width(colunaHora()))
         Canvas(Modifier.width(COLUNA_TRILHO).fillMaxHeight()) {
             val x = 6.dp.toPx()
             drawLine(Traco, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 5.dp.toPx())))
         }
-        Text("${comoDuracao(minutos)} livre", style = MaterialTheme.typography.labelMedium, color = TintaSuave)
+        Text(
+            if (linha.fim == null) "Livre a partir das ${comoHora(linha.inicio)}" else "${comoDuracao(linha.fim - linha.inicio)} livre",
+            Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = TintaSuave,
+        )
+        Icon(Icons.Rounded.Add, contentDescription = null, tint = Blush, modifier = Modifier.padding(horizontal = 14.dp).size(20.dp))
     }
 }
 

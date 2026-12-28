@@ -60,6 +60,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import br.com.salao.agenda.SalaoApplication
+import br.com.salao.agenda.backup.AvisoBackup
+import br.com.salao.agenda.backup.avisoDeBackup
 import br.com.salao.agenda.domain.WhatsApp
 import br.com.salao.agenda.preferencias.Preferencias
 import br.com.salao.agenda.ui.agenda.AgendaScreen
@@ -80,6 +82,7 @@ import br.com.salao.agenda.ui.theme.LocalCoresServicos
 import br.com.salao.agenda.ui.theme.Movimento
 import br.com.salao.agenda.ui.theme.Tinta
 import br.com.salao.agenda.ui.theme.esmaltePorOrdem
+import java.time.LocalDateTime
 import kotlinx.coroutines.flow.collectLatest
 
 private const val BACKUP = "backup"
@@ -128,6 +131,7 @@ private val CANTO_DA_NUVEM = TransformOrigin(0.92f, 0f)
 
 @Composable
 fun SalaoApp(vm: SalaoViewModel, preferencias: Preferencias = (LocalContext.current.applicationContext as SalaoApplication).preferencias) {
+    val contexto = LocalContext.current.applicationContext as SalaoApplication
     val nav = rememberNavController()
     val snackbar = remember { SnackbarHostState() }
     // Um aviso novo substitui o anterior na hora, em vez de esperar na fila.
@@ -144,6 +148,34 @@ fun SalaoApp(vm: SalaoViewModel, preferencias: Preferencias = (LocalContext.curr
     val clientes by vm.clientes.collectAsStateWithLifecycle()
     val fotos = remember(clientes) { fotosDe(clientes) }
 
+    val backup by contexto.preferenciasBackup.estado.collectAsStateWithLifecycle()
+    // Cópia feita: a notificação de backup parado perdeu o sentido.
+    LaunchedEffect(backup.ultimoBackup) {
+        val ultimo = backup.ultimoBackup
+        if (ultimo != null && avisoDeBackup(ultimo, ultimo, LocalDateTime.now()) == null) AvisoBackup.retirar(contexto)
+    }
+
+    fun irParaAba(destino: String) = nav.navigate(destino) {
+        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+    val abrirBackup = { nav.navigate(BACKUP) { launchSingleTop = true } }
+
+    // Notificação tocada. O atendimento é aberto pela própria Agenda.
+    val destino by vm.destino.collectAsStateWithLifecycle()
+    LaunchedEffect(destino) {
+        when (val alvo = destino) {
+            is SalaoViewModel.Destino.Atendimento -> {
+                // Guardado no estado das abas, o backup reapareceria no lugar da Agenda.
+                if (nav.currentDestination?.route == BACKUP) nav.popBackStack()
+                if (nav.currentDestination?.route != "agenda") irParaAba("agenda")
+            }
+            SalaoViewModel.Destino.Backup -> { abrirBackup(); vm.destinoAberto(alvo) }
+            null -> Unit
+        }
+    }
+
     CompositionLocalProvider(
         LocalContentColor provides Tinta,
         LocalTextStyle provides MaterialTheme.typography.bodyLarge,
@@ -154,7 +186,7 @@ fun SalaoApp(vm: SalaoViewModel, preferencias: Preferencias = (LocalContext.curr
         Box(Modifier.fillMaxSize().revelarTema(troca).background(Fundo)) {
             ComPalco(avisos = { Avisos(snackbar, Modifier.align(Alignment.TopCenter)) }) {
                 Column(Modifier.fillMaxSize().statusBarsPadding()) {
-                    Cabecalho(rota, aoVoltar = { nav.popBackStack() }, aoAbrirBackup = { nav.navigate(BACKUP) { launchSingleTop = true } })
+                    Cabecalho(rota, aoVoltar = { nav.popBackStack() }, aoAbrirBackup = abrirBackup)
                     NavHost(
                         nav,
                         startDestination = "agenda",
@@ -164,11 +196,11 @@ fun SalaoApp(vm: SalaoViewModel, preferencias: Preferencias = (LocalContext.curr
                         popEnterTransition = { entrar() },
                         popExitTransition = { sair() },
                     ) {
-                        composable("agenda") { AgendaScreen(vm) }
+                        composable("agenda") { AgendaScreen(vm, backup, abrirBackup) }
                         composable("financeiro") { FinanceiroScreen(vm) }
                         composable("clientes") { ClientesScreen(vm) }
                         composable("servicos") { ServicosScreen(vm) }
-                        composable("ajustes") { AjustesScreen(vm, preferencias, troca, aoAbrirBackup = { nav.navigate(BACKUP) { launchSingleTop = true } }) }
+                        composable("ajustes") { AjustesScreen(vm, preferencias, troca, aoAbrirBackup = abrirBackup) }
                         composable(BACKUP) { BackupScreen(snackbar) }
                     }
                 }
@@ -180,13 +212,7 @@ fun SalaoApp(vm: SalaoViewModel, preferencias: Preferencias = (LocalContext.curr
                     ) {
                         BarraNavegacao(
                             rota,
-                            aoEscolher = { destino ->
-                                nav.navigate(destino) {
-                                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
+                            aoEscolher = ::irParaAba,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                         )
                     }

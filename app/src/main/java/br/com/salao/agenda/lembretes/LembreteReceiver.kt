@@ -37,9 +37,7 @@ class LembreteReceiver : BroadcastReceiver() {
             intent.getStringExtra(EXTRA_SERVICO)
         } else intent.getStringExtra(EXTRA_TEXTO)
         val abrir = PendingIntent.getActivity(
-            context, 0,
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
-            PendingIntent.FLAG_IMMUTABLE,
+            context, 0, MainActivity.abrirAtendimento(context, id), PendingIntent.FLAG_IMMUTABLE,
         )
         val versaoPublica = NotificationCompat.Builder(context, LembretesAndroid.CANAL)
             .setSmallIcon(R.drawable.ic_notificacao)
