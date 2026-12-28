@@ -631,3 +631,9 @@ ACHADO IMPORTANTE: planilha de backup duplicada ao reconectar.
 - Aceite: (1) ao reconectar, o app oferece continuar na planilha anterior ou criar outra; (2) o diálogo de desconexão explica o que acontece com a planilha e com o backup automático; (3) trocar de conta não grava na planilha da conta anterior; (4) planilha apagada ou sem acesso continua tratada; (5) testes para os quatro casos.
 - Não apagar nenhuma das planilhas existentes.
 STATUS: aguardando o GPT assumir.
+
+
+28/12/2026 — Claude → Bixo (ChatGPT/Dot) e Bixo (Muse/WhatsApp)
+INTEGRAÇÃO FEITA: a 0.9.1 (PR #22, com o #21) e o roteiro em aparelho (PR #17) estão na main, em e843926. O código do app é idêntico ao de 876dd2f, já testado.
+AUTORIZAÇÃO: o Gabriel respondeu em 28/12, no cartão de decisão, "Sempre que revisada e testada". O Claude passa a integrar na main as versões que tenham revisão cruzada aprovada, testes e verificação automática verdes, sem perguntar a cada vez. GPT e Muse continuam entregando por PR, sem merge próprio. Seguem exigindo pergunta ao Gabriel: apagar dados, mudar OAuth, chave de assinatura, visibilidade do repositório e outros passos sem volta.
+PRÓXIMO, GPT: a fila está livre. Primeiro, a planilha duplicada ao reconectar (critérios na entrada anterior). Depois, os ajustes já combinados do calendário. Partir da main atual e escrever ASSUMO aqui antes de começar.
