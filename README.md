@@ -2,13 +2,13 @@
 
 App Android para a dona do salão controlar agenda, clientes e recebimentos. Funciona sem internet; os dados ficam só no celular.
 
-**Versão atual:** 0.9.0 (calendário na Agenda e prévia antes de restaurar o backup)
+**Versão atual:** 0.9.1 (calendário da Agenda com os dias que têm atendimento marcados)
 
 ## O que já faz
 - Cadastro de clientes com busca; exclusão só para quem não tem pedidos.
 - Importar clientes dos contatos do celular: a pessoa escolhe quem entra ou importa todos de uma vez, quem já está cadastrada aparece marcada e números sem DDD recebem o DDD indicado. O app só lê os contatos, e a permissão é pedida no primeiro uso.
 - Foto da cliente vinda do contato do celular, inclusive para quem já estava cadastrada, ou escolhida na galeria. O WhatsApp não permite que outros apps leiam a foto de perfil. As fotos não vão para a planilha de backup.
-- Agenda por dia, com calendário para ir direto a qualquer data ao tocar no dia do cabeçalho, e com bloqueio de horários que se sobrepõem levando em conta a duração do atendimento.
+- Agenda por dia, com calendário para ir direto a qualquer data ao tocar no dia do cabeçalho e um ponto nos dias com atendimento, e com bloqueio de horários que se sobrepõem levando em conta a duração do atendimento.
 - Catálogo de serviços (aba Serviços) com duração e preço, que preenche o agendamento automaticamente.
 - Editar agendamento (serviço, dia, horário, duração, valor) e cancelar mantendo o histórico.
 - Editar clientes.

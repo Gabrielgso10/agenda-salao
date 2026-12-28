@@ -1,6 +1,13 @@
 package br.com.salao.agenda.ui
 
 import android.content.Context
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
+import org.junit.Assert.assertFalse
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
@@ -34,6 +41,9 @@ class CalendarioAgendaTest {
     // Só encerra as consultas: fechar o banco com uma em andamento faria o teste seguinte falhar.
     @After fun encerrar() = vm.viewModelScope.cancel()
 
+    private fun celula(descricao: String) = hasAnyAncestor(isDialog()) and
+        hasClickAction() and hasContentDescription(descricao, substring = true)
+
     @Test fun consultaHistoricoCancelaCruzaAnoEVoltaParaHoje() {
         runBlocking {
             for ((nome, data) in listOf("Dezembro" to "1999-12-31", "Janeiro" to "2000-01-01",
@@ -65,7 +75,8 @@ class CalendarioAgendaTest {
         conferir("Janeiro")
         compose.onNodeWithContentDescription("Calendário,", substring = true).performClick()
         compose.onNodeWithContentDescription("Mudar para o mês anterior").performClick()
-        compose.onNodeWithContentDescription("31 de dezembro de 1999", substring = true).performClick()
+        compose.onNode(celula("1 de janeiro de 2000, 1 atendimento")).assertDoesNotExist()
+        compose.onNode(celula("31 de dezembro de 1999, 1 atendimento")).performClick()
         compose.onNodeWithText("OK").performClick()
         conferir("Dezembro")
         compose.onNodeWithContentDescription("Próximo dia").performClick()
@@ -73,5 +84,83 @@ class CalendarioAgendaTest {
         conferir("Dezembro")
         compose.onNodeWithContentDescription("Voltar para hoje").performClick()
         conferir("Atual")
+    }
+
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @Test fun atalhosRefletemCancelamentoComFonteGrande() {
+        val hoje = LocalDate.now()
+        val dia = hoje.withDayOfMonth(if (hoje.dayOfMonth == 1) 2 else 1)
+        val ids = runBlocking {
+            val cliente = repo.cadastrarCliente("Histórico", "")
+            listOf("10:00", "12:00").map { repo.agendar(cliente, "Corte", dia.toString(), it, 60, 8000) }
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.8f)) {
+                TemaSalao { ComPalco { AgendaScreen(vm) } }
+            }
+        }
+        fun atalho(qtd: Int) = "${dia.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM 'de' yyyy", java.util.Locale.forLanguageTag("pt-BR")))}, $qtd atendimento" + if (qtd == 1) "" else "s"
+        fun esperar(qtd: Int) = compose.waitUntil(8000) {
+            compose.waitForIdle()
+            compose.onAllNodes(celula(atalho(qtd))).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithContentDescription("Calendário,", substring = true).performClick()
+        esperar(2)
+        runBlocking { repo.cancelarAgendamento(ids.first()) }
+        esperar(1)
+        compose.onNode(celula(atalho(1))).assertHeightIsAtLeast(48.dp).performClick()
+        val resultados = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithContentDescription("Seleção atual:", substring = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(resultados) }
+        val layout = resultados.single()
+        assertFalse(layout.hasVisualOverflow)
+        compose.onNodeWithText("Cancelar").performClick()
+        compose.onNodeWithContentDescription("Calendário,", substring = true).performClick()
+        esperar(1)
+        compose.onNode(celula(atalho(1))).performClick()
+        compose.onNodeWithText("OK").performClick()
+        compose.onNodeWithText("Histórico").assertExists()
+    }
+
+    @Config(sdk = [34], qualifiers = "w411dp-h914dp-mdpi")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @Test fun seisSemanasNormal() = seisSemanas(1f)
+
+    @Config(sdk = [34], qualifiers = "w360dp-h740dp-mdpi")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @Test fun seisSemanasAmpliado() = seisSemanas(1.8f)
+
+    private fun seisSemanas(escala: Float) {
+        runBlocking {
+            repo.agendar(repo.cadastrarCliente("Maio", ""), "Corte", "2021-05-31", "10:00", 60, 8000)
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, escala)) {
+                TemaSalao { ComPalco { AgendaScreen(vm) } }
+            }
+        }
+        fun abrir() = compose.onNodeWithContentDescription("Calendário,", substring = true).performClick()
+        abrir()
+        compose.onNodeWithContentDescription("Usar o modo de entrada de texto").performClick()
+        compose.onNode(hasSetTextAction()).performTextReplacement("31052021")
+        compose.onNodeWithText("OK").performClick()
+        compose.onNodeWithText("Maio").assertExists()
+        abrir()
+        val ultimo = compose.onNode(celula("31 de maio de 2021"))
+        val ok = compose.onNodeWithText("OK")
+        ok.assertIsDisplayed()
+        ultimo.assertHeightIsAtLeast(48.dp)
+        val topo = ultimo.getUnclippedBoundsInRoot().top
+        compose.onNodeWithContentDescription("Mudar para o próximo mês").performClick()
+        compose.onNode(celula("30 de junho de 2021, 0 atendimentos")).performClick()
+        compose.onNodeWithContentDescription("Mudar para o mês anterior").performClick()
+        org.junit.Assert.assertEquals(topo, ultimo.getUnclippedBoundsInRoot().top)
+        compose.onNodeWithContentDescription("Usar a seleção de ano", substring = true).performClick()
+        compose.onNodeWithText("2020").performClick()
+        compose.onNodeWithContentDescription("Escolher mês", substring = true).performClick()
+        compose.onNodeWithText("abril").performClick()
+        compose.onNode(celula("30 de abril de 2020, 0 atendimentos")).performClick()
+        compose.onNodeWithText("Cancelar").performClick()
+        compose.onNodeWithText("Maio").assertExists()
     }
 }

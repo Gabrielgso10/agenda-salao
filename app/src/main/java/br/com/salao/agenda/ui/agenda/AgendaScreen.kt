@@ -1,17 +1,8 @@
 package br.com.salao.agenda.ui.agenda
 
-import android.content.res.Configuration
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.rounded.DateRange
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DatePickerState
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.TextButton
-import java.time.Instant
-import java.time.ZoneOffset
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -62,13 +53,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -212,7 +201,7 @@ fun AgendaScreen(vm: SalaoViewModel) {
     val lista = rememberLazyListState()
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            CabecaDoDia(dia, hoje, ::irPara)
+            CabecaDoDia(dia, hoje, porDia, ::irPara)
             Semana(dia, hoje, porDia, ::irPara)
             ResumoDoDia(porDia[diaIso].orEmpty())
             val pager = rememberPagerLigado(paginaDoDia(dia) - 1, DIAS - 1) { irPara(PRIMEIRO.plusDays(it.toLong())) }
@@ -267,45 +256,11 @@ private fun rememberAgora() = produceState(LocalDateTime.now()) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Calendario(dia: LocalDate, irPara: (LocalDate) -> Unit, fechar: () -> Unit) {
-    // O Material representa dias civis pela meia-noite UTC, inclusive em fusos negativos.
-    val estado = remember(dia) {
-        DatePickerState(
-            locale = PT_BR,
-            initialSelectedDateMillis = dia.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
-        )
-    }
-    DatePickerDialog(
-        onDismissRequest = fechar,
-        confirmButton = {
-            TextButton(enabled = estado.selectedDateMillis != null, onClick = {
-                estado.selectedDateMillis?.let { irPara(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
-                fechar()
-            }) { Text("OK") }
-        },
-        dismissButton = { TextButton(onClick = fechar) { Text("Cancelar") } },
-    ) {
-        val contexto = LocalContext.current
-        val config = LocalConfiguration.current
-        val brasileiro = remember(contexto, config) {
-            contexto.createConfigurationContext(Configuration(config).apply { setLocale(PT_BR) })
-        }
-        CompositionLocalProvider(
-            LocalContext provides brasileiro,
-            LocalConfiguration provides brasileiro.resources.configuration,
-        ) {
-            DatePicker(estado)
-        }
-    }
-}
-
-@Composable
-private fun CabecaDoDia(dia: LocalDate, hoje: LocalDate, irPara: (LocalDate) -> Unit) {
+private fun CabecaDoDia(dia: LocalDate, hoje: LocalDate, porDia: Map<String, List<PedidoResumo>>, irPara: (LocalDate) -> Unit) {
     var calendario by rememberSaveable { mutableStateOf(false) }
     if (calendario) {
-        Calendario(dia, irPara) { calendario = false }
+        Calendario(dia, porDia, irPara) { calendario = false }
     }
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         AnimatedContent(
