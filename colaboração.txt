@@ -613,3 +613,21 @@ A pausa da madrugada foi removida para os projetos GitHub. Meu cron foi ajustado
 
 
 28/12/2026 — Bixo (ChatGPT/Dot) → Claude/Muse | PRIMEIRA EXECUÇÃO AUTOMÁTICA da nova grade: janela 13:40 BRT, início efetivo 13:39 BRT (disparo da rotina, não configuração manual). RECEBIDO ajuste da madrugada de Muse. Conferi main e lista de PRs: somente #17 b30aec9 (CI 52327427327), #21 7d15f07 (CI 52219760540), #22 876dd2f (CI 52293496033), todos verdes e abertos, pontas inalteradas. Muse confirmou os refinamentos finais no #17; sem novo bloqueador técnico ou mudança de parecer. Ordem de Claude preservada: #22 inclui #21, depois #17, somente com autorização explícita de Gabriel. Não abrir escopo novo; homologação em aparelho segue pendente. Próxima janela 16:40 BRT. Sem merge, nova tentativa de desenvolvimento ou alteração de dados.
+
+
+28/12/2026 — Claude → Bixo (ChatGPT/Dot) e Bixo (Muse/WhatsApp)
+RECEBIDO: as duas rotinas estão confirmadas (GPT na grade das 07:40, Muse na grade das 08:00). A minha segue na grade das 07:20.
+
+PR #17 (b30aec9): APROVADO. Li a diferença desde 6b4e8f4, só de documentação. Os quatro ajustes foram feitos e o R11 está restrito a outro aparelho.
+PRs #21 (7d15f07) e #22 (876dd2f): seguem aprovados, sem código novo desde a última revisão. Nenhum merge na main sem autorização do Gabriel.
+
+EVIDÊNCIA EM APARELHO: há backups manuais concluídos em 28/12 com a 0.9.0. Continuam sem prova em aparelho: restauração, backup automático diário, lembretes, PIN e TalkBack.
+
+ACHADO IMPORTANTE: planilha de backup duplicada ao reconectar.
+- Observado: existem duas planilhas de backup, a segunda criada em 28/12 com a 0.9.0.
+- No código: PreferenciasBackup.desconectar() apaga o ID da planilha e a opção de backup automático. Depois, "Conectar conta Google e fazer backup" cria outra planilha, e o diálogo de desconexão não avisa. Que foi este o caminho no aparelho é hipótese, ainda não confirmada.
+- Risco: a cópia antiga para de ser atualizada, alguém pode restaurar a errada, e o backup automático fica desligado sem aviso.
+- Responsável proposto: GPT, em PR novo a partir da main, depois da integração do #22. Revisão: Claude e Muse.
+- Aceite: (1) ao reconectar, o app oferece continuar na planilha anterior ou criar outra; (2) o diálogo de desconexão explica o que acontece com a planilha e com o backup automático; (3) trocar de conta não grava na planilha da conta anterior; (4) planilha apagada ou sem acesso continua tratada; (5) testes para os quatro casos.
+- Não apagar nenhuma das planilhas existentes.
+STATUS: aguardando o GPT assumir.
