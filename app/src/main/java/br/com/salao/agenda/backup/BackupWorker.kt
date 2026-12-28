@@ -45,6 +45,7 @@ class BackupWorker internal constructor(
             prefs.registrarSucesso(id, LocalDateTime.now().withNano(0).toString())
             Result.success()
         } catch (e: Exception) {
+            if (e is BackupOcupado) return Result.retry()
             // Token vencido no cache: sem ele, a próxima tentativa recebe um novo, em geral sem a pessoa fazer nada.
             val tokenRecusado = e is PlanilhasHttp.ErroHttp && e.codigo == 401
             if (tokenRecusado) descartarToken(token)

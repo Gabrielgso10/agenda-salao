@@ -39,6 +39,7 @@ class BackupServiceTest {
     private class PlanilhaFalsa : PlanilhasApi {
         val planilhas = mutableMapOf<String, MutableMap<String, List<Linha>>>()
         var criadas = 0
+        var leituras = 0
         var falharAoGravar = false
         override suspend fun criar(titulo: String, abas: List<String>): String {
             val id = "planilha-${++criadas}"
@@ -53,9 +54,14 @@ class BackupServiceTest {
             if (falharAoGravar) throw IOException("sem internet")
             conteudo.forEach { (aba, linhas) -> planilhas.getValue(id)[aba] = linhas }
         }
-        override suspend fun ler(id: String, abas: List<String>) =
-            abas.associateWith { aba -> planilhas.getValue(id)[aba].orEmpty().map { l -> l.map { if (it is Number) it.toDouble() else it } } }
+        override suspend fun ler(id: String, abas: List<String>): Map<String, List<Linha>> {
+            leituras++
+            return abas.associateWith { aba -> planilhas.getValue(id)[aba].orEmpty().map { l -> l.map { if (it is Number) it.toDouble() else it } } }
+        }
     }
+
+    private suspend fun BackupService.restaurar(api: PlanilhasApi, planilhaId: String) =
+        confirmar(preparar(api, planilhaId))
 
     private suspend fun popular(repo: SalaoRepository) {
         val ana = repo.cadastrarCliente("Ana", "11987654321")
@@ -63,6 +69,41 @@ class BackupServiceTest {
         val a = repo.agendar(ana, "Escova", "2026-12-18", "10:00", 60, 8000)
         repo.registrarPagamento(a, 3000, "Pix")
         repo.parcelar(a, 2, "2027-01-18")
+    }
+
+    @Test fun previaAplicaUmaUnicaLeituraValidada() = runTest {
+        val (_, origem) = novoRepo()
+        popular(origem)
+        val api = PlanilhaFalsa()
+        val id = BackupService(origem, "t").enviar(api, null, "2026-12-18T12:00")
+        val (_, destino) = novoRepo()
+        destino.cadastrarCliente("Local", "")
+        val antes = destino.exportar()
+        val servico = BackupService(destino, "t")
+        val previa = servico.preparar(api, id)
+        assertTrue(previa.resumo.contains("Parcelas: 2"))
+        assertEquals(antes, destino.exportar())
+        api.planilhas.clear()
+        servico.confirmar(previa)
+        assertEquals(origem.exportar(), destino.exportar())
+        assertEquals(1, api.leituras)
+        assertTrue(runCatching { servico.confirmar(previa) }.isFailure)
+    }
+
+    @Test fun cancelarPreservaBaseEInvalidaConfirmacaoAntiga() = runTest {
+        val (_, repo) = novoRepo()
+        val api = PlanilhaFalsa()
+        val servico = BackupService(repo, "t")
+        val id = servico.enviar(api, null, "2026-12-18T12:00")
+        repo.cadastrarCliente("Local", "")
+        val antes = repo.exportar()
+        val previa = servico.preparar(api, id)
+        servico.cancelar(previa)
+        val outra = servico.preparar(api, id)
+        assertTrue(runCatching { servico.confirmar(previa) }.isFailure)
+        servico.cancelar(outra)
+        assertEquals(antes, repo.exportar())
+        assertEquals(id, servico.enviar(api, id, "2026-12-18T12:10"))
     }
 
     @Test fun backupERestauracaoEmOutroCelular() = runTest {
