@@ -58,8 +58,9 @@ class SalaoAppTest {
 
     private fun abrirApp() = compose.setContent { TemaSalao { SalaoApp(vm) } }
 
+    // O prazo é de relógio real: numa máquina ocupada, só abrir a primeira tela já passou de 5 segundos.
     private fun esperar(texto: String) =
-        compose.waitUntil(5_000) { compose.onAllNodesWithText(texto).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(15_000) { compose.onAllNodesWithText(texto).fetchSemanticsNodes().isNotEmpty() }
 
     @Test fun agendaPelaBuscaDeClienteEPeloCatalogo() {
         runBlocking {
@@ -168,7 +169,37 @@ class SalaoAppTest {
         compose.onNodeWithText("Buscar cliente").performTextInput("11987654321")
         compose.onNodeWithText("Cadastrar “11987654321”").performClick()
         esperar("Nome completo")
-        compose.onNode(hasText("Telefone com DDD (WhatsApp)") and hasText("11987654321")).assertExists()
+        compose.onNode(hasText("WhatsApp com DDD (opcional)") and hasText("11987654321")).assertExists()
+    }
+
+    @Test fun cadastroRepetidoAvisaEDeixaUsarAClienteQueJaExiste() {
+        val ana = runBlocking { repo.cadastrarCliente("Ana Souza", "(11) 98765-4321") }
+        abrirApp()
+        compose.onNodeWithText("Agendar").performClick()
+        esperar("Ana Souza")
+        compose.onNodeWithText("Buscar cliente").performTextInput("ana souza")
+        compose.onNodeWithText("Cadastrar “ana souza”").performClick()
+        esperar("Já existe no cadastro")
+        compose.onNodeWithText("Usar cliente já cadastrada").performScrollTo().performClick()
+        esperar("Trocar")
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Nome completo").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("Ana Souza").assertExists()
+        assertEquals(listOf(ana), runBlocking { repo.clientes.first() }.map { it.id })
+    }
+
+    @Test fun nomeIgualNaoImpedeCadastrarOutraCliente() {
+        runBlocking { repo.cadastrarCliente("Ana Souza", "") }
+        abrirApp()
+        compose.onNodeWithText("Clientes").performClick()
+        esperar("Ana Souza")
+        compose.onNodeWithText("Nova cliente").performClick()
+        esperar("Nome completo")
+        compose.onNodeWithText("Nome completo").performTextInput("Ana Souza")
+        esperar("Já existe no cadastro")
+        // Fora do agendamento não há onde usar a cliente existente.
+        compose.onNodeWithText("Usar cliente já cadastrada").assertDoesNotExist()
+        compose.onNodeWithText("Salvar").performClick()
+        compose.waitUntil(5_000) { runBlocking { repo.clientes.first() }.size == 2 }
     }
 
     @Test fun tocarNoEspacoLivrePreencheAHora() {
@@ -181,6 +212,8 @@ class SalaoAppTest {
         abrirApp()
         compose.onNodeWithContentDescription("Próximo dia").performClick()
         esperar("40 min livre")
+        // Para quem usa o leitor de tela, a hora é dita.
+        compose.onNodeWithContentDescription("Livre das 10:00 às 10:40").assertExists()
         compose.onNodeWithText("40 min livre").performClick()
         esperar("Novo agendamento")
         compose.onNode(hasText("Horário (ex.: 1430 ou 14:30)") and hasText("10:00")).assertExists()

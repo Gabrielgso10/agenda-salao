@@ -574,7 +574,10 @@ private fun LinhaDoTempo(
             Box(Modifier.animateItem(fadeInSpec = cascata.surgir).entrada(cascata, i)) {
                 when (linha) {
                     is Linha.Atendimento -> LinhaAtendimento(linha, origens) { aoAbrir(linha.p.id) }
-                    is Linha.Livre -> LinhaLivre(linha, origens) { aoAgendar(linha.chave, inicioDaVaga(linha.inicio, linha.fim, minutoAtual), linha.fim) }
+                    is Linha.Livre -> {
+                        val inicio = inicioDaVaga(linha.inicio, linha.fim, minutoAtual)
+                        LinhaLivre(linha, inicio, origens) { aoAgendar(linha.chave, inicio, linha.fim) }
+                    }
                     Linha.Agora -> LinhaAgora(minutoAtual ?: 0)
                 }
             }
@@ -634,14 +637,14 @@ private fun comoDuracao(min: Int): String = when {
     else -> "${min / 60}h${"%02d".format(PT_BR, min % 60)}"
 }
 
-/** A linha inteira abre o agendamento já com a hora. */
+/** A linha inteira abre o agendamento já com a hora, em [inicio]. */
 @Composable
-private fun LinhaLivre(linha: Linha.Livre, origens: Origens, aoAgendar: () -> Unit) {
+private fun LinhaLivre(linha: Linha.Livre, inicio: Int, origens: Origens, aoAgendar: () -> Unit) {
     val interacao = remember { MutableInteractionSource() }
     Row(
         Modifier.fillMaxWidth().origem(origens, linha.chave).encolhe(interacao)
             .clip(RoundedCornerShape(16.dp))
-            .clickable(interacao, ripple(), onClickLabel = "Agendar neste horário", role = Role.Button, onClick = aoAgendar)
+            .clickable(interacao, ripple(), onClickLabel = "Agendar às ${comoHora(inicio)}", role = Role.Button, onClick = aoAgendar)
             .height(IntrinsicSize.Min).heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -652,7 +655,9 @@ private fun LinhaLivre(linha: Linha.Livre, origens: Origens, aoAgendar: () -> Un
         }
         Text(
             if (linha.fim == null) "Livre a partir das ${comoHora(linha.inicio)}" else "${comoDuracao(linha.fim - linha.inicio)} livre",
-            Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = TintaSuave,
+            // Na tela, a posição entre os atendimentos mostra a hora. Quem só ouve precisa que ela seja dita.
+            Modifier.weight(1f).semantics { linha.fim?.let { contentDescription = "Livre das ${comoHora(linha.inicio)} às ${comoHora(it)}" } },
+            style = MaterialTheme.typography.labelMedium, color = TintaSuave,
         )
         Icon(Icons.Rounded.Add, contentDescription = null, tint = Blush, modifier = Modifier.padding(horizontal = 14.dp).size(20.dp))
     }

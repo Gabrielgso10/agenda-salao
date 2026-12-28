@@ -53,6 +53,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
@@ -63,6 +65,8 @@ import br.com.salao.agenda.data.Cliente
 import br.com.salao.agenda.data.PedidoResumo
 import br.com.salao.agenda.domain.Dinheiro
 import br.com.salao.agenda.domain.combinaComBusca
+import br.com.salao.agenda.domain.mesmoNome
+import br.com.salao.agenda.domain.mesmoTelefone
 import br.com.salao.agenda.ui.FOLGA_DA_BARRA
 import br.com.salao.agenda.ui.SalaoViewModel
 import br.com.salao.agenda.ui.SombraDaBarra
@@ -293,7 +297,12 @@ private fun LinhaPedido(p: PedidoResumo, origens: Origens, aoAbrir: () -> Unit) 
     }
 }
 
-/** Ficha de cadastro. [nomeInicial] e [telefoneInicial] trazem o que já foi digitado na busca do agendamento. */
+internal const val AJUDA_OBSERVACOES = "Opcional. No backup, vai junto para a sua planilha Google."
+
+/**
+ * Ficha de cadastro. [nomeInicial] e [telefoneInicial] trazem o que já foi digitado na busca do agendamento.
+ * Com [aoUsarExistente], o aviso de cadastro repetido oferece ficar com a cliente que já existe.
+ */
 @Composable
 fun ClienteDialog(
     vm: SalaoViewModel,
@@ -302,6 +311,7 @@ fun ClienteDialog(
     nomeInicial: String = "",
     telefoneInicial: String = "",
     aoCadastrar: (Long) -> Unit = {},
+    aoUsarExistente: ((Long) -> Unit)? = null,
     aoFechar: () -> Unit,
 ) {
     var nome by rememberSaveable { mutableStateOf(cliente?.nome ?: nomeInicial) }
@@ -310,6 +320,11 @@ fun ClienteDialog(
     /** Null enquanto a pessoa não mexe na foto; vazio quando remove. */
     var fotoNova by rememberSaveable { mutableStateOf<String?>(null) }
     val foto = fotoNova ?: cliente?.foto
+    // Só recalcula quando a pessoa digita: ao salvar, a própria cliente nova entra na lista enquanto a folha se fecha.
+    val repetida = remember(nome, telefone) {
+        if (cliente != null) null
+        else vm.clientes.value.let { l -> l.firstOrNull { mesmoTelefone(it.telefone, telefone) } ?: l.firstOrNull { mesmoNome(it.nome, nome) } }
+    }
     val galeria = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { escolhida ->
         if (escolhida != null) vm.guardarFoto(escolhida.toString()) { fotoNova = it }
     }
@@ -333,10 +348,16 @@ fun ClienteDialog(
                 modifier = Modifier.fillMaxWidth(),
             )
         },
-    ) {
+    ) { fechar ->
         Campo(nome, { nome = it }, "Nome completo", icone = Icons.Rounded.Person)
-        Campo(telefone, { telefone = it }, "Telefone com DDD (WhatsApp)", KeyboardType.Phone, icone = Icons.Rounded.Phone)
-        Campo(observacoes, { observacoes = it }, "Observações (alergia, tinta, preferência)", icone = Icons.Rounded.EditNote, linhas = 2)
+        Campo(telefone, { telefone = it }, "WhatsApp com DDD (opcional)", KeyboardType.Phone, icone = Icons.Rounded.Phone)
+        repetida?.let { r ->
+            CadastroRepetido(r, peloTelefone = mesmoTelefone(r.telefone, telefone), aoUsar = aoUsarExistente?.let { usar -> { usar(r.id); fechar() } })
+        }
+        Campo(
+            observacoes, { observacoes = it }, "Observações (alergia, tinta, preferência)",
+            icone = Icons.Rounded.EditNote, linhas = 2, ajuda = AJUDA_OBSERVACOES,
+        )
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Botao(
                 if (foto.isNullOrEmpty()) "Escolher foto" else "Trocar foto",
@@ -347,5 +368,21 @@ fun ClienteDialog(
                 Botao("Remover foto", onClick = { fotoNova = "" }, estilo = EstiloBotao.TEXTO, corTexto = Vermelho, modifier = Modifier.weight(1f))
             }
         }
+    }
+}
+
+/** Avisa sem impedir: duas clientes podem ter o mesmo nome, e mãe e filha podem dividir o telefone. */
+@Composable
+private fun CadastroRepetido(existente: Cliente, peloTelefone: Boolean, aoUsar: (() -> Unit)?) {
+    Column(Modifier.padding(vertical = 5.dp).semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Observacao(
+            "Já existe no cadastro",
+            when {
+                peloTelefone -> "${existente.nome} já usa este telefone."
+                existente.telefone.isBlank() -> "${existente.nome}, sem telefone."
+                else -> "${existente.nome}, ${existente.telefone}."
+            },
+        )
+        if (aoUsar != null) Botao("Usar cliente já cadastrada", onClick = aoUsar, estilo = EstiloBotao.SUAVE, modifier = Modifier.fillMaxWidth())
     }
 }

@@ -22,5 +22,15 @@ class BuscaTest {
         assertFalse(combinaComBusca("Ana", "", "11987654321"))
     }
 
+    @Test fun reconheceCadastroRepetido() {
+        assertTrue(mesmoNome("José  da Conceição", " jose da conceicao"))
+        assertFalse(mesmoNome("José da Conceição", "José"))
+        assertFalse(mesmoNome("", ""))
+        assertTrue(mesmoTelefone("(11) 98765-4321", "+55 11 8765-4321"))
+        assertFalse(mesmoTelefone("(11) 98765-4321", "(21) 98765-4321"))
+        assertFalse(mesmoTelefone("", ""))
+        assertFalse(mesmoTelefone("1198", "1198"))
+    }
+
     @Test fun numeroNoMeioDeUmNomeNaoBuscaTelefone() = assertFalse(jose("ana 4321"))
 }

@@ -47,6 +47,7 @@ import br.com.salao.agenda.domain.Horarios
 import br.com.salao.agenda.domain.combinaComBusca
 import br.com.salao.agenda.domain.pareceTelefone
 import br.com.salao.agenda.ui.SalaoViewModel
+import br.com.salao.agenda.ui.clientes.AJUDA_OBSERVACOES
 import br.com.salao.agenda.ui.clientes.ClienteDialog
 import br.com.salao.agenda.ui.components.Avatar
 import br.com.salao.agenda.ui.components.Botao
@@ -144,7 +145,10 @@ fun AgendamentoDialog(
             Campo(duracao, { duracao = it }, "Duração (min)", KeyboardType.Number, Modifier.weight(1f))
             Campo(valor, { valor = it }, "Valor (R$)", KeyboardType.Decimal, Modifier.weight(1f))
         }
-        Campo(observacoes, { observacoes = it }, "Observações deste atendimento", icone = Icons.Rounded.EditNote, linhas = 2)
+        Campo(
+            observacoes, { observacoes = it }, "Observações deste atendimento",
+            icone = Icons.Rounded.EditNote, linhas = 2, ajuda = AJUDA_OBSERVACOES,
+        )
     }
 
     cadastrando?.let { digitado ->
@@ -154,6 +158,7 @@ fun AgendamentoDialog(
             nomeInicial = if (telefone) "" else digitado,
             telefoneInicial = if (telefone) digitado else "",
             aoCadastrar = { clienteId = it },
+            aoUsarExistente = { clienteId = it },
             aoFechar = { cadastrando = null },
         )
     }
@@ -213,7 +218,7 @@ private fun EscolhaCliente(clientes: List<Cliente>, escolhidaId: Long?, aoCadast
                 }
                 if ((achadas.isEmpty() && busca.isNotBlank()) || achadas.size > SUGESTOES) {
                     Text(
-                        if (achadas.isEmpty()) "Nenhuma cliente encontrada." else "Mais ${achadas.size - SUGESTOES}. Digite o nome para achar.",
+                        if (achadas.isEmpty()) "Nenhuma cliente encontrada." else "Mais ${achadas.size - SUGESTOES}. Digite o nome ou o telefone.",
                         style = MaterialTheme.typography.bodySmall, color = TintaSuave, modifier = Modifier.padding(12.dp),
                     )
                 }
