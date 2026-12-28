@@ -16,8 +16,8 @@ android {
         applicationId = "br.com.salao.agenda"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 42
+        versionName = "0.9.0"
     }
 
     // A chave de assinatura fica fora do repositório. Procura keystore.properties na raiz do projeto
@@ -50,8 +50,17 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        // O Robolectric baixa o Android dos testes por conta própria, fora dos repositórios do Gradle.
+        unitTests.all {
+            it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
+        }
+    }
     // Esquemas exportados pelo Room, usados nos testes de migração (só no build de debug, nunca no release).
     sourceSets.getByName("debug").assets.srcDir("$projectDir/schemas")
     lint {
@@ -78,10 +87,19 @@ dependencies {
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
     implementation(libs.biometric)
+    implementation(libs.fragment.ktx)
+    implementation(libs.play.services.auth)
+    implementation(libs.coroutines.play.services)
+    implementation(libs.work.runtime)
 
     testImplementation(libs.junit)
+    testImplementation(libs.work.testing)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.coroutines.test)
     testImplementation(libs.room.testing)
+    testImplementation(libs.mockwebserver)
 }

@@ -1,0 +1,290 @@
+package br.com.salao.agenda.ui.backup
+
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import br.com.salao.agenda.backup.idPlanilha
+import br.com.salao.agenda.ui.components.Botao
+import br.com.salao.agenda.ui.components.Campo
+import br.com.salao.agenda.ui.components.Cartao
+import br.com.salao.agenda.ui.components.Confirmacao
+import br.com.salao.agenda.ui.components.EstiloBotao
+import br.com.salao.agenda.ui.components.Etiqueta
+import br.com.salao.agenda.ui.components.rememberVolta
+import br.com.salao.agenda.ui.components.visto
+import br.com.salao.agenda.ui.theme.Blush
+import br.com.salao.agenda.ui.theme.Esmaltes
+import br.com.salao.agenda.ui.theme.Movimento
+import br.com.salao.agenda.ui.theme.PainelTopo
+import br.com.salao.agenda.ui.theme.SobreBlush
+import br.com.salao.agenda.ui.theme.TintaSuave
+import br.com.salao.agenda.ui.theme.Verde
+import br.com.salao.agenda.ui.theme.Vermelho
+import br.com.salao.agenda.ui.theme.entrada
+import br.com.salao.agenda.ui.theme.rememberCascata
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import kotlin.math.PI
+import kotlin.math.sin
+import kotlinx.coroutines.flow.collectLatest
+
+private val FORMATO = DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm")
+
+@Composable
+fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel()) {
+    val context = LocalContext.current
+    val estado by vm.estado.collectAsStateWithLifecycle()
+    val ocupado by vm.ocupado.collectAsStateWithLifecycle()
+    val previa by vm.previa.collectAsStateWithLifecycle()
+    var entrada by rememberSaveable { mutableStateOf("") }
+    var confirmarRestauracao by rememberSaveable { mutableStateOf(false) }
+    var confirmarDesconexao by rememberSaveable { mutableStateOf(false) }
+
+    val consentimento = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
+        vm.aoConsentir(r.data, r.resultCode == android.app.Activity.RESULT_OK)
+    }
+    LaunchedEffect(Unit) {
+        vm.consentimento.collect { consentimento.launch(IntentSenderRequest.Builder(it.intentSender).build()) }
+    }
+    LaunchedEffect(Unit) { vm.mensagens.collectLatest { snackbar.showSnackbar(it) } }
+
+    val conectada = estado.planilhaId != null
+    val cascata = rememberCascata()
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Nuvem(ocupado, salvo = conectada && estado.ultimoBackup != null && estado.ultimoErro == null, Modifier.entrada(cascata, 0).size(220.dp, 168.dp))
+        AnimatedContent(
+            when {
+                ocupado -> "Conversando com o Google"
+                conectada -> "Planilha conectada"
+                else -> "Guarde uma cópia da agenda"
+            },
+            transitionSpec = {
+                (slideInVertically(Movimento.amplo()) { it / 2 } + fadeIn()) togetherWith
+                    (slideOutVertically(Movimento.amplo()) { -it / 2 } + fadeOut()) using SizeTransform(clip = false)
+            },
+            label = "situacao",
+        ) {
+            Text(it, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        }
+        Column(
+            Modifier.padding(top = 8.dp, bottom = 18.dp).fillMaxWidth().animateContentSize(Movimento.amplo()).entrada(cascata, 1),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                "Os dados ficam no celular e uma cópia vai para uma planilha no seu Google Drive. O app só vê a planilha que ele mesmo criou.",
+                style = MaterialTheme.typography.bodyMedium, color = TintaSuave, textAlign = TextAlign.Center,
+            )
+            if (conectada) {
+                Etiqueta(
+                    estado.ultimoBackup?.let { "Último backup: " + LocalDateTime.parse(it).format(FORMATO) } ?: "Sem data de envio neste celular",
+                    if (estado.ultimoBackup != null) Verde else TintaSuave,
+                )
+            }
+            estado.ultimoErro?.let {
+                Cartao(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, cor = lerp(PainelTopo, Vermelho, 0.12f), margem = 16.dp) {
+                    Text("Não foi possível concluir a operação", style = MaterialTheme.typography.titleSmall, color = Vermelho)
+                    Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+                }
+            }
+        }
+
+        Column(Modifier.fillMaxWidth().entrada(cascata, 2), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Botao(
+                if (conectada) "Fazer backup agora" else "Conectar conta Google e fazer backup",
+                onClick = vm::fazerBackup, enabled = !ocupado, icone = Icons.Rounded.CloudUpload, modifier = Modifier.fillMaxWidth(),
+            )
+            if (!conectada) {
+                Botao(
+                    "Restaurar backup existente", onClick = { confirmarRestauracao = true }, enabled = !ocupado,
+                    estilo = EstiloBotao.SUAVE, icone = Icons.Rounded.Restore, modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                Botao(
+                    "Abrir a planilha",
+                    onClick = {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse("https://docs.google.com/spreadsheets/d/${estado.planilhaId}"))
+                        )
+                    },
+                    estilo = EstiloBotao.SUAVE, icone = Icons.AutoMirrored.Rounded.OpenInNew, modifier = Modifier.fillMaxWidth(),
+                )
+                Cartao(aoTocar = { vm.definirAutomatico(!estado.automatico) }, rotuloToque = "Ligar ou desligar") {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Backup automático diário", style = MaterialTheme.typography.titleMedium)
+                            Text("Roda uma vez por dia quando houver internet.", style = MaterialTheme.typography.bodySmall, color = TintaSuave)
+                        }
+                        Switch(checked = estado.automatico, onCheckedChange = vm::definirAutomatico)
+                    }
+                }
+                Botao(
+                    "Restaurar dados da planilha", onClick = { confirmarRestauracao = true }, enabled = !ocupado,
+                    estilo = EstiloBotao.TEXTO, corTexto = Vermelho, modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                )
+                Botao(
+                    "Desconectar planilha", onClick = { confirmarDesconexao = true }, enabled = !ocupado,
+                    estilo = EstiloBotao.TEXTO, corTexto = TintaSuave, modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+
+    if (confirmarRestauracao) {
+        val destino = estado.planilhaId ?: idPlanilha(entrada)
+        Confirmacao(
+            titulo = "Conferir a planilha",
+            texto = "Você verá um resumo antes de substituir os dados deste celular.",
+            acao = "Ver prévia",
+            voltar = "Cancelar",
+            acaoLiberada = destino != null && !ocupado,
+            aoConfirmar = { fechar ->
+                if (destino != null) {
+                    confirmarRestauracao = false
+                    vm.restaurar(destino)
+                    entrada = ""
+                    fechar()
+                }
+            },
+            aoFechar = { confirmarRestauracao = false },
+            extra = if (conectada) null else {
+                {
+                    Text("No Drive da mesma conta Google, copie o link da planilha criada pelo app.", style = MaterialTheme.typography.bodyMedium)
+                    Campo(entrada, { entrada = it }, "Link ou ID da planilha", erro = entrada.isNotBlank() && destino == null)
+                }
+            },
+        )
+    }
+    previa?.let { exibida ->
+        DisposableEffect(exibida) {
+            onDispose { if (vm.previa.value === exibida) vm.cancelarPrevia() }
+        }
+        Confirmacao(
+            titulo = "Restaurar esta cópia?",
+            texto = exibida.resumo + "\n\nOs dados da agenda neste celular serão substituídos. " +
+                "Alterações posteriores ao backup serão perdidas.\n\n" +
+                "Fotos e preferências não estão na planilha e não voltam numa instalação nova. Os ajustes deste aparelho ficam como estão. " +
+                "Fotos locais só são preservadas para clientes com o mesmo ID, nome e telefone.",
+            acao = "Restaurar",
+            perigo = true,
+            voltar = "Cancelar",
+            acaoLiberada = !ocupado,
+            aoConfirmar = { vm.confirmarRestauracao(exibida) },
+            aoFechar = vm::cancelarPrevia,
+        )
+    }
+    if (confirmarDesconexao) {
+        Confirmacao(
+            titulo = "Desconectar planilha?",
+            texto = "O app para de enviar backups. A planilha continua no seu Google Drive e os dados do celular não mudam.",
+            acao = "Desconectar",
+            voltar = "Cancelar",
+            aoConfirmar = { fechar -> vm.desconectar(); fechar() },
+            aoFechar = { confirmarDesconexao = false },
+        )
+    }
+}
+
+/**
+ * Nuvem que flutua. Trabalhando, recebe os cartões da agenda; com a cópia em dia, mostra o visto.
+ */
+@Composable
+private fun Nuvem(ocupado: Boolean, salvo: Boolean, modifier: Modifier) {
+    val volta by rememberVolta(4200)
+    val envio by rememberVolta(1500)
+    val fluxo by animateFloatAsState(if (ocupado) 1f else 0f, Movimento.calmo(), label = "fluxo")
+    val visto = remember { Animatable(0f) }
+    LaunchedEffect(salvo, ocupado) { visto.animateTo(if (salvo && !ocupado) 1f else 0f, Movimento.calmo()) }
+    Canvas(modifier) {
+        val u = size.height / 100f
+        val cx = size.width / 2
+        val dy = sin(volta * 2 * PI).toFloat() * 3f * u
+        val f = fluxo.coerceIn(0f, 1f)
+        if (f > 0.01f) {
+            repeat(6) { i ->
+                val t = (envio + i / 6f) % 1f
+                val x = cx + (i - 2.5f) * 9f * u * (1f - 0.75f * t)
+                val y = (100 - 46 * t) * u
+                val lado = (7f - 3f * t) * u
+                drawRoundRect(
+                    Esmaltes[i], Offset(x - lado / 2, y - lado / 2), Size(lado, lado * 1.2f), CornerRadius(1.6f * u),
+                    alpha = f * sin(t * PI).toFloat(),
+                )
+            }
+        }
+        val pulo = 1f + 0.04f * f * sin(envio * 2 * PI).toFloat()
+        fun bolha(x: Float, y: Float, r: Float, cor: Color) = drawCircle(cor, r * u * pulo, Offset(cx + x * u, y * u + dy))
+        fun nuvem(cor: Color, x: Float, y: Float) {
+            bolha(-24f + x, 44f + y, 17f, cor)
+            bolha(-3f + x, 33f + y, 24f, cor)
+            bolha(22f + x, 42f + y, 18f, cor)
+            drawRoundRect(cor, Offset(cx + (-41 + x) * u, (38 + y) * u + dy), Size(81 * u, 24 * u), CornerRadius(12 * u))
+        }
+        nuvem(lerp(Blush, Color.Black, 0.45f), 5f, 5f)
+        nuvem(Blush, 0f, 0f)
+        if (visto.value > 0.01f) {
+            val v = visto.value.coerceIn(0f, 1f)
+            val lado = 40 * u
+            inset(cx - lado / 2, 22 * u + dy, cx - lado / 2, size.height - 22 * u - dy - lado) { visto(v, SobreBlush) }
+        }
+    }
+}
