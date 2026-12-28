@@ -100,6 +100,7 @@ fun Campo(
     icone: ImageVector? = null,
     erro: Boolean = false,
     linhas: Int = 1,
+    ajuda: String? = null,
 ) {
     OutlinedTextField(
         value = valor,
@@ -110,6 +111,7 @@ fun Campo(
         singleLine = linhas == 1,
         minLines = linhas,
         isError = erro,
+        supportingText = ajuda?.let { { Text(it) } },
         shape = RoundedCornerShape(18.dp),
         colors = coresDoCampo(),
         keyboardOptions = KeyboardOptions(keyboardType = teclado),

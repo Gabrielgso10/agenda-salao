@@ -15,5 +15,17 @@ fun combinaComBusca(nome: String, telefone: String, busca: String): Boolean {
     return chave == Telefone.ler(telefone)?.chave("")
 }
 
+/** Nomes escritos de formas diferentes, como "José  Silva" e "jose silva", são o mesmo. */
+fun mesmoNome(a: String, b: String): Boolean {
+    fun chave(nome: String) = nome.semAcentos().replace(ESPACOS, " ")
+    return a.isNotBlank() && chave(a) == chave(b)
+}
+
+/** O mesmo número, com ou sem pontuação, +55 e nono dígito. Números incompletos não contam. */
+fun mesmoTelefone(a: String, b: String): Boolean {
+    val chave = Telefone.ler(a)?.chave("") ?: return false
+    return chave == Telefone.ler(b)?.chave("")
+}
+
 /** Só números e sinais, como em "(11) 98765". */
 fun pareceTelefone(texto: String): Boolean = texto.any(Char::isDigit) && texto.none(Char::isLetter)

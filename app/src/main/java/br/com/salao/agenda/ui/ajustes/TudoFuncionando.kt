@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -60,8 +61,11 @@ internal enum class Conserto(val rotulo: String) {
     NOTIFICACOES("Abrir notificações"), BATERIA("Abrir configurações do app"), BACKUP("Abrir backup")
 }
 
+/** [SUGESTAO] funciona como está, mas pode ficar mais seguro; não conta como problema, para a folha não alarmar à toa. */
+internal enum class Nivel { CERTO, SUGESTAO, ATENCAO }
+
 /** [conserto] null: está certo ou se resolve nesta mesma tela de Configurações. */
-internal data class Conferencia(val titulo: String, val texto: String, val certo: Boolean, val conserto: Conserto? = null)
+internal data class Conferencia(val titulo: String, val texto: String, val nivel: Nivel, val conserto: Conserto? = null)
 
 internal fun lerPermissoes(context: Context): Permissoes {
     val canal = context.getSystemService(NotificationManager::class.java).getNotificationChannel(LembretesAndroid.CANAL)
@@ -79,33 +83,33 @@ private val DATA_E_HORA = DateTimeFormatter.ofPattern("dd/MM 'às' HH:mm")
 internal fun conferir(permissoes: Permissoes, ajustes: Ajustes, backup: EstadoBackup, agora: LocalDateTime): List<Conferencia> = listOf(
     when {
         !permissoes.notificacoes ->
-            Conferencia("Notificações", "Estão desligadas no celular, e nenhum aviso aparece.", false, Conserto.NOTIFICACOES)
+            Conferencia("Notificações", "Estão desligadas no celular, e nenhum aviso aparece.", Nivel.ATENCAO, Conserto.NOTIFICACOES)
         !permissoes.canalLembretes ->
-            Conferencia("Notificações", "O aviso “Lembretes de atendimento” está desligado no celular.", false, Conserto.NOTIFICACOES)
-        !ajustes.lembretes -> Conferencia("Notificações", "O lembrete de atendimento está desligado em Avisos, nas Configurações do app.", false)
-        else -> Conferencia("Notificações", "Ligadas. O lembrete chega ${LembretesAndroid.porExtenso(ajustes.antecedenciaMin)} antes.", true)
+            Conferencia("Notificações", "O aviso “Lembretes de atendimento” está desligado no celular.", Nivel.ATENCAO, Conserto.NOTIFICACOES)
+        !ajustes.lembretes -> Conferencia("Notificações", "O lembrete de atendimento está desligado em Avisos, nas Configurações do app.", Nivel.ATENCAO)
+        else -> Conferencia("Notificações", "Ligadas. O lembrete chega ${LembretesAndroid.porExtenso(ajustes.antecedenciaMin)} antes.", Nivel.CERTO)
     },
     when (permissoes.bateria) {
-        Bateria.LIVRE -> Conferencia("Bateria", "O celular deixa o app avisar mesmo com a tela apagada.", true)
+        Bateria.LIVRE -> Conferencia("Bateria", "O celular deixa o app avisar mesmo com a tela apagada.", Nivel.CERTO)
         Bateria.OTIMIZADA -> Conferencia(
             "Bateria", "Depois de dias sem uso, o celular pode pôr o app para dormir e atrasar os lembretes. " +
-                "Toque no botão, entre em Bateria e escolha a opção sem restrição.", false, Conserto.BATERIA,
+                "Toque no botão, entre em Bateria e escolha a opção sem restrição.", Nivel.SUGESTAO, Conserto.BATERIA,
         )
         Bateria.RESTRITA -> Conferencia(
             "Bateria", "O celular está impedindo o app de trabalhar em segundo plano, e os lembretes podem não chegar. " +
-                "Toque no botão, entre em Bateria e escolha a opção sem restrição.", false, Conserto.BATERIA,
+                "Toque no botão, entre em Bateria e escolha a opção sem restrição.", Nivel.ATENCAO, Conserto.BATERIA,
         )
     },
     backup.ultimoBackup?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }.let { ultimo ->
         val quando = ultimo?.format(DATA_E_HORA)
         when {
-            ultimo == null -> Conferencia("Backup", "Este celular ainda não enviou nenhuma cópia.", false, Conserto.BACKUP)
-            agora.isAfter(ultimo.plusDays(3)) -> Conferencia("Backup", "Parado. A última cópia foi em $quando.", false, Conserto.BACKUP)
-            !backup.automatico ->
-                Conferencia("Backup", "A última cópia foi em $quando, mas o envio diário está desligado.", false, Conserto.BACKUP)
+            ultimo == null -> Conferencia("Backup", "Este celular ainda não enviou nenhuma cópia.", Nivel.ATENCAO, Conserto.BACKUP)
+            agora.isAfter(ultimo.plusDays(3)) -> Conferencia("Backup", "Parado. A última cópia foi em $quando.", Nivel.ATENCAO, Conserto.BACKUP)
             backup.ultimoErro != null ->
-                Conferencia("Backup", "A última cópia foi em $quando, mas a tentativa mais recente falhou.", false, Conserto.BACKUP)
-            else -> Conferencia("Backup", "Em dia. A última cópia foi em $quando.", true)
+                Conferencia("Backup", "A última cópia foi em $quando, mas a tentativa mais recente falhou.", Nivel.ATENCAO, Conserto.BACKUP)
+            !backup.automatico ->
+                Conferencia("Backup", "Em dia, com a última cópia em $quando. Ligue o envio diário para não depender de lembrar.", Nivel.SUGESTAO, Conserto.BACKUP)
+            else -> Conferencia("Backup", "Em dia. A última cópia foi em $quando.", Nivel.CERTO)
         }
     },
 )
@@ -119,12 +123,14 @@ internal fun TudoFuncionando(vm: SalaoViewModel, ajustes: Ajustes, aoAbrirBackup
     // A pessoa volta das configurações do Android para cá.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { permissoes = lerPermissoes(context) }
     val itens = conferir(permissoes, ajustes, backup, LocalDateTime.now())
-    val pendentes = itens.count { !it.certo }
+    val pendentes = itens.count { it.nivel == Nivel.ATENCAO }
+    val sugestoes = itens.count { it.nivel == Nivel.SUGESTAO }
     Folha(
         titulo = "Está tudo funcionando?",
-        subtitulo = when (pendentes) {
-            0 -> "Sim, está tudo certo."
-            1 -> "1 ponto precisa de atenção."
+        subtitulo = when {
+            pendentes == 0 && sugestoes == 0 -> "Sim, está tudo certo."
+            pendentes == 0 -> if (sugestoes == 1) "Sim. Há 1 sugestão." else "Sim. Há $sugestoes sugestões."
+            pendentes == 1 -> "1 ponto precisa de atenção."
             else -> "$pendentes pontos precisam de atenção."
         },
         origem = origem,
@@ -135,9 +141,22 @@ internal fun TudoFuncionando(vm: SalaoViewModel, ajustes: Ajustes, aoAbrirBackup
                 Cartao(cor = PainelAlto, margem = 16.dp) {
                     Row(Modifier.semantics(mergeDescendants = true) { }, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Icon(
-                            if (item.certo) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,
-                            contentDescription = if (item.certo) "Certo" else "Atenção",
-                            tint = if (item.certo) Verde else Ambar, modifier = Modifier.size(24.dp),
+                            when (item.nivel) {
+                                Nivel.CERTO -> Icons.Rounded.CheckCircle
+                                Nivel.SUGESTAO -> Icons.Rounded.Lightbulb
+                                Nivel.ATENCAO -> Icons.Rounded.ErrorOutline
+                            },
+                            contentDescription = when (item.nivel) {
+                                Nivel.CERTO -> "Certo"
+                                Nivel.SUGESTAO -> "Sugestão"
+                                Nivel.ATENCAO -> "Atenção"
+                            },
+                            tint = when (item.nivel) {
+                                Nivel.CERTO -> Verde
+                                Nivel.SUGESTAO -> TintaSuave
+                                Nivel.ATENCAO -> Ambar
+                            },
+                            modifier = Modifier.size(24.dp),
                         )
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(item.titulo, style = MaterialTheme.typography.titleMedium)
