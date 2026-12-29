@@ -33,37 +33,36 @@ class LembretesAndroidTest {
     private fun ms(hora: String) = amanha.atTime(LocalTime.parse(hora)).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
     @Test fun usaAAntecedenciaEscolhidaETrocaOAlarmeAntigo() {
-        lembretes.agendar(atendimento, "Ana")
+        lembretes.agendar(atendimento)
         assertEquals(listOf(ms("14:00")), doAtendimento().map { it.triggerAtMs })
         ajustes = Ajustes(antecedenciaMin = 120)
-        lembretes.agendar(atendimento, "Ana")
+        lembretes.agendar(atendimento)
         val alarme = doAtendimento().single()
         assertEquals(ms("12:30"), alarme.triggerAtMs)
-        assertEquals("Escova em 2 horas", shadowOf(alarme.operation).savedIntent.getStringExtra(LembreteReceiver.EXTRA_TEXTO))
     }
 
     @Test fun desligadoRetiraOAlarmeQueJaExistia() {
-        lembretes.agendar(atendimento, "Ana")
+        lembretes.agendar(atendimento)
         ajustes = Ajustes(lembretes = false)
-        lembretes.agendar(atendimento, "Ana")
+        lembretes.agendar(atendimento)
         assertTrue(doAtendimento().isEmpty())
     }
 
     @Test fun avisoJaDevidoSoERearmadoEnquantoPendente() {
         val inicio = java.time.LocalDateTime.now().plusHours(1).withSecond(0).withNano(0)
         val ag = atendimento.copy(data = inicio.toLocalDate().toString(), hora = inicio.toLocalTime().toString())
-        lembretes.agendar(ag, "Teste")
+        lembretes.agendar(ag)
         val antigo = android.content.Intent(shadowOf(doAtendimento().single().operation).savedIntent)
         ajustes = Ajustes(antecedenciaMin = 120)
         val antes = System.currentTimeMillis()
-        lembretes.agendar(ag, "Teste")
+        lembretes.agendar(ag)
         val novo = doAtendimento().single()
         assertTrue(novo.triggerAtMs in antes..System.currentTimeMillis())
         assertTrue(!Entregas.consumir(app, ag.id, antigo))
         assertTrue(Entregas.consumir(app, ag.id, shadowOf(novo.operation).savedIntent))
-        lembretes.agendar(ag, "Teste")
+        lembretes.agendar(ag)
         assertTrue(doAtendimento().isEmpty())
-        lembretes.agendar(ag.copy(id = 99), "Teste")
+        lembretes.agendar(ag.copy(id = 99))
         assertTrue(doAtendimento().isEmpty())
     }
 
@@ -72,11 +71,11 @@ class LembretesAndroidTest {
 
     @Test fun marcaSoOsProximosQuatorzeDiasERetiraOQueFoiParaLonge() {
         fun em(dias: Long) = atendimento.copy(data = LocalDate.now().plusDays(dias).toString())
-        lembretes.agendar(em(16), "Ana")
+        lembretes.agendar(em(16))
         assertTrue(doAtendimento().isEmpty())
-        lembretes.agendar(em(13), "Ana")
+        lembretes.agendar(em(13))
         assertEquals(1, doAtendimento().size)
-        lembretes.agendar(em(60), "Ana")
+        lembretes.agendar(em(60))
         assertTrue(doAtendimento().isEmpty())
     }
 }

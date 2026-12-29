@@ -2,7 +2,7 @@
 
 App Android para a dona do salão controlar agenda, clientes e recebimentos. Funciona sem internet; os dados ficam só no celular.
 
-**Versão atual:** 0.10.2 (cópias de backup separadas por data, configurações no backup e reconexão sem planilha duplicada)
+**Versão atual:** 0.10.3 (cópias de backup separadas por data, configurações no backup e reconexão sem planilha duplicada)
 
 ## O que já faz
 - Cadastro de clientes com busca que ignora acentos e a pontuação do telefone; exclusão só para quem não tem pedidos.
@@ -27,7 +27,7 @@ App Android para a dona do salão controlar agenda, clientes e recebimentos. Fun
 - Aviso na Agenda e por notificação quando o backup está parado, e a folha **Está tudo funcionando?** em Configurações.
 - Dados fora do backup automático do Android; o backup oficial é a planilha Google.
 - Backup numa planilha Google (login com a conta Google, escopo `drive.file`: o app só vê a planilha que criou), manual ou automático diário, e restauração "tudo ou nada", com prévia do que será trazido antes de confirmar.
-- Cópias por data: cada envio também guarda uma cópia separada do dia no Google Drive. Ficam os últimos 7 dias com envio e a última cópia de cada um dos 12 meses mais recentes; as que passam disso vão para a lixeira do Drive. Cópia renomeada nunca é apagada pelo app.
+- Cópias por data: cada envio também guarda uma cópia separada do dia no Google Drive, numa planilha nova só com os dados do app. Ficam os últimos 7 dias com envio e a última cópia de cada um dos 12 meses mais recentes; as que passam disso vão para a lixeira do Drive. Cópia renomeada nunca é apagada pelo app.
 - Configurações incluídas no backup, com a escolha de trazê-las ou não ao restaurar.
 - Envio grande vai em partes para abas provisórias, e a planilha só é trocada quando todas chegaram.
 

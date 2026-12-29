@@ -41,18 +41,19 @@ class BackupServiceTest {
         var falharAoCopiar = false
         var erroDaCopia: Exception = PlanilhasHttp.ErroHttp(403, "storageQuotaExceeded")
         var falharAoDescartar = false
+        override suspend fun origem(id: String): OrigemDaPlanilha = OrigemDaPlanilha.Principal
         override suspend fun copias() = guardadas.toList()
-        override suspend fun guardarCopia(origem: String, quando: java.time.LocalDateTime): CopiaPorData {
+        override suspend fun guardarCopia(origem: String, quando: java.time.LocalDateTime, conteudo: Map<String, List<Linha>>): CopiaPorData {
             if (falharAoCopiar) throw erroDaCopia
             val copia = CopiaPorData("copia-$origem-$quando", origem, quando, nomeDaCopia(quando))
-            planilhas[copia.id] = planilhas.getValue(origem).toMutableMap()
+            planilhas[copia.id] = conteudo.toMutableMap()
             guardadas += copia
             return copia
         }
-        override suspend fun descartarCopia(id: String) {
+        override suspend fun descartarCopia(copia: CopiaPorData) {
             if (falharAoDescartar) throw IOException()
-            guardadas.removeAll { it.id == id }
-            planilhas.remove(id)
+            guardadas.remove(copia)
+            planilhas.remove(copia.id)
         }
         override suspend fun proprietario(id: String) = "dono-teste"
         val planilhas = mutableMapOf<String, MutableMap<String, List<Linha>>>()
@@ -127,8 +128,8 @@ class BackupServiceTest {
         servico.enviar(api, id, "2026-12-18T09:00")
         servico.enviar(api, id, "2026-12-18T22:00")
         assertEquals(listOf("2026-12-17T22:00", "2026-12-18T22:00"), api.guardadas.map { it.quando.toString() })
-        val previa = servico.preparar(api, api.guardadas.first().id) { api.guardadas.first().origem }
-        servico.confirmar(previa) { prefs.registrarRestauracaoDeCopia(it.origem!!) }
+        val previa = servico.preparar(api, api.guardadas.first().id) { OrigemDaPlanilha.Copia(api.guardadas.first().origem) }
+        servico.confirmar(previa) { prefs.registrarRestauracaoDeCopia((it.origem as OrigemDaPlanilha.Copia).de) }
         assertEquals(ontem, repo.exportar())
         assertEquals(id, prefs.estado.value.planilhaId)
         assertEquals("2026-12-18T22:00", prefs.estado.value.ultimoBackup)

@@ -23,7 +23,7 @@ class BackupWorker internal constructor(
     constructor(context: Context, params: WorkerParameters) : this(
         context, params,
         { ContaGoogle.tokenSilencioso(context) },
-        { token -> PlanilhasHttp { token } },
+        { token -> PlanilhasHttp(instalacao = (context.applicationContext as SalaoApplication).preferenciasBackup.instalacao) { token } },
         { token -> ContaGoogle.descartarToken(context, token) },
     )
 

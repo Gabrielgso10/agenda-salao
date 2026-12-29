@@ -62,7 +62,7 @@ class ReagendamentoTest {
         val intent = Intent(app, LembreteReceiver::class.java)
             .putExtra(LembreteReceiver.EXTRA_ID, 77L)
             .putExtra(LembreteReceiver.EXTRA_INICIO, System.currentTimeMillis() - 1)
-        LembreteReceiver().onReceive(app, Entregas.marcar(app, 77L, intent))
+        entregarAgora(app, Entregas.marcar(app, 77L, intent))
         assertTrue(avisos.activeNotifications.none { it.id == 77 })
     }
 
@@ -97,6 +97,20 @@ class ReagendamentoTest {
             ) delay(20)
         }
         assertEquals(2, alarmes.scheduledAlarms.size)
+    }
+
+    /** Como se a limpeza da restauração tivesse falhado ou o app tivesse sido encerrado antes dela. */
+    @Test fun manutencaoRemoveAlarmeDeAtendimentoQueNaoExisteMais() = runBlocking {
+        val repo = app.repository
+        val dia = LocalDate.now().plusDays(3).toString()
+        val cliente = repo.cadastrarCliente("Teste", "")
+        val id = repo.agendar(cliente, "Corte", dia, "14:00", 30, 1000)
+        val orfao = repo.exportar().agendamentos.single().copy(id = 900)
+        LembretesAndroid(app).agendar(orfao)
+        assertEquals(2, atendimentos().size)
+        repo.reagendarLembretesFuturos()
+        assertEquals(id, shadowOf(atendimentos().single().operation).savedIntent.getLongExtra(LembreteReceiver.EXTRA_ID, 0))
+        assertEquals(listOf(id), Entregas.atendimentosPendentes(app))
     }
 
     @Test fun trocaDeFusoQueDeixaAtendimentoNoDiaAnteriorRemoveAlarmeAntigo() = runBlocking {
@@ -140,14 +154,14 @@ class ReagendamentoTest {
         val antigo = copia(id)
         val dados = repo.exportar()
         repo.importar(dados.copy(agendamentos = listOf(dados.agendamentos.single().copy(hora = "16:00"))))
-        LembreteReceiver().onReceive(app, antigo)
+        entregarAgora(app, antigo)
         assertTrue(avisos.activeNotifications.isEmpty())
         assertEquals(1, atendimentos().size)
         val novo = copia(id)
-        LembreteReceiver().onReceive(app, novo)
+        entregarAgora(app, novo)
         assertEquals(1, avisos.activeNotifications.size)
         avisos.cancelAll()
-        LembreteReceiver().onReceive(app, novo)
+        entregarAgora(app, novo)
         assertTrue(avisos.activeNotifications.isEmpty())
     }
 
@@ -163,7 +177,7 @@ class ReagendamentoTest {
         repo.importar(dados.copy(agendamentos = emptyList()))
         repo.reagendarLembretesFuturos()
         assertTrue(atendimentos().isEmpty())
-        LembreteReceiver().onReceive(app, antigo)
+        entregarAgora(app, antigo)
         assertTrue(avisos.activeNotifications.isEmpty())
     }
 
@@ -175,12 +189,11 @@ class ReagendamentoTest {
         // Relógio adiantado em vários dias: o horário parece antigo, mas o alarme ainda espera.
         LembretesAndroid(app).agendar(
             Agendamento(id = 88, clienteId = 1, servico = "Corte", data = LocalDate.now().plusDays(3).toString(), hora = "14:00", duracaoMin = 30, valorCentavos = 1000),
-            "Teste",
         )
         val antigo = copia(88)
         repo.importar(dados)
         assertTrue(atendimentos().isEmpty())
-        LembreteReceiver().onReceive(app, antigo)
+        entregarAgora(app, antigo)
         assertTrue(avisos.activeNotifications.isEmpty())
         assertTrue(cobranca() != null)
     }
@@ -209,7 +222,7 @@ class ReagendamentoTest {
     }
 
     private fun entregar(id: Long) {
-        LembreteReceiver().onReceive(app, copia(id))
+        entregarAgora(app, copia(id))
         assertTrue(avisos.activeNotifications.any { it.id == id.toInt() })
     }
 
@@ -229,5 +242,27 @@ class ReagendamentoTest {
         repo.cancelarAgendamento(id)
         assertTrue(atendimentos().isEmpty())
         assertTrue(avisos.activeNotifications.none { it.id == id.toInt() })
+    }
+
+    // Provas do GPT no PR 28: a base foi trocada e o app encerrado antes de limpar os alarmes.
+    @Test fun trocaSemLimpezaComMesmoIdNaoMostraAvisoAntigo() = trocarSemLimpar { listOf(it.copy(servico = "Novo", hora = "19:00")) }
+    @Test fun trocaSemLimpezaComAgendaVaziaNaoMostraAvisoAntigo() = trocarSemLimpar { emptyList() }
+    @Test fun trocaSemLimpezaComAtendimentoCanceladoNaoMostraAviso() =
+        trocarSemLimpar { listOf(it.copy(status = br.com.salao.agenda.data.StatusAgendamento.CANCELADO)) }
+
+    private fun trocarSemLimpar(nova: (Agendamento) -> List<Agendamento>) = runBlocking {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val repo = app.repository
+        val cliente = repo.cadastrarCliente("Sintetica", "")
+        repo.agendar(cliente, "Antigo", LocalDate.now().plusDays(1).toString(), "14:00", 30, 1000)
+        val intent = Intent(shadowOf(atendimentos().single().operation).savedIntent)
+        val dados = repo.exportar()
+        val db = repo.javaClass.getDeclaredField("db").apply { isAccessible = true }.get(repo) as br.com.salao.agenda.data.SalaoDatabase
+        br.com.salao.agenda.data.SalaoRepository(db).importar(dados.copy(agendamentos = nova(dados.agendamentos.single())))
+        entregarAgora(app, intent)
+        assertTrue(avisos.activeNotifications.isEmpty())
+        // A manutenção ainda deixa certo o que a base nova pede.
+        repo.reagendarLembretesFuturos()
+        assertEquals(repo.exportar().agendamentos.count { it.status == br.com.salao.agenda.data.StatusAgendamento.ATIVO }, atendimentos().size)
     }
 }

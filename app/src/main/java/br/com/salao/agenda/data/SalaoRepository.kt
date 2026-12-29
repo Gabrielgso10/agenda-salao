@@ -12,7 +12,6 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 import java.util.UUID
-import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -201,7 +200,7 @@ class SalaoRepository(
             )
             ag.copy(id = dao.inserirAgendamento(ag)) to cliente
         }
-        lembretes.agendar(novo, cliente.nome)
+        lembretes.agendar(novo)
         novo.id
     }
 
@@ -216,7 +215,7 @@ class SalaoRepository(
         servicoId: Long?,
         observacoes: String? = null,
     ) = alarmes.withLock {
-        val (editado, cliente) = db.withTransaction {
+        val editado = db.withTransaction {
             val atual = dao.agendamento(id) ?: throw RegraNegocioException("Agendamento não encontrado.")
             if (atual.status != StatusAgendamento.ATIVO) throw RegraNegocioException("Agendamento cancelado não pode ser editado.")
             if (servico.isBlank()) throw RegraNegocioException("Informe o serviço.")
@@ -239,11 +238,11 @@ class SalaoRepository(
             dao.atualizarAgendamento(novo)
             // Parcelas foram calculadas sobre o valor antigo; com valor novo, precisam ser refeitas.
             if (valorCentavos != atual.valorCentavos) dao.apagarParcelas(id)
-            novo to dao.cliente(atual.clienteId)
+            novo
         }
         // A notificação antiga pode já estar na bandeja, com horário ou serviço desatualizado.
         lembretes.cancelar(id)
-        lembretes.agendar(editado, cliente?.nome ?: "")
+        lembretes.agendar(editado)
     }
 
     /** Cancela mantendo o histórico. Pagamentos já feitos continuam registrados. */
@@ -272,15 +271,24 @@ class SalaoRepository(
     /** Recria alarmes após reinício, atualização ou mudança no relógio, e uma vez por dia para os horários que entram na janela. */
     suspend fun reagendarLembretesFuturos() = alarmes.withLock { reagendar() }
 
+    /** Entrega um lembrete só se o atendimento continua ativo. A trava impede que uma restauração troque a base no meio. */
+    suspend fun conferirLembrete(id: Long, entregar: (Agendamento, String) -> Unit) = alarmes.withLock {
+        val atendimento = dao.agendamento(id)?.takeIf { it.status == StatusAgendamento.ATIVO } ?: return@withLock
+        entregar(atendimento, dao.cliente(atendimento.clienteId)?.nome ?: "")
+    }
+
     /** De UTC−12 a UTC+14 o calendário pode avançar duas datas, e o alarme antigo ainda pode estar ativo. */
     private suspend fun comAlarmePossivel() = dao.agendamentosAtivosDesde(dataAtual().minusDays(2).toString())
 
     private suspend fun reagendar() {
         val hoje = hoje()
-        comAlarmePossivel().forEach { ag ->
-            if (ag.data < hoje) lembretes.cancelar(ag.id)
-            else lembretes.agendar(ag, dao.cliente(ag.clienteId)?.nome ?: "")
-        }
+        val (passados, ativos) = comAlarmePossivel().partition { it.data < hoje }
+        val passos = Passos()
+        // Também elimina o que sobrou de uma restauração em que a limpeza falhou ou o app foi encerrado no meio.
+        passos.tentar { lembretes.cancelarExceto(ativos.map { it.id }.toSet()) }
+        for (ag in passados) passos.tentar { lembretes.cancelar(ag.id) }
+        for (ag in ativos) passos.tentar { lembretes.agendar(ag) }
+        passos.concluir()
     }
 
     // ---------- Pagamentos ----------
@@ -377,11 +385,15 @@ class SalaoRepository(
 
     /**
      * Substitui TODOS os dados pelos do backup, numa única transação: se qualquer registro estiver
-     * inconsistente (ex.: pagamento de um pedido que não existe), nada é alterado. Devolve false se os dados entraram, mas os lembretes não puderam ser refeitos.
+     * inconsistente (ex.: pagamento de um pedido que não existe), nada é alterado.
+     * Com [semPerda], só aceita uma cópia que traga, iguais, todos os registros que já estão aqui.
+     * Devolve false se os dados entraram, mas algum lembrete não pôde ser limpo ou refeito.
      */
-    suspend fun importar(dados: DadosBackup): Boolean = alarmes.withLock {
+    suspend fun importar(dados: DadosBackup, semPerda: Boolean = false): Boolean = alarmes.withLock {
         val antigos = comAlarmePossivel().map { it.id }
         db.withTransaction {
+            // Conferido aqui dentro para valer também o que mudou depois da prévia.
+            if (semPerda && !dados.contem(exportar())) throw RegraNegocioException(RESTAURACAO_COM_PERDA)
             // A planilha não guarda fotos. Fica a de quem volta igual; para os outros, o mesmo id pode ser de outra pessoa.
             val comFoto = dao.todosClientes().filter { it.foto != null }.associateBy { Triple(it.id, it.nome, it.telefone) }
             dao.apagarTodasParcelas()
@@ -396,21 +408,19 @@ class SalaoRepository(
             dao.inserirPagamentos(dados.pagamentos)
             dao.inserirParcelas(dados.parcelas)
         }
-        try {
-            antigos.forEach(lembretes::cancelar)
-            // Um salto maior do relógio deixa o alarme fora dessa margem, e os ids agora são de outra base.
-            lembretes.cancelarTodos()
-            reagendar()
-            true
-        } catch (e: Exception) {
-            if (e is CancellationException) throw e
-            // Os dados já foram trocados: não é falha da restauração. A manutenção diária refaz os lembretes.
-            false
-        }
+        // Os dados já foram trocados: daqui em diante nada é falha da restauração, e a manutenção diária corrige o que faltar.
+        val passos = Passos()
+        for (id in antigos) passos.tentar { lembretes.cancelar(id) }
+        // Um salto maior do relógio deixa o alarme fora dessa margem, e os ids agora são de outra base.
+        passos.tentar { lembretes.cancelarTodos() }
+        passos.tentar { reagendar() }
+        passos.falha == null
     }
 
     companion object {
         const val MAX_OBSERVACOES = 1000
+        const val RESTAURACAO_COM_PERDA = "Nada mudou no celular. O Google Drive não confirmou a origem deste link, e a restauração " +
+            "apagaria ou mudaria dados que estão aqui. Confira a internet, conecte a conta Google de novo e repita a restauração."
     }
 }
 
@@ -420,4 +430,10 @@ data class DadosBackup(
     val agendamentos: List<Agendamento>,
     val pagamentos: List<Pagamento>,
     val parcelas: List<Parcela>,
-)
+) {
+    /** As fotos não contam, porque não vão para a planilha. */
+    internal fun contem(outro: DadosBackup): Boolean =
+        clientes.map { it.copy(foto = null) }.toSet().containsAll(outro.clientes.map { it.copy(foto = null) }) &&
+            servicos.toSet().containsAll(outro.servicos) && agendamentos.toSet().containsAll(outro.agendamentos) &&
+            pagamentos.toSet().containsAll(outro.pagamentos) && parcelas.toSet().containsAll(outro.parcelas)
+}

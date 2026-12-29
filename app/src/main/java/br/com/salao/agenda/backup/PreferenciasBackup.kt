@@ -2,6 +2,7 @@ package br.com.salao.agenda.backup
 
 import android.content.Context
 import androidx.core.content.edit
+import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,6 +26,11 @@ class PreferenciasBackup(context: Context) {
     private val prefs = context.getSharedPreferences("backup", Context.MODE_PRIVATE)
     private val _estado = MutableStateFlow(ler())
     val estado: StateFlow<EstadoBackup> = _estado.asStateFlow()
+
+    /** Código aleatório, sem relação com a pessoa ou o aparelho. Marca as abas provisórias de um envio grande. */
+    val instalacao: String by lazy {
+        prefs.getString("instalacao", null) ?: UUID.randomUUID().toString().also { prefs.edit { putString("instalacao", it) } }
+    }
 
     private fun ler() = EstadoBackup(
         planilhaId = prefs.getString("planilhaId", null),
@@ -105,6 +111,12 @@ class PreferenciasBackup(context: Context) {
             }
             remove("ultimoErro")
         }
+        _estado.value = ler()
+    }
+
+    /** Os dados voltaram de um arquivo que o Drive não confirmou: vínculo, dono, envio diário e pendência ficam como estão. */
+    @Synchronized fun registrarRestauracaoSemOrigem() {
+        prefs.edit { remove("ultimoErro") }
         _estado.value = ler()
     }
 

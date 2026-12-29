@@ -18,10 +18,10 @@ class PreviaRestauracao internal constructor(
     geradoEm: LocalDateTime?,
     /** Null quando a cópia não traz as configurações do app. */
     val ajustes: Ajustes? = null,
-    /** Planilha de onde saiu esta cópia por data; null quando a prévia é da própria planilha. */
-    internal val origem: String? = null,
+    internal val origem: OrigemDaPlanilha = OrigemDaPlanilha.Principal,
 ) {
-    internal suspend fun aplicar(repo: SalaoRepository) = repo.importar(dados)
+    /** Sem a origem confirmada, o arquivo pode estar pela metade: a restauração não pode apagar nada deste celular. */
+    internal suspend fun aplicar(repo: SalaoRepository) = repo.importar(dados, semPerda = origem == OrigemDaPlanilha.Desconhecida)
 
     private val data = geradoEm?.format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")) ?: "não informada"
     val resumo = with(dados) {
@@ -78,19 +78,22 @@ class BackupService(
                 throw RegraNegocioException("Use a conta original ou escolha uma nova planilha.")
             }
             if (id != null) api.garantirAbas(destino, ModeloPlanilha.ABAS)
-            api.substituir(destino, ModeloPlanilha.paraAbas(repo.exportar(), agora, versaoApp, ajustes()))
+            val conteudo = ModeloPlanilha.paraAbas(repo.exportar(), agora, versaoApp, ajustes())
+            api.substituir(destino, conteudo)
             prefs.registrarSucesso(destino, agora, dono)
-            prefs.registrarCopia(guardarCopiaDoDia(api, destino, agora))
+            prefs.registrarCopia(guardarCopiaDoDia(api, destino, agora, conteudo))
         } finally {
             acesso.unlock()
         }
     }
 
     /** A planilha já está salva: uma falha aqui não desfaz o envio. Devolve o aviso para a tela, ou null se deu certo. */
-    private suspend fun guardarCopiaDoDia(api: PlanilhasApi, planilhaId: String, agora: String): String? {
+    private suspend fun guardarCopiaDoDia(
+        api: PlanilhasApi, planilhaId: String, agora: String, conteudo: Map<String, List<Linha>>,
+    ): String? {
         val todas = try {
             val antes = api.copias().filter { it.origem == planilhaId }
-            antes + api.guardarCopia(planilhaId, LocalDateTime.parse(agora))
+            antes + api.guardarCopia(planilhaId, LocalDateTime.parse(agora), conteudo)
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             val semEspaco = e is PlanilhasHttp.ErroHttp && e.semEspaco
@@ -98,7 +101,7 @@ class BackupService(
         }
         for (copia in copiasParaDescartar(todas)) {
             try {
-                api.descartarCopia(copia.id)
+                api.descartarCopia(copia)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 // Uma cópia a mais não atrapalha; a limpeza é refeita no próximo envio.
@@ -121,10 +124,10 @@ class BackupService(
     }
 
     /**
-     * [origem] diz de que planilha saiu uma cópia por data, e só é consultada depois de a leitura dar certo.
+     * [origem] diz se o arquivo é uma cópia por data, e só é consultada depois de a leitura dar certo.
      * A reserva permanece até cancelar ou aplicar exatamente esta prévia.
      */
-    suspend fun preparar(api: PlanilhasApi, planilhaId: String, origem: suspend () -> String? = { null }): PreviaRestauracao {
+    suspend fun preparar(api: PlanilhasApi, planilhaId: String, origem: suspend () -> OrigemDaPlanilha = { OrigemDaPlanilha.Principal }): PreviaRestauracao {
         if (!acesso.tryLock()) throw BackupOcupado()
         try {
             val abas = api.ler(planilhaId, ModeloPlanilha.ABAS)
@@ -132,7 +135,9 @@ class BackupService(
             val data = abas[ModeloPlanilha.ABA_INFO]?.firstOrNull { it.firstOrNull() == "geradoEm" }?.getOrNull(1)
             val geradoEm = (data as? String)?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
             val ajustes = ajustesDaAba(abas[ModeloPlanilha.ABA_INFO].orEmpty())
-            return PreviaRestauracao(planilhaId, dados, geradoEm, ajustes, origem()).also { pendente.set(it) }
+            val deOnde = origem()
+            if (deOnde == OrigemDaPlanilha.Incompleta) throw RegraNegocioException(COPIA_INCOMPLETA)
+            return PreviaRestauracao(planilhaId, dados, geradoEm, ajustes, deOnde).also { pendente.set(it) }
         } catch (erro: Throwable) {
             acesso.unlock()
             throw erro
@@ -155,6 +160,8 @@ class BackupService(
 
     companion object {
         const val TITULO = "Agenda do Salão - Backup"
+        const val COPIA_INCOMPLETA = "Esta cópia por data não ficou completa, e nada mudou no celular. " +
+            "Procure as cópias por data nesta tela e escolha a mais recente da lista."
         const val COPIA_NAO_GUARDADA = "O envio deu certo, mas a cópia separada deste dia não foi guardada."
     }
 }

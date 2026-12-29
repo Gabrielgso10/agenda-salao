@@ -37,6 +37,19 @@ class CopiasPorDataTest {
         assertEquals(listOf(manha), copiasParaDescartar(listOf(noite, manha)))
     }
 
+    @Test fun relogioQueVoltouNaoDescartaACopiaCriadaPorUltimo() {
+        val antiga = copia("2026-12-28T22:00").copy(id = "antiga", criadaEm = "2026-12-29T01:00:00.000Z")
+        val nova = copia("2026-12-28T21:00").copy(id = "nova", criadaEm = "2026-12-29T01:30:00.000Z")
+        assertEquals(listOf(antiga), copiasParaDescartar(listOf(antiga, nova)))
+    }
+
+    @Test fun empateTemSempreOMesmoResultado() {
+        val a = copia("2026-12-28T22:00").copy(id = "a")
+        val b = a.copy(id = "b")
+        assertEquals(copiasParaDescartar(listOf(a, b)), copiasParaDescartar(listOf(b, a)))
+        assertEquals(1, copiasParaDescartar(listOf(a, b)).size)
+    }
+
     @Test fun usoRaroGuardaOsUltimosDiasComEnvio() {
         val poucas = listOf("2024-01-10T10:00", "2025-03-01T10:00", "2026-12-28T10:00").map { copia(it) }
         assertTrue(copiasParaDescartar(poucas).isEmpty())

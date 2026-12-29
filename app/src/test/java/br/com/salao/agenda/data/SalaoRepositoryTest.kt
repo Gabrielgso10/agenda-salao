@@ -222,7 +222,7 @@ class SalaoRepositoryTest {
     @Test fun lembretesAcompanhamOAgendamento() = runTest {
         val cli = repo.cadastrarCliente("Ana", "")
         val a = repo.agendar(cli, "Escova", dia, "10:00", 60, 8000)
-        assertEquals("Ana", lembretes.agendados[a])
+        assertEquals("Escova", lembretes.agendados[a])
         repo.editarAgendamento(a, "Escova", dia, "11:00", 60, 8000, null)
         assertEquals("11:00", lembretes.horas[a])
         repo.cancelarAgendamento(a)
@@ -324,16 +324,38 @@ class SalaoRepositoryTest {
         falha { repo.editarCliente(cli, "Ana", "", observacoes = "a".repeat(1001)) }
     }
 
+    @Test fun falhaNumaLimpezaNaoImpedeAsOutrasNemOsLembretesNovos() = runTest {
+        val cli = repo.cadastrarCliente("Ana", "")
+        val ids = List(3) { repo.agendar(cli, "Corte", "2026-12-21", "1$it:00", 30, 1000) }
+        val dados = repo.exportar()
+        val novo = dados.agendamentos.first().copy(id = 500)
+        lembretes.falharAoCancelar = ids.first()
+        assertEquals(false, repo.importar(dados.copy(agendamentos = listOf(novo))))
+        assertEquals("só sobra o que falhou, e o novo foi marcado", setOf(ids.first(), 500L), lembretes.agendados.keys)
+        // Ainda falhando, a manutenção não finge que deu certo.
+        assertTrue(runCatching { repo.reagendarLembretesFuturos() }.isFailure)
+        lembretes.falharAoCancelar = null
+        repo.reagendarLembretesFuturos()
+        assertEquals(setOf(500L), lembretes.agendados.keys)
+    }
+
     private class LembretesFalsos : Lembretes {
         val agendados = mutableMapOf<Long, String>()
+        var falharAoCancelar: Long? = null
         val horas = mutableMapOf<Long, String>()
-        override fun agendar(agendamento: Agendamento, nomeCliente: String) {
-            agendados[agendamento.id] = nomeCliente
+        override fun agendar(agendamento: Agendamento) {
+            agendados[agendamento.id] = agendamento.servico
             horas[agendamento.id] = agendamento.hora
         }
         override fun cancelar(agendamentoId: Long) {
+            check(agendamentoId != falharAoCancelar) { "falha simulada" }
             agendados.remove(agendamentoId)
         }
-        override fun cancelarTodos() = agendados.clear()
+        override fun cancelarTodos() = cancelarExceto(emptySet())
+        override fun cancelarExceto(ativos: Set<Long>) {
+            val passos = Passos()
+            (agendados.keys - ativos).forEach { passos.tentar { cancelar(it) } }
+            passos.concluir()
+        }
     }
 }
