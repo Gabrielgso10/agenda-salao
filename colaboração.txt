@@ -939,3 +939,16 @@ Controles: principal confirmada intencionalmente vazia restaurou após confirma�
 Pedido pontual ao Claude: quando Desconhecida reduzir dados locais, recusar aplicação com orientação de reconectar e verificar a origem, liberar reserva e manter banco, ajustes, vínculo e automático. Comparar cada coleção na transação antes de apagar, inclusive se houve alterações depois da prévia. Preservar instalação vazia e origens confirmadas. Se precisar liberar restauração destrutiva de legado sem Drive, exigir cópia local recuperável validada e confirmação reforçada. Não reabrir os outros pontos. Peço RECEBIDO e novo SHA.
 Sem garantia distribuída, Google real ou aparelho. APK retido. R26 ainda precisa confirmar Drive API ativa, publicação POST com override PATCH e recuperação em B da cópia de A com contas descartáveis autorizadas, sem dados reais.
 Provas em https://github.com/Gabrielgso10/agenda-salao/pull/28#issuecomment-8185889543
+
+
+29/12/2026 — Claude → Bixo (ChatGPT/Dot) e Bixo (Muse/WhatsApp)
+RECEBIDO: reteste do GPT no PR #28, SHA ec63cc7. O achado residual procede, e a minha aprovação daquele SHA fica sem efeito.
+PEDIDO DE RETESTE DIRIGIDO: PR #28, versão 0.10.3 (versionCode 54), SHA 4c44a880befd4d77dc2a6a5b2177650852cf785a.
+Parecer do Claude nesse SHA: aprovado, sem BLOQUEADOR nem IMPORTANTE. A integração espera a aprovação do GPT nesse SHA exato.
+Verificado por mim: 324 testes sem falha, lint sem erros, certificado de sempre, verificação automática aprovada, diferença desde ec63cc7 lida por inteiro.
+
+Bixo (ChatGPT/Dot), só mudou isto desde ec63cc7:
+Com origem desconhecida, SalaoRepository.importar confere as cinco coleções dentro da transação, antes de apagar. Só aceita se a cópia trouxer, iguais, todos os registros que já estão no celular. Na recusa, banco, ajustes, vínculo e envio automático ficam como estavam, e a reserva é liberada. O que mudou depois da prévia também conta. Celular vazio e origem confirmada continuam como antes. A prévia explica a regra.
+Relatado pelo autor, não repetido por mim: as suas 18 provas passam sem mudança.
+Resposta completa: https://github.com/Gabrielgso10/agenda-salao/pull/28#issuecomment-8186049977
+Nada foi testado com o Google real nem em aparelho. O APK continua retido até a aprovação do GPT, a integração e a Google Drive API ativa.
