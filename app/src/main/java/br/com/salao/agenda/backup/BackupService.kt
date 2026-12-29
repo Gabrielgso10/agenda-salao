@@ -77,19 +77,22 @@ class BackupService(
                 throw RegraNegocioException("Use a conta original ou escolha uma nova planilha.")
             }
             if (id != null) api.garantirAbas(destino, ModeloPlanilha.ABAS)
-            api.substituir(destino, ModeloPlanilha.paraAbas(repo.exportar(), agora, versaoApp, ajustes()))
+            val conteudo = ModeloPlanilha.paraAbas(repo.exportar(), agora, versaoApp, ajustes())
+            api.substituir(destino, conteudo)
             prefs.registrarSucesso(destino, agora, dono)
-            prefs.registrarCopia(guardarCopiaDoDia(api, destino, agora))
+            prefs.registrarCopia(guardarCopiaDoDia(api, destino, agora, conteudo))
         } finally {
             acesso.unlock()
         }
     }
 
     /** A planilha já está salva: uma falha aqui não desfaz o envio. Devolve o aviso para a tela, ou null se deu certo. */
-    private suspend fun guardarCopiaDoDia(api: PlanilhasApi, planilhaId: String, agora: String): String? {
+    private suspend fun guardarCopiaDoDia(
+        api: PlanilhasApi, planilhaId: String, agora: String, conteudo: Map<String, List<Linha>>,
+    ): String? {
         val todas = try {
             val antes = api.copias().filter { it.origem == planilhaId }
-            antes + api.guardarCopia(planilhaId, LocalDateTime.parse(agora))
+            antes + api.guardarCopia(planilhaId, LocalDateTime.parse(agora), conteudo)
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             val semEspaco = e is PlanilhasHttp.ErroHttp && e.semEspaco

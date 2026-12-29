@@ -329,9 +329,9 @@ Evidência: capturas antes e depois.
 
 **R26 Cópias por data.** [SÓ OUTRO APARELHO]
 Passos: fazer dois backups no mesmo dia e um no dia seguinte; abrir a pasta "Agenda do Salão -
-Cópias por data" no Drive. Excluir um agendamento, fazer backup, tocar em **Ver cópias por data**
+Cópias por data" no Drive e abrir uma delas. Excluir um agendamento, fazer backup, tocar em **Ver cópias por data**
 e restaurar a cópia do dia anterior. Depois, fazer backup de novo.
-Esperado: uma cópia por dia; o agendamento volta; o envio seguinte vai para a planilha principal,
+Esperado: uma cópia por dia, só com as abas do app; o agendamento volta; o envio seguinte vai para a planilha principal,
 e a cópia do dia anterior não muda.
 Evidência: captura da pasta, da lista e da prévia.
 

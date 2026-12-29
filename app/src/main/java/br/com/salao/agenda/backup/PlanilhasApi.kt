@@ -27,8 +27,8 @@ interface PlanilhasApi {
     /** Consulta só este arquivo e diz se ele é uma cópia por data. Falha se o Drive não responder. */
     suspend fun origem(id: String): OrigemDaPlanilha
 
-    /** Duplica a planilha [origem] como está no Drive, na pasta de cópias do app. */
-    suspend fun guardarCopia(origem: String, quando: LocalDateTime): CopiaPorData
+    /** Guarda [conteudo], o mesmo enviado para [origem], numa planilha nova na pasta de cópias do app. */
+    suspend fun guardarCopia(origem: String, quando: LocalDateTime, conteudo: Map<String, List<Linha>>): CopiaPorData
 
     /**
      * Manda a cópia para a lixeira do Drive, de onde ainda pode ser recuperada por 30 dias.

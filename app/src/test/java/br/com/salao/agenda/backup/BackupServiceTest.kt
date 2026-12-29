@@ -43,10 +43,10 @@ class BackupServiceTest {
         var falharAoDescartar = false
         override suspend fun origem(id: String): OrigemDaPlanilha = OrigemDaPlanilha.Principal
         override suspend fun copias() = guardadas.toList()
-        override suspend fun guardarCopia(origem: String, quando: java.time.LocalDateTime): CopiaPorData {
+        override suspend fun guardarCopia(origem: String, quando: java.time.LocalDateTime, conteudo: Map<String, List<Linha>>): CopiaPorData {
             if (falharAoCopiar) throw erroDaCopia
             val copia = CopiaPorData("copia-$origem-$quando", origem, quando, nomeDaCopia(quando))
-            planilhas[copia.id] = planilhas.getValue(origem).toMutableMap()
+            planilhas[copia.id] = conteudo.toMutableMap()
             guardadas += copia
             return copia
         }

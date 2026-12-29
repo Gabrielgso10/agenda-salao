@@ -113,7 +113,7 @@ class BackupViewModelTest {
             override suspend fun contaAtual() = "dono-teste"
             override suspend fun origem(id: String): OrigemDaPlanilha = OrigemDaPlanilha.Principal
             override suspend fun copias() = emptyList<CopiaPorData>()
-            override suspend fun guardarCopia(origem: String, quando: java.time.LocalDateTime) = CopiaPorData("copia", origem, quando, nomeDaCopia(quando))
+            override suspend fun guardarCopia(origem: String, quando: java.time.LocalDateTime, conteudo: Map<String, List<Linha>>) = CopiaPorData("copia", origem, quando, nomeDaCopia(quando))
             override suspend fun descartarCopia(copia: CopiaPorData) = Unit
             override suspend fun proprietario(id: String) = "dono-teste"
             override suspend fun criar(titulo: String, abas: List<String>) = "nova"
@@ -218,7 +218,7 @@ class BackupViewModelTest {
             override suspend fun contaAtual() = "dono-teste"
             override suspend fun origem(id: String): OrigemDaPlanilha = OrigemDaPlanilha.Principal
             override suspend fun copias() = emptyList<CopiaPorData>()
-            override suspend fun guardarCopia(origem: String, quando: java.time.LocalDateTime) = CopiaPorData("copia", origem, quando, nomeDaCopia(quando))
+            override suspend fun guardarCopia(origem: String, quando: java.time.LocalDateTime, conteudo: Map<String, List<Linha>>) = CopiaPorData("copia", origem, quando, nomeDaCopia(quando))
             override suspend fun descartarCopia(copia: CopiaPorData) = Unit
             override suspend fun proprietario(id: String) = "A"
             override suspend fun criar(titulo: String, abas: List<String>) = error("criação indevida")

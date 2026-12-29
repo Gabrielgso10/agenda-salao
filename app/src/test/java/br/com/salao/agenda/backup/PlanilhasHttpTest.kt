@@ -74,15 +74,21 @@ class PlanilhasHttpTest {
     private fun corpo() = JSONObject(servidor.takeRequest().body.readUtf8())
 
     private val inicio = 1_800_000_000_000L
-    private fun envio(limite: Int = 10, instalacao: String = "meu", agora: Long = inicio) =
-        PlanilhasHttp(servidor.url("/v4/spreadsheets").toString().trimEnd('/'), limite, instalacao, { agora }) { "t" }
+    private fun envio(limite: Int = 10, instalacao: String = "meu") =
+        PlanilhasHttp(servidor.url("/v4/spreadsheets").toString().trimEnd('/'), limite, instalacao) { "t" }
+
+    /** O formato completo da marca, presa à aba [id]. */
+    private fun marca(dono: String, id: Int, hora: Long = 5, operacao: String = "0000aaaa") = "$dono|$operacao|$hora|$id"
 
     private fun aba(titulo: String, id: Int, marca: String? = null) = """{"properties":{"title":"$titulo","sheetId":$id,"gridProperties":{"rowCount":100,"columnCount":26}}""" +
-        (marca?.let { ""","developerMetadata":[{"metadataKey":"agendaSalao.envio","metadataValue":"$it"}]""" } ?: "") + "}"
+        (marca?.let { ""","developerMetadata":[{"metadataKey":"agendaSalao.envio","metadataValue":"$it","visibility":"PROJECT","location":{"locationType":"SHEET","sheetId":$id}}]""" } ?: "") + "}"
 
     private fun abas(vararg extras: String) {
-        servidor.enqueue(MockResponse().setBody("""{"sheets":[${(listOf(aba("Info", 0), aba("Clientes", 7)) + extras).joinToString(",")}]}"""))
+        servidor.enqueue(MockResponse().setBody("""{"sheets":[${(listOf(aba("Info", 0), aba("Clientes", 7)) + extras).joinToString(",")}]}""").setHeader("Date", hora(inicio)))
     }
+
+    private fun hora(ms: Long) = java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME
+        .format(java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneOffset.UTC))
 
     private fun JSONObject.pedidos() = getJSONArray("requests").let { lista -> (0 until lista.length()).map(lista::getJSONObject) }
     private fun List<JSONObject>.apagadas() = mapNotNull { it.optJSONObject("deleteSheet")?.getInt("sheetId") }
@@ -91,7 +97,7 @@ class PlanilhasHttpTest {
 
     /** Limite pequeno: cada linha vira uma parte. */
     @Test fun envioGrandeVaiEmPartesESoNoFimTrocaAsAbas() = runTest {
-        abas(aba("Enviando Info (velho)", 9, "meu|velho|5"))
+        abas(aba("Enviando Info (0000aaaa)", 9, marca("meu", 9)))
         repeat(5) { servidor.enqueue(MockResponse().setBody("{}")) }
         envio().substituir("abc", conteudo)
         assertEquals(6, servidor.requestCount)
@@ -103,7 +109,9 @@ class PlanilhasHttpTest {
         val marcas = preparo.mapNotNull { it.optJSONObject("createDeveloperMetadata")?.getJSONObject("developerMetadata") }
         assertEquals(listOf(info, clientes), marcas.map { it.getJSONObject("location").getInt("sheetId") })
         assertTrue(marcas.all { it.getString("visibility") == "PROJECT" })
-        val operacao = marcas.map { it.getString("metadataValue") }.distinct().single().split("|")
+        val campos = marcas.map { it.getString("metadataValue").split("|") }
+        assertEquals(listOf("$info", "$clientes"), campos.map { it[3] })
+        val operacao = campos.map { it.take(3) }.distinct().single()
         assertEquals("meu" to "$inicio", operacao[0] to operacao[2])
         assertEquals(listOf("Enviando Info (${operacao[1]})", "Enviando Clientes (${operacao[1]})"), novas.map { it.getString("title") })
         assertEquals(2, novas[1].getJSONObject("gridProperties").getInt("rowCount"))
@@ -127,9 +135,10 @@ class PlanilhasHttpTest {
         val enviados = List(3) { corpo().pedidos() }
         assertTrue(enviados.all { it.apagadas().isEmpty() && it.none { p -> p.has("updateSheetProperties") } })
         // O que ficou na planilha, exatamente como o envio interrompido criou.
-        val marca = enviados[0].firstNotNullOf { it.optJSONObject("createDeveloperMetadata") }.getJSONObject("developerMetadata").getString("metadataValue")
+        val marcas = enviados[0].mapNotNull { it.optJSONObject("createDeveloperMetadata") }
+            .map { it.getJSONObject("developerMetadata").getString("metadataValue") }
         val criadas = enviados[0].mapNotNull { it.optJSONObject("addSheet")?.getJSONObject("properties") }
-        abas(*criadas.map { aba(it.getString("title"), it.getInt("sheetId"), marca) }.toTypedArray())
+        abas(*criadas.mapIndexed { i, it -> aba(it.getString("title"), it.getInt("sheetId"), marcas[i]) }.toTypedArray())
         servidor.enqueue(MockResponse().setBody("{}"))
         envio(limite = 100_000).substituir("abc", conteudo)
         servidor.takeRequest()
@@ -142,9 +151,15 @@ class PlanilhasHttpTest {
         for (limite in listOf(10, 100_000)) {
             abas(
                 aba("Enviando Info", 91), // da pessoa, ou de uma versão que não marcava
-                aba("Minhas anotações", 92, "meu|velho|5"), // provisória que a pessoa renomeou
-                aba("Enviando Clientes (velho)", 93), // nome igual, sem marca
-                aba("Enviando Info (velho)", 94, "invalida"),
+                aba("Minhas anotações", 92, marca("meu", 92)), // provisória que a pessoa renomeou
+                aba("Enviando Clientes (0000aaaa)", 93), // nome igual, sem marca
+                aba("Enviando Info (0000aaaa)", 94, "invalida"),
+                aba("Enviando Info (0000aaab)", 95, "meu|0000aaab|erro|95"),
+                aba("Enviando Info (0000aaac)", 96, "meu|0000aaac|5"), // sem o número da aba
+                aba("Enviando Info (0000aaad)", 97, marca("meu", 98, operacao = "0000aaad")), // número de outra aba
+                aba("Enviando Info (0000aaae)", 99, marca("meu", 99, operacao = "0000aaae")).replace("PROJECT", "DOCUMENT"),
+                aba("Enviando Info (0000aaaf)", 100, marca("meu", 100, operacao = "0000aaaf")).replace("\"SHEET\",\"sheetId\":100", "\"SPREADSHEET\""),
+                aba("Enviando Info (0000aab0)", 101, marca("meu", 101, operacao = "0000aab0")).replace(Regex("Metadata\":\\[(.*)]"), "Metadata\":[$1,$1]"), // duas marcas
             )
             repeat(5) { servidor.enqueue(MockResponse().setBody("{}")) }
             val antes = servidor.requestCount
@@ -158,7 +173,7 @@ class PlanilhasHttpTest {
     }
 
     @Test fun abaOficialQueJaFoiProvisoriaNaoEApagada() = runTest {
-        servidor.enqueue(MockResponse().setBody("""{"sheets":[${aba("Info", 0, "outro|velho|$inicio")},${aba("Clientes", 7, "meu|velho|5")}]}"""))
+        servidor.enqueue(MockResponse().setBody("""{"sheets":[${aba("Info", 0, marca("outro", 0, inicio))},${aba("Clientes", 7, marca("meu", 7))}]}"""))
         servidor.enqueue(MockResponse().setBody("{}"))
         envio(100_000).substituir("abc", conteudo)
         servidor.takeRequest()
@@ -166,16 +181,21 @@ class PlanilhasHttpTest {
     }
 
     @Test fun envioDeOutroCelularEmAndamentoParaAntesDeGravar() = runTest {
-        for (limite in listOf(10, 100_000)) {
-            abas(aba("Enviando Info (op)", 9, "outro|op|${inicio - 60_000}"))
+        // Recente, com a hora no futuro e sem hora conhecida: nada prova que o outro envio parou.
+        for (comeco in listOf(inicio - 60_000, inicio + 7_200_000, 0)) for (limite in listOf(10, 100_000)) {
+            abas(aba("Enviando Info (0000aaaa)", 9, marca("outro", 9, comeco)))
             val antes = servidor.requestCount
             val erro = runCatching { envio(limite).substituir("abc", conteudo) }.exceptionOrNull()
             assertTrue("$erro", erro is br.com.salao.agenda.domain.RegraNegocioException && "Outro celular" in erro.message!!)
             assertEquals("só a consulta", antes + 1, servidor.requestCount)
             servidor.takeRequest()
         }
-        // Duas horas depois, é resto de um envio que morreu.
-        abas(aba("Enviando Info (op)", 9, "outro|op|${inicio - 7_200_000}"))
+        // Sem a hora do Google na resposta, o relógio deste celular não serve de prova.
+        servidor.enqueue(MockResponse().setBody("""{"sheets":[${aba("Info", 0)},${aba("Clientes", 7)},${aba("Enviando Info (0000aaaa)", 9, marca("outro", 9, 5))}]}"""))
+        assertTrue(runCatching { envio().substituir("abc", conteudo) }.isFailure)
+        servidor.takeRequest()
+        // Duas horas depois, pela hora do Google, é resto de um envio que morreu.
+        abas(aba("Enviando Info (0000aaaa)", 9, marca("outro", 9, inicio - 7_200_000)))
         servidor.enqueue(MockResponse().setBody("{}"))
         envio(100_000).substituir("abc", conteudo)
         servidor.takeRequest()
@@ -233,33 +253,114 @@ class PlanilhasHttpTest {
         assertEquals("p2", servidor.takeRequest().requestUrl!!.queryParameter("pageToken"))
     }
 
-    @Test fun guardaCopiaNaPastaCriadaUmaVezEDescartaParaALixeira() = runTest {
+    /** Drive e Sheets de mentira para as cópias: guarda marcas, nomes e o que foi gravado em cada arquivo. */
+    private inner class DriveFalso(var falharEm: (okhttp3.mockwebserver.RecordedRequest) -> Boolean = { false }) : okhttp3.mockwebserver.Dispatcher() {
+        val arquivos = linkedMapOf<String, JSONObject>()
+        val folhas = mutableMapOf<String, MutableMap<Int, String>>()
+        val dados = mutableMapOf<String, String>()
+        val feitos = mutableListOf<String>()
+
+        @Synchronized override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+            val url = request.requestUrl!!
+            val caminho = url.encodedPath.removePrefix("/v4/spreadsheets")
+            val metodo = request.getHeader("X-HTTP-Method-Override") ?: request.method!!
+            feitos += "$metodo $caminho"
+            if (falharEm(request)) return MockResponse().setResponseCode(503)
+            val texto = request.body.readUtf8()
+            val corpo = if (texto.isEmpty()) JSONObject() else JSONObject(texto)
+            val id = caminho.removePrefix("/files").trim('/').removeSuffix(":batchUpdate")
+            val resposta = when {
+                metodo == "GET" && caminho == "/files" -> {
+                    val tipo = Regex("value='([^']+)'").find(url.queryParameter("q")!!)!!.groupValues[1]
+                    val achados = arquivos.values.filter { it.getJSONObject("appProperties").optString("agendaSalao") == tipo && !it.optBoolean("trashed") }
+                    JSONObject().put("files", org.json.JSONArray(achados))
+                }
+                metodo == "POST" && caminho == "/files" -> {
+                    val novo = "arq${arquivos.size}"
+                    arquivos[novo] = corpo.put("id", novo).put("createdTime", "2026-12-28T22:10:06Z")
+                    folhas[novo] = mutableMapOf(0 to "Página1")
+                    corpo
+                }
+                metodo == "PATCH" -> arquivos.getValue(id).also { a ->
+                    corpo.optJSONObject("appProperties")?.let { p -> p.keys().forEach { a.getJSONObject("appProperties").put(it, p.get(it)) } }
+                    if (corpo.optBoolean("trashed")) a.put("trashed", true)
+                }
+                metodo == "GET" && caminho.startsWith("/files/") -> arquivos.getValue(id)
+                metodo == "GET" -> JSONObject("""{"sheets":[${folhas.getValue(id).map { aba(it.value, it.key) }.joinToString(",")}]}""")
+                else -> JSONObject().also {
+                    val abas = folhas.getValue(id)
+                    for (p in corpo.pedidos()) {
+                        p.optJSONObject("addSheet")?.getJSONObject("properties")?.let { abas[it.optInt("sheetId", abas.size + 100)] = it.getString("title") }
+                        p.optJSONObject("updateSheetProperties")?.getJSONObject("properties")?.let { abas[it.getInt("sheetId")] = it.getString("title") }
+                        p.optJSONObject("deleteSheet")?.let { abas.remove(it.getInt("sheetId")) }
+                        if (p.has("updateCells")) dados[id] = (dados[id] ?: "") + p
+                    }
+                }
+            }
+            return MockResponse().setBody(resposta.toString()).setHeader("Date", hora(inicio))
+        }
+    }
+
+    private fun DriveFalso.marcas(id: String) = arquivos.getValue(id).getJSONObject("appProperties")
+
+    @Test fun copiaNasceSoComOsDadosEnviadosESoDepoisEPublicada() = runTest {
         val quando = java.time.LocalDateTime.parse("2026-12-28T22:10:05")
-        servidor.enqueue(MockResponse().setBody("{}"))
-        servidor.enqueue(MockResponse().setBody("""{"id":"pasta"}"""))
-        servidor.enqueue(MockResponse().setBody("""{"id":"copia"}"""))
-        assertEquals("copia", api.guardarCopia("abc", quando).id)
-        servidor.takeRequest()
-        assertEquals("application/vnd.google-apps.folder", corpo().getString("mimeType"))
-        val copiar = servidor.takeRequest()
-        assertTrue(copiar.requestUrl!!.encodedPath.endsWith("/files/abc/copy"))
-        val dados = JSONObject(copiar.body.readUtf8())
-        assertEquals("pasta", dados.getJSONArray("parents").getString(0))
-        assertEquals("Agenda do Salão - Cópia de 2026-12-28", dados.getString("name"))
-        assertEquals("2026-12-28T22:10:05", dados.getJSONObject("appProperties").getString("quando"))
+        for (limite in listOf(10, 100_000)) {
+            val drive = DriveFalso()
+            servidor.dispatcher = drive
+            // A planilha principal tem uma aba da pessoa e o resto de outro celular: nada disso é lido.
+            drive.folhas["abc"] = mutableMapOf(0 to "Info", 7 to "Clientes", 91 to "Particular", 92 to "Enviando Info (0000aaaa)")
+            val copia = envio(limite).guardarCopia("abc", quando, conteudo)
+            assertEquals("Agenda do Salão - Cópia de 2026-12-28", copia.nome)
+            assertEquals("2026-12-28T22:10:06Z", copia.criadaEm)
+            assertTrue("${drive.feitos}", drive.feitos.none { "abc" in it })
+            assertEquals(setOf("Info", "Clientes"), drive.folhas.getValue(copia.id).values.toSet())
+            assertTrue("=x" in drive.dados.getValue(copia.id))
+            val arquivo = drive.arquivos.getValue(copia.id)
+            assertEquals("application/vnd.google-apps.spreadsheet", arquivo.getString("mimeType"))
+            assertEquals("arq0", arquivo.getJSONArray("parents").getString(0))
+            assertEquals("a publicação é o último pedido", "PATCH /files/${copia.id}", drive.feitos.last())
+            assertEquals(listOf(copia), envio().copias())
+            // A pasta é criada uma vez só.
+            envio(limite).guardarCopia("abc", quando.plusDays(1), conteudo)
+            assertEquals(3, drive.arquivos.size)
+        }
+    }
 
-        servidor.enqueue(MockResponse().setBody("""{"files":[{"id":"pasta"}]}"""))
-        servidor.enqueue(MockResponse().setBody("""{"id":"copia2"}"""))
-        api.guardarCopia("abc", quando)
-        assertEquals(5, servidor.requestCount)
-        repeat(2) { servidor.takeRequest() }
+    @Test fun copiaIncompletaNaoApareceESoOProprioCelularLimpa() = runTest {
+        val quando = java.time.LocalDateTime.parse("2026-12-28T22:10:05")
+        val drive = DriveFalso()
+        servidor.dispatcher = drive
+        for (falha in listOf<(okhttp3.mockwebserver.RecordedRequest) -> Boolean>(
+            { it.path!!.endsWith(":batchUpdate") }, { it.getHeader("X-HTTP-Method-Override") != null },
+        )) {
+            drive.falharEm = falha
+            assertTrue(runCatching { envio(100_000).guardarCopia("abc", quando, conteudo) }.exceptionOrNull() is PlanilhasHttp.ErroHttp)
+            assertTrue(envio().copias().isEmpty())
+        }
+        val restos = drive.arquivos.keys.filter { drive.marcas(it).getString("agendaSalao") == "copia-incompleta" }
+        assertEquals(2, restos.size)
+        drive.falharEm = { false }
+        assertEquals("não vira origem nem destino", OrigemDaPlanilha.Desconhecida, envio().origem(restos[0]))
 
+        envio(100_000, "outro").guardarCopia("abc", quando, conteudo)
+        envio(100_000).guardarCopia("outra-planilha", quando, conteudo)
+        assertTrue("resto de outro celular ou de outra planilha fica", restos.none { drive.arquivos.getValue(it).optBoolean("trashed") })
+
+        drive.arquivos.getValue(restos[0]).put("name", "Quero guardar")
+        envio(100_000).guardarCopia("abc", quando, conteudo)
+        assertEquals(listOf(false, true), restos.map { drive.arquivos.getValue(it).optBoolean("trashed") })
+        assertEquals(3, envio().copias().size)
+    }
+
+    @Test fun descartaCopiaParaALixeira() = runTest {
+        val quando = java.time.LocalDateTime.parse("2026-12-28T22:10:05")
         val guardada = CopiaPorData("copia", "abc", quando, "Agenda do Salão - Cópia de 2026-12-28")
         fun noDrive(nome: String) = MockResponse().setBody(
             """{"name":"$nome","trashed":false,"appProperties":{"agendaSalao":"copia","origem":"abc"}}""")
         servidor.enqueue(noDrive("Antes de mexer nos preços"))
         api.descartarCopia(guardada)
-        assertEquals("renomeada depois da listagem: só consulta", 6, servidor.requestCount)
+        assertEquals("renomeada depois da listagem: só consulta", 1, servidor.requestCount)
         servidor.takeRequest()
 
         servidor.enqueue(noDrive(guardada.nome))
