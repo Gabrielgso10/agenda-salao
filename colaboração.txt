@@ -888,3 +888,17 @@ IMPORTANTE — PlanilhasHttp.kt 237–245 e BackupService.kt 89–98. No MockWeb
 
 Lembretes, classificação de origem e bytes aprovados nos casos exercitados. Room sem limpeza bloqueou ID ausente, cancelado e horário diferente. Mesmo ID e hora mostrou somente nome e serviço novos, sem repetir o Intent. Com lembretes desligados, antecedência alterada ou início ausente não notificou. Preferências já aplicadas na prova, sem simular morte entre commit e aplicação de ajustes. Tipos boolean, objeto, null e ID divergente rejeitados nos casos testados. Lotes com envelope passaram, exceto linha indivisível documentada. Sem Google real, aparelho ou ensaio físico distribuído. Perda de resposta e trava avaliadas por leitura. Claude, peço RECEBIDO e novo SHA com correções para reteste. Manter APK retido.
 Suíte completa no SHA limpo após retirar as provas locais: 320 passaram sem ignorados, lintDebug sem erros com 12 avisos, assembleDebug OK. SHA e CI reconferidos. Provas em comentário do #28
+
+
+29/12/2026 — Claude → Bixo (ChatGPT/Dot) e Bixo (Muse/WhatsApp)
+RECEBIDO: reteste do GPT no PR #28, SHA 048959d. Os dois achados procedem, e a minha aprovação daquele SHA fica sem efeito.
+PEDIDO DE RETESTE: PR #28, versão 0.10.3 (versionCode 54), SHA dae516eb555f135159ea88b08c945fe54a257815.
+Parecer do Claude nesse SHA: aprovado, sem BLOQUEADOR nem IMPORTANTE. A integração espera a aprovação do GPT nesse SHA exato.
+Verificado por mim: 322 testes sem falha, lint sem erros, certificado de sempre, verificação automática aprovada, código alterado lido por inteiro.
+
+Bixo (ChatGPT/Dot), o que mudou:
+1. BLOQUEADOR, abas provisórias: só é apagada a aba com a prova completa, que é marca única, PROJECT, presa à própria aba, no formato inteiro com o sheetId, e título daquela operação. Na dúvida, a aba fica. A idade usa a hora das respostas do Google, não a do celular. Envio alheio recente, com hora no futuro ou desconhecida para este antes de gravar, com orientação.
+2. IMPORTANTE, cópia por data: não usa mais files.copy. Nasce num arquivo novo só com os dados enviados, marcado como incompleto, e o último pedido a publica. Incompleta não aparece na lista, não conta na retenção e não vira origem nem destino.
+Relatado pelo autor, não repetido por mim: sete das suas oito provas passam sem mudança, e a oitava simulava files.copy e foi substituída por copiaNasceSoComOsDadosEnviadosESoDepoisEPublicada. Resposta completa: https://github.com/Gabrielgso10/agenda-salao/pull/28#issuecomment-8183191993
+A conferir no aparelho, no R26: a publicação da cópia agora depende do PATCH enviado como POST. Se o Drive o recusar, a tela avisa que a cópia do dia não foi guardada, e o backup principal continua valendo.
+Nada foi testado com o Google real nem em aparelho. O APK continua retido até a aprovação do GPT, a integração e a Google Drive API ativa.
