@@ -316,11 +316,11 @@ class SalaoAppTest {
         compose.onNodeWithText("Está tudo funcionando?").performScrollTo()
         compose.onRoot().performTouchInput { swipeUp(startY = height * 0.6f, endY = height * 0.3f, durationMillis = 500) }
         compose.onNodeWithText("Está tudo funcionando?").performClick()
-        esperar("Este celular ainda não enviou nenhuma cópia.")
+        esperar("Não há registro de envio neste celular.")
         compose.onNodeWithText("Abrir backup").performScrollTo().performClick()
         esperar("Restaurar backup existente")
         compose.onNodeWithContentDescription("Voltar").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Este celular ainda não enviou nenhuma cópia.").assertDoesNotExist()
+        compose.onNodeWithText("Não há registro de envio neste celular.").assertDoesNotExist()
     }
 }

@@ -31,6 +31,7 @@ class BackupViewModel internal constructor(
     private val autorizar: suspend () -> ContaGoogle.Resultado,
     private val criarApi: (String) -> PlanilhasApi,
     private val descartarToken: suspend (String) -> Unit,
+    private val tokenConsentido: (Intent?) -> String = { ContaGoogle.tokenDoConsentimento(application, it) },
 ) : AndroidViewModel(application) {
     constructor(application: Application) : this(
         application,
@@ -65,12 +66,24 @@ class BackupViewModel internal constructor(
     val consentimento: Flow<PendingIntent> = _consentimento.receiveAsFlow()
 
     private sealed interface Acao {
-        data object Backup : Acao
+        data class Backup(val estado: EstadoBackup, val nova: Boolean, val retomar: Boolean) : Acao
         data class Restaurar(val id: String?) : Acao
     }
     private var pendente: Acao? = null
 
-    fun fazerBackup() = iniciar(Acao.Backup)
+    fun fazerBackup() {
+        val atual = estado.value
+        if (atual.planilhaId != null || atual.pendente != null || atual.anterior == null) {
+            iniciar(Acao.Backup(atual, nova = atual.planilhaId == null && atual.pendente == null, retomar = false))
+        }
+    }
+
+    fun reconectar(escolha: EstadoBackup, nova: Boolean) {
+        if (escolha === estado.value && (escolha.anterior != null || (nova && escolha.pendente != null)) && escolha.planilhaId == null) {
+            iniciar(Acao.Backup(escolha, nova, !nova))
+        }
+    }
+
     fun restaurar() = iniciar(Acao.Restaurar(estado.value.planilhaId))
     fun restaurar(id: String) = iniciar(Acao.Restaurar(id))
 
@@ -96,6 +109,7 @@ class BackupViewModel internal constructor(
 
     fun aoConsentir(dados: Intent?, ok: Boolean) {
         val acao = pendente
+        if (acao == null && _ocupado.value) return
         pendente = null
         viewModelScope.launch {
             try {
@@ -105,8 +119,9 @@ class BackupViewModel internal constructor(
                     // O app foi recriado enquanto a tela do Google estava aberta: o pedido original se perdeu.
                     ok && acao == null -> _mensagens.send("A tela do Google foi concluída. Toque de novo no botão para continuar.")
                     else -> {
-                        val token = ContaGoogle.tokenDoConsentimento(app, dados)
-                        if (acao != null) executar(acao, token)
+                        val token = tokenConsentido(dados)
+                        if (ok && acao != null) executar(acao, token)
+                        else _mensagens.send(CONEXAO_NAO_CONCLUIDA)
                     }
                 }
             } catch (e: Exception) {
@@ -132,10 +147,9 @@ class BackupViewModel internal constructor(
     private suspend fun executar(acao: Acao, api: PlanilhasApi) {
         val agora = LocalDateTime.now().withNano(0).toString()
         when (acao) {
-            Acao.Backup -> {
+            is Acao.Backup -> {
                 val primeira = estado.value.ultimoBackup == null
-                val id = app.backupService.enviar(api, estado.value.planilhaId, agora, aoCriar = prefs::registrarPlanilhaCriada)
-                prefs.registrarSucesso(id, agora)
+                app.backupService.enviarVinculado(api, prefs, acao.estado, agora, acao.retomar, acao.nova)
                 _mensagens.send("Backup salvo na planilha.")
                 _sugerirAutomatico.value = primeira && !estado.value.automatico
             }
@@ -180,14 +194,27 @@ class BackupViewModel internal constructor(
     }
 
     fun definirAutomatico(ligado: Boolean) {
-        prefs.definirAutomatico(ligado)
-        BackupWorker.configurar(app, ligado)
+        if (estado.value.planilhaId == null || estado.value.pendente != null || _ocupado.value) return
+        alterarVinculo {
+            prefs.definirAutomatico(ligado)
+            BackupWorker.configurar(app, ligado)
+        }
     }
 
     fun desconectar() {
-        BackupWorker.configurar(app, false)
-        prefs.desconectar()
-        viewModelScope.launch { _mensagens.send("Planilha desconectada. Os dados no celular não mudaram.") }
+        if (_ocupado.value) return
+        alterarVinculo {
+            prefs.desconectar()
+            _sugerirAutomatico.value = false
+            BackupWorker.configurar(app, false)
+            _mensagens.trySend("Planilha desconectada. Os dados no celular não mudaram.")
+        }
+    }
+
+    private fun alterarVinculo(acao: () -> Unit) {
+        if (!app.backupService.alterarVinculo(acao)) {
+            _mensagens.trySend("Há um backup em andamento. Aguarde e tente novamente.")
+        }
     }
 
     private companion object {

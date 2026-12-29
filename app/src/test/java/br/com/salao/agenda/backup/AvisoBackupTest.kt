@@ -41,7 +41,7 @@ class AvisoBackupTest {
         val dia = LocalDateTime.parse("2026-12-10T10:00")
         assertNull(avisoDeBackup(null, null, dia))
         assertNull(avisoDeBackup(null, "2026-12-08", dia))
-        assertEquals("Este celular ainda não enviou nenhuma cópia da agenda.", avisoDeBackup(null, "2026-12-01", dia))
+        assertEquals("Não há registro de envio da agenda neste celular.", avisoDeBackup(null, "2026-12-01", dia))
     }
 
     @Test fun notificaUmaVezACadaTresDiasEParaQuandoHaCopia() = runBlocking {

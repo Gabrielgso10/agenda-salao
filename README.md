@@ -30,7 +30,7 @@ App Android para a dona do salão controlar agenda, clientes e recebimentos. Fun
 
 ## Configuração do Google (uma vez)
 O login usa um cliente OAuth do tipo **Android** no Google Cloud, ligado ao pacote `br.com.salao.agenda` e ao SHA-1 da chave de assinatura do release. Nenhum segredo fica no app. Passos:
-1. Criar um projeto em console.cloud.google.com e ativar a **Google Sheets API**.
+1. Criar um projeto em console.cloud.google.com e ativar a **Google Sheets API** e a **Google Drive API**.
 2. Em *Google Auth Platform*: preencher o Branding (nome do app, e-mail de suporte), público **Externo**, e publicar o app (o escopo `drive.file` não exige verificação).
 3. Em *Clients*: criar um cliente **Android** com o pacote acima e o SHA-1 do release.
 
@@ -79,5 +79,7 @@ Cole o link copiado no Google Drive ou o ID da planilha criada pelo app. Confirm
 dos dados locais e autorize a mesma conta Google que criou a planilha. O link não concede acesso.
 A conexão é salva após a importação. A restauração não envia dados nem liga o backup diário.
 Para trocar a planilha conectada, desconecte a atual primeiro.
+Ao reconectar, escolha **Retomar planilha anterior** para substituir a cópia pelos dados do celular ou **Criar nova planilha** para manter a anterior intacta. O envio diário fica desligado até você ativá-lo. O app verifica a propriedade no Drive antes de escrever, inclusive nos vínculos antigos. Acesso de edição por compartilhamento não basta. É necessário habilitar a API do Drive também em projetos existentes, mantendo o escopo drive.file.
+Antes de criar, o app consulta o identificador da conta no Drive. Se o primeiro envio falhar depois da criação, use **Tentar envio pendente** para reutilizar o arquivo. Para voltar à cópia anterior, desconecte o arquivo pendente. Se a criação ficar sem confirmação, confira o Drive antes de tentar criar novamente.
 
 Consulte o [checklist de instalação, validação e recuperação](docs/entrega-android.md).

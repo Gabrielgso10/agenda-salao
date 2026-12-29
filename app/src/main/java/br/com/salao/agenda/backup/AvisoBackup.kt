@@ -33,7 +33,7 @@ fun avisoDeBackup(ultimoBackup: String?, primeiroCadastro: String?, agora: Local
     }
     val inicio = runCatching { LocalDate.parse(primeiroCadastro).atStartOfDay() }.getOrNull()
     if (inicio != null && !agora.isAfter(inicio.plusDays(DIAS_SEM_COPIA))) return null
-    return "Este celular ainda não enviou nenhuma cópia da agenda."
+    return "Não há registro de envio da agenda neste celular."
 }
 
 /** Notificação de backup parado. Silenciosa, porque a conferência diária pode rodar de madrugada. */
@@ -51,7 +51,7 @@ object AvisoBackup {
     /** Avisa de novo no máximo a cada 3 dias, para não virar uma notificação que se aprende a ignorar. */
     internal suspend fun conferir(context: Context, agora: LocalDateTime = LocalDateTime.now()) {
         val app = context.applicationContext as SalaoApplication
-        val texto = avisoDeBackup(app.preferenciasBackup.estado.value.ultimoBackup, app.repository.cadastroMaisAntigo(), agora)
+        val texto = avisoDeBackup(app.preferenciasBackup.estado.value.ultimoEnvio, app.repository.cadastroMaisAntigo(), agora)
             ?: return retirar(context)
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED

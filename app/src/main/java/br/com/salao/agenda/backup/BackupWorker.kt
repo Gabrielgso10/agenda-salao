@@ -30,19 +30,16 @@ class BackupWorker internal constructor(
     override suspend fun doWork(): Result {
         val app = applicationContext as SalaoApplication
         val prefs = app.preferenciasBackup
-        if (!prefs.estado.value.automatico) return Result.success()
+        val inicial = prefs.estado.value
+        if (!inicial.automatico || inicial.planilhaId == null || inicial.pendente != null) return Result.success()
         val token = try {
             obterToken()
         } catch (e: Exception) {
-            return registrar(prefs, traduzirFalha(e))
-        } ?: return registrar(prefs, reconectar)
+            return registrar(prefs, inicial, traduzirFalha(e))
+        } ?: return registrar(prefs, inicial, reconectar)
 
         return try {
-            val id = app.backupService.enviar(
-                criarApi(token), prefs.estado.value.planilhaId, LocalDateTime.now().withNano(0).toString(),
-                aoCriar = prefs::registrarPlanilhaCriada,
-            )
-            prefs.registrarSucesso(id, LocalDateTime.now().withNano(0).toString())
+            app.backupService.enviarVinculado(criarApi(token), prefs, inicial, LocalDateTime.now().withNano(0).toString())
             AvisoBackup.retirar(applicationContext)
             Result.success()
         } catch (e: Exception) {
@@ -51,13 +48,13 @@ class BackupWorker internal constructor(
             val tokenRecusado = e is PlanilhasHttp.ErroHttp && e.codigo == 401
             if (tokenRecusado) descartarToken(token)
             val falha = traduzirFalha(e)
-            registrar(prefs, falha, repetir = tokenRecusado || falha.transitoria)
+            registrar(prefs, inicial, falha, repetir = tokenRecusado || falha.transitoria)
         }
     }
 
     // Em trabalho periódico, success encerra esta rodada. O erro fica visível até o próximo sucesso.
-    private fun registrar(prefs: PreferenciasBackup, falha: FalhaBackup, repetir: Boolean = falha.transitoria): Result {
-        prefs.registrarErro(falha.mensagem)
+    private fun registrar(prefs: PreferenciasBackup, inicial: EstadoBackup, falha: FalhaBackup, repetir: Boolean = falha.transitoria): Result {
+        if (!prefs.registrarErroSeAtual(inicial, falha.mensagem)) return Result.success()
         return if (repetir && runAttemptCount < 3) Result.retry() else Result.success()
     }
 

@@ -20,7 +20,9 @@ A permissão pode ser retirada nas configurações do Android. Quem já foi impo
 A foto vem dos contatos do celular ou da imagem que você escolher na galeria; o app só recebe a imagem escolhida. As cópias ficam apenas neste celular, na área privada do app, e não vão para a planilha de backup.
 
 ## Acesso à conta Google
-O backup é opcional. Se você conectar sua conta, o app pede apenas a permissão `drive.file`, que dá acesso somente aos arquivos criados pelo app ou que você abrir com ele. Ela é usada para criar, atualizar e restaurar a planilha de backup no seu Google Drive, inclusive de forma automática depois de conectada.
+O backup é opcional. Se você conectar sua conta, o app pede apenas a permissão `drive.file`, que dá acesso somente aos arquivos criados pelo app ou que você abrir com ele. Ela é usada para verificar a propriedade, criar, atualizar e restaurar a planilha de backup no seu Google Drive, inclusive de forma automática depois de conectada.
+Antes de criar uma planilha, o app consulta somente o identificador técnico da conta no Drive. Se o envio ficar pendente, guarda no celular a referência do novo arquivo e o identificador do seu proprietário separadamente da cópia anterior.
+Antes de escrever, o app consulta no Drive se a conta autorizada é proprietária do arquivo. Ao desconectar, o envio automático é desligado. O celular mantém a referência da planilha anterior, o identificador técnico do proprietário quando disponível e a data do último envio para permitir a retomada. Desconectar não apaga o arquivo no Drive.
 
 ## Compartilhamento
 O desenvolvedor não recebe esses dados e não há servidor próprio, anúncios ou venda de dados. O backup vai do seu celular direto para o Google. Ao tocar para enviar uma mensagem pelo WhatsApp, o número e o texto são entregues ao WhatsApp.
