@@ -224,7 +224,7 @@ o estado registrado na preparação, cancelar uma vez e confirmar que nada mudou
 e confirmar em **Restaurar esta cópia? → Restaurar**.
 Esperado: a prévia mostra o que entra antes de substituir; clientes, serviços,
 agendamentos, pagamentos e parcelas voltam com os mesmos valores, saldos, estados e
-vínculos do registro (não só contagens iguais). **Fotos e preferências não voltam**
+vínculos do registro (não só contagens iguais). **Fotos não voltam**
 numa instalação limpa (não vão para a planilha) e a prévia precisa dizer isso antes de
 confirmar; se não disser, é falha de texto registrada, não surpresa aceita.
 Evidência: estado antes/depois comparado item a item, prévia exibida, o que faltou,
@@ -237,8 +237,8 @@ confirmar em **Restaurar esta cópia? → Restaurar**.
 Esperado: a prévia da 0.9.0 mostra o que entra (contagens e o que não volta) e é a mesma
 cópia aplicada ao confirmar, sem reler a planilha no meio; cancelar não muda nada;
 confirmar substitui tudo de uma vez (tudo ou nada), sem mistura dos dois conjuntos, com
-valores, parcelas, saldos e vínculos iguais aos do backup. Ajustes locais deste aparelho
-permanecem neste aparelho (não são importados); fotos só são conservadas quando há
+valores, parcelas, saldos e vínculos iguais aos do backup. As configurações deste
+aparelho só mudam se **Trazer as configurações** estiver ligado na prévia; fotos só são conservadas quando há
 correspondência verificada com a cliente restaurada — foto sem correspondência não pode
 aparecer em outra cliente.
 Evidência: estado antes, prévia, depois do cancelamento e depois da confirmação,
@@ -324,6 +324,29 @@ na Agenda; fazer o backup.
 Esperado: cada linha diz a verdade sobre o aparelho e leva ao lugar de resolver; a faixa e a
 notificação somem depois do backup.
 Evidência: capturas antes e depois.
+
+### Novidades da 0.10.1 (com dados fictícios, no aparelho de teste)
+
+**R26 Cópias por data.** [SÓ OUTRO APARELHO]
+Passos: fazer dois backups no mesmo dia e um no dia seguinte; abrir a pasta "Agenda do Salão -
+Cópias por data" no Drive. Excluir um agendamento, fazer backup, tocar em **Ver cópias por data**
+e restaurar a cópia do dia anterior. Depois, fazer backup de novo.
+Esperado: uma cópia por dia; o agendamento volta; o envio seguinte vai para a planilha principal,
+e a cópia do dia anterior não muda.
+Evidência: captura da pasta, da lista e da prévia.
+
+**R27 Celular novo, sem link.** [SÓ OUTRO APARELHO]
+Passos: numa instalação limpa, tocar em **Procurar cópias por data**, autorizar a mesma conta,
+escolher um dia e restaurar com **Trazer as configurações** ligado.
+Esperado: dados e configurações voltam; nenhuma planilha fica conectada, e aparece **Retomar
+planilha anterior**. Com outra conta Google, a lista vem vazia, com explicação.
+Evidência: captura da lista, da prévia e das configurações.
+
+**R28 Falha ao guardar a cópia do dia.**
+Passos: se houver uma conta de teste sem espaço no Drive, fazer backup nela.
+Esperado: se o envio passar e só a cópia falhar, a data do último backup muda e aparece "Cópia do
+dia não guardada", também em **Está tudo funcionando?**.
+Evidência: textos das telas.
 
 ## Critério de aprovação da porteira
 

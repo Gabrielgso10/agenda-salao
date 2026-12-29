@@ -27,6 +27,9 @@ class ReconexaoTest {
     private val escritas = mutableListOf<String>()
     private val api = object : PlanilhasApi {
         override suspend fun contaAtual() = dono
+        override suspend fun copias() = emptyList<CopiaPorData>()
+        override suspend fun guardarCopia(origem: String, quando: java.time.LocalDateTime) = CopiaPorData("copia", origem, quando, nomeDaCopia(quando))
+        override suspend fun descartarCopia(id: String) = Unit
         override suspend fun proprietario(id: String) = dono
         override suspend fun criar(titulo: String, abas: List<String>) = "nova-${++criadas}"
         override suspend fun garantirAbas(id: String, abas: List<String>) { escritas += "abas-$id" }

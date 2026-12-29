@@ -238,7 +238,7 @@ fun AjustesScreen(vm: SalaoViewModel, preferencias: Preferencias, troca: TrocaDe
                 ) { conferindo = true }
                 Linha("Backup na planilha Google", "Fazer uma cópia, restaurar ou ligar o envio diário.", "Abrir backup", aoTocar = aoAbrirBackup)
                 Text(
-                    "Agenda do Salão ${BuildConfig.VERSION_NAME}\nEstas preferências ficam só neste celular.",
+                    "Agenda do Salão ${BuildConfig.VERSION_NAME}\nAs configurações vão junto no backup da planilha.",
                     style = MaterialTheme.typography.bodySmall, color = TintaSuave, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
                 )

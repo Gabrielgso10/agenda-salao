@@ -1,6 +1,6 @@
 # Política de Privacidade — Agenda do Salão
 
-Última atualização: 28 de dezembro de 2026
+Última atualização: 29 de dezembro de 2026
 
 ## Dados tratados
 O app guarda no celular o que você cadastra: clientes (nome, telefone, observações e foto), serviços, agendamentos, pagamentos e parcelas.
@@ -21,6 +21,8 @@ A foto vem dos contatos do celular ou da imagem que você escolher na galeria; o
 
 ## Acesso à conta Google
 O backup é opcional. Se você conectar sua conta, o app pede apenas a permissão `drive.file`, que dá acesso somente aos arquivos criados pelo app ou que você abrir com ele. Ela é usada para verificar a propriedade, criar, atualizar e restaurar a planilha de backup no seu Google Drive, inclusive de forma automática depois de conectada.
+A cada envio, o app também guarda no seu Google Drive uma cópia separada daquele dia, na pasta "Agenda do Salão - Cópias por data". Ficam os últimos 7 dias com envio e a última cópia de cada um dos 12 meses mais recentes; as mais antigas são movidas para a lixeira do Drive. Por isso, um dado excluído do app pode continuar nas cópias anteriores até elas saírem. O backup inclui também as suas configurações do app, como tema, avisos e textos do WhatsApp.
+
 Antes de criar uma planilha, o app consulta somente o identificador técnico da conta no Drive. Se o envio ficar pendente, guarda no celular a referência do novo arquivo e o identificador do seu proprietário separadamente da cópia anterior.
 Antes de escrever, o app consulta no Drive se a conta autorizada é proprietária do arquivo. Ao desconectar, o envio automático é desligado. O celular mantém a referência da planilha anterior, o identificador técnico do proprietário quando disponível e a data do último envio para permitir a retomada. Desconectar não apaga o arquivo no Drive.
 
@@ -30,7 +32,7 @@ O desenvolvedor não recebe esses dados e não há servidor próprio, anúncios 
 O uso das informações recebidas das APIs do Google segue a Política de Dados do Usuário dos Serviços de API do Google, incluindo os requisitos de Uso Limitado.
 
 ## Como apagar
-Desinstale o app para apagar os dados do celular e exclua a planilha no seu Google Drive. O acesso pode ser revogado em https://myaccount.google.com/permissions
+Desinstale o app para apagar os dados do celular e exclua do seu Google Drive a planilha e a pasta "Agenda do Salão - Cópias por data", esvaziando a lixeira em seguida. O acesso pode ser revogado em https://myaccount.google.com/permissions
 
 ## Contato
 gabrielgso2000@gmail.com

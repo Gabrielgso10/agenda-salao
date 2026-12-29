@@ -9,6 +9,7 @@ import br.com.salao.agenda.data.Servico
 import br.com.salao.agenda.data.StatusAgendamento
 import br.com.salao.agenda.domain.Dinheiro
 import br.com.salao.agenda.domain.RegraNegocioException
+import br.com.salao.agenda.preferencias.Ajustes
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeParseException
@@ -39,14 +40,14 @@ object ModeloPlanilha {
     private val CAB_PAGAMENTOS = listOf("id", "agendamentoId", "valorCentavos", "modalidade", "data", "chave", "valor (R$)")
     private val CAB_PARCELAS = listOf("id", "agendamentoId", "numero", "valorCentavos", "vencimento", "recebidoAntes", "valor (R$)")
 
-    fun paraAbas(d: DadosBackup, geradoEm: String, versaoApp: String): Map<String, List<Linha>> = mapOf(
+    fun paraAbas(d: DadosBackup, geradoEm: String, versaoApp: String, ajustes: Ajustes? = null): Map<String, List<Linha>> = mapOf(
         ABA_INFO to listOf(
             listOf("chave", "valor"),
             listOf("formato", VERSAO_FORMATO),
             listOf("geradoEm", geradoEm),
             listOf("versaoApp", versaoApp),
             listOf("aviso", "Backup do app Agenda do Salão. Não edite à mão: a restauração confere cada coluna."),
-        ),
+        ) + ajustes?.paraLinhas().orEmpty(),
         ABA_CLIENTES to listOf(CAB_CLIENTES) + d.clientes.map {
             linha(it.id, it.nome, it.telefone, it.observacoes, it.cor, it.cadastradoEm)
         },

@@ -16,6 +16,8 @@ data class EstadoBackup(
     internal val dono: String? = null,
     val pendente: String? = null,
     internal val donoPendente: String? = null,
+    /** O envio deu certo, mas a cópia por data daquele dia não foi guardada. */
+    val erroCopia: String? = null,
 )
 
 /** Vínculo local e histórico do envio. Não guarda token, nome ou e-mail. */
@@ -34,6 +36,7 @@ class PreferenciasBackup(context: Context) {
         donoPendente = prefs.getString("donoPendente", null),
         ultimoEnvio = prefs.getString("ultimoEnvio", prefs.getString("ultimoBackup", null)),
         automatico = prefs.getBoolean("automatico", false),
+        erroCopia = prefs.getString("erroCopia", null),
     )
 
     @Synchronized fun registrarSucesso(planilhaId: String, quando: String, dono: String? = null) {
@@ -83,6 +86,28 @@ class PreferenciasBackup(context: Context) {
         _estado.value = ler()
     }
 
+    /** [erro] null: a cópia por data foi guardada. */
+    @Synchronized fun registrarCopia(erro: String?) {
+        prefs.edit { putString("erroCopia", erro) }
+        _estado.value = ler()
+    }
+
+    /**
+     * Uma cópia por data nunca vira o destino dos envios. Num celular sem nenhum vínculo, a planilha de [origem]
+     * fica como anterior, para a pessoa escolher entre retomá-la e criar outra.
+     */
+    @Synchronized fun registrarRestauracaoDeCopia(origem: String) {
+        val atual = estado.value
+        prefs.edit {
+            if (atual.planilhaId == null && atual.anterior == null && atual.pendente == null) {
+                putString("anterior", origem)
+                remove("dono")
+            }
+            remove("ultimoErro")
+        }
+        _estado.value = ler()
+    }
+
     @Synchronized fun registrarErroSeAtual(inicial: EstadoBackup, mensagem: String): Boolean {
         if (estado.value !== inicial) return false
         registrarErro(mensagem)
@@ -109,6 +134,7 @@ class PreferenciasBackup(context: Context) {
             remove("planilhaId")
             remove("ultimoBackup")
             remove("ultimoErro")
+            remove("erroCopia")
             putBoolean("automatico", false)
         }
         _estado.value = ler()

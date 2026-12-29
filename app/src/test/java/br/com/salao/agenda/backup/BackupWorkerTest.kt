@@ -165,6 +165,9 @@ class BackupWorkerTest {
 
     private object PlanilhasHttpQueRecusa : PlanilhasApi {
         override suspend fun contaAtual() = "dono-teste"
+        override suspend fun copias() = emptyList<CopiaPorData>()
+        override suspend fun guardarCopia(origem: String, quando: java.time.LocalDateTime) = CopiaPorData("copia", origem, quando, nomeDaCopia(quando))
+        override suspend fun descartarCopia(id: String) = Unit
         override suspend fun proprietario(id: String) = "dono-teste"
         private fun recusar(): Nothing = throw PlanilhasHttp.ErroHttp(401, "ficticio")
         override suspend fun criar(titulo: String, abas: List<String>) = recusar()

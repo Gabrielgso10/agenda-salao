@@ -22,7 +22,7 @@ internal fun traduzirFalha(e: Exception): FalhaBackup = when (e) {
     is ApiException -> falhaGoogle(e)
     is PlanilhasHttp.ErroHttp -> when {
         e.codigo == 401 -> reconectar
-        e.driveDesativado -> FalhaBackup("A API Google Drive está desativada. Não foi possível confirmar a conta da planilha.")
+        e.driveDesativado -> FalhaBackup("A Google Drive API está desativada no Google Cloud. Ative, espere alguns minutos e tente de novo.")
         e.apiDesativada -> FalhaBackup(
             "A Google Sheets API está desativada no Google Cloud. Ative, espere alguns minutos e tente de novo.",
         )

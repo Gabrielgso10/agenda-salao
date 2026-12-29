@@ -1,5 +1,7 @@
 package br.com.salao.agenda.backup
 
+import java.time.LocalDateTime
+
 /** Operações mínimas na API do Google Sheets que o backup usa. */
 interface PlanilhasApi {
     /** Consulta apenas o usuário do token, sem listar arquivos. */
@@ -14,10 +16,19 @@ interface PlanilhasApi {
     /** Garante que as abas existem (cria as que faltarem). Falha se a planilha não existir ou não for acessível. */
     suspend fun garantirAbas(id: String, abas: List<String>)
 
-    /** Limpa cada aba e grava as linhas (valores RAW, sem fórmulas). */
+    /** Troca o conteúdo de todas as abas de uma vez: se falhar no meio, a cópia que já estava lá continua inteira. */
     suspend fun substituir(id: String, conteudo: Map<String, List<Linha>>)
 
     suspend fun ler(id: String, abas: List<String>): Map<String, List<Linha>>
+
+    /** Cópias por data guardadas pelo app nesta conta, fora da lixeira, de qualquer planilha de origem. */
+    suspend fun copias(): List<CopiaPorData>
+
+    /** Duplica a planilha [origem] como está no Drive, na pasta de cópias do app. */
+    suspend fun guardarCopia(origem: String, quando: LocalDateTime): CopiaPorData
+
+    /** Manda a cópia para a lixeira do Drive, de onde ainda pode ser recuperada por 30 dias. */
+    suspend fun descartarCopia(id: String)
 }
 
 class PlanilhaInacessivelException(mensagem: String) : Exception(mensagem)
