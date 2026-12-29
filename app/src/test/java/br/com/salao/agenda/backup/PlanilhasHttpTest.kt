@@ -150,12 +150,68 @@ class PlanilhasHttpTest {
         assertEquals(5, servidor.requestCount)
         repeat(2) { servidor.takeRequest() }
 
+        val guardada = CopiaPorData("copia", "abc", quando, "Agenda do Salão - Cópia de 2026-12-28")
+        fun noDrive(nome: String) = MockResponse().setBody(
+            """{"name":"$nome","trashed":false,"appProperties":{"agendaSalao":"copia","origem":"abc"}}""")
+        servidor.enqueue(noDrive("Antes de mexer nos preços"))
+        api.descartarCopia(guardada)
+        assertEquals("renomeada depois da listagem: só consulta", 6, servidor.requestCount)
+        servidor.takeRequest()
+
+        servidor.enqueue(noDrive(guardada.nome))
         servidor.enqueue(MockResponse().setBody("{}"))
-        api.descartarCopia("copia")
+        api.descartarCopia(guardada)
+        servidor.takeRequest()
         val lixeira = servidor.takeRequest()
         assertEquals("PATCH", lixeira.getHeader("X-HTTP-Method-Override"))
         assertTrue(lixeira.requestUrl!!.encodedPath.endsWith("/files/copia"))
         assertEquals("{\"trashed\":true}", lixeira.body.readUtf8())
+    }
+
+    @Test fun envioPequenoLimpaSobrasEPreservaAbasDaPessoa() = runTest {
+        servidor.enqueue(MockResponse().setBody("""{"sheets":[
+            {"properties":{"title":"Info","sheetId":0,"gridProperties":{"rowCount":100,"columnCount":26}}},
+            {"properties":{"title":"Clientes","sheetId":7,"gridProperties":{"rowCount":100,"columnCount":26}}},
+            {"properties":{"title":"Enviando Clientes","sheetId":9,"gridProperties":{"rowCount":1,"columnCount":2}}},
+            {"properties":{"title":"Enviando convites","sheetId":10,"gridProperties":{"rowCount":1,"columnCount":2}}},
+            {"properties":{"title":"Minhas contas","sheetId":11,"gridProperties":{"rowCount":1,"columnCount":2}}}]}"""))
+        servidor.enqueue(MockResponse().setBody("{}"))
+        api.substituir("abc", conteudo)
+        assertEquals("limpeza e dados no mesmo pedido", 2, servidor.requestCount)
+        servidor.takeRequest()
+        val pedidos = corpo().getJSONArray("requests")
+        val apagadas = (0 until pedidos.length()).mapNotNull { pedidos.getJSONObject(it).optJSONObject("deleteSheet")?.getInt("sheetId") }
+        assertEquals(listOf(9), apagadas)
+        assertEquals(2, (0 until pedidos.length()).count { pedidos.getJSONObject(it).has("updateCells") })
+    }
+
+    @Test fun limiteContaBytesENaoLetras() = runTest {
+        fun abas() = MockResponse().setBody("""{"sheets":[{"properties":{"title":"Info","sheetId":0,"gridProperties":{"rowCount":9,"columnCount":9}}}]}""")
+        suspend fun pedidosPara(texto: String): Int {
+            val antes = servidor.requestCount
+            servidor.enqueue(abas())
+            servidor.enqueue(MockResponse().setBody("""{"replies":[{"addSheet":{"properties":{"sheetId":20}}}]}"""))
+            repeat(2) { servidor.enqueue(MockResponse().setBody("{}")) }
+            val http = PlanilhasHttp(servidor.url("/v4/spreadsheets").toString().trimEnd('/'), 1000) { "t" }
+            http.substituir("abc", mapOf("Info" to listOf(listOf(texto))))
+            return servidor.requestCount - antes
+        }
+        assertEquals("acentos passam do limite em bytes", 4, pedidosPara("ã".repeat(600)))
+        assertEquals("as mesmas letras sem acento cabem", 2, pedidosPara("a".repeat(600)))
+    }
+
+    @Test fun origemConsultaSoOArquivoDoLink() = runTest {
+        fun arquivo(extra: String) = MockResponse().setBody("""{"id":"b"$extra}""")
+        servidor.enqueue(arquivo(""))
+        assertEquals(OrigemDaPlanilha.Principal, api.origem("b"))
+        val pedido = servidor.takeRequest()
+        assertTrue(pedido.requestUrl!!.encodedPath.endsWith("/files/b"))
+        servidor.enqueue(arquivo(""","appProperties":{"agendaSalao":"copia","origem":"abc"}"""))
+        assertEquals(OrigemDaPlanilha.Copia("abc"), api.origem("b"))
+        servidor.enqueue(arquivo(""","appProperties":{"agendaSalao":"copia"}"""))
+        assertEquals(OrigemDaPlanilha.Desconhecida, api.origem("b"))
+        servidor.enqueue(MockResponse().setResponseCode(403))
+        assertTrue(runCatching { api.origem("b") }.exceptionOrNull() is PlanilhasHttp.ErroHttp)
     }
 
     @Test fun copiaPorDataNaoPodeReceberEnvios() = runTest {

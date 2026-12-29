@@ -108,6 +108,12 @@ class PreferenciasBackup(context: Context) {
         _estado.value = ler()
     }
 
+    /** Os dados voltaram de um arquivo que o Drive não confirmou: vínculo, dono, envio diário e pendência ficam como estão. */
+    @Synchronized fun registrarRestauracaoSemOrigem() {
+        prefs.edit { remove("ultimoErro") }
+        _estado.value = ler()
+    }
+
     @Synchronized fun registrarErroSeAtual(inicial: EstadoBackup, mensagem: String): Boolean {
         if (estado.value !== inicial) return false
         registrarErro(mensagem)

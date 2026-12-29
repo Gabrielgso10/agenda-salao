@@ -12,9 +12,11 @@ import br.com.salao.agenda.backup.BackupWorker
 import br.com.salao.agenda.backup.ContaGoogle
 import br.com.salao.agenda.backup.CopiaPorData
 import br.com.salao.agenda.backup.EstadoBackup
+import br.com.salao.agenda.backup.OrigemDaPlanilha
 import br.com.salao.agenda.backup.traduzirFalha
 import br.com.salao.agenda.backup.PlanilhasApi
 import br.com.salao.agenda.backup.PlanilhasHttp
+import br.com.salao.agenda.data.Passos
 import br.com.salao.agenda.domain.RegraNegocioException
 import br.com.salao.agenda.lembretes.AvisoAtrasos
 import br.com.salao.agenda.preferencias.Ajustes
@@ -22,6 +24,7 @@ import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
 import java.time.LocalDateTime
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +32,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class BackupViewModel internal constructor(
     application: Application,
@@ -173,21 +177,20 @@ class BackupViewModel internal constructor(
             }
             is Acao.Restaurar -> {
                 val id = acao.id ?: throw RegraNegocioException("Nenhuma planilha de backup conectada ainda.")
-                _previa.value = app.backupService.preparar(api, id) { acao.origem ?: origemDaCopia(api, id) }
+                _previa.value = app.backupService.preparar(api, id) { acao.origem?.let(OrigemDaPlanilha::Copia) ?: origemDe(api, id) }
             }
             Acao.ProcurarCopias -> _copias.value = api.copias().sortedByDescending { it.quando }
         }
     }
 
     /** O link colado também pode ser de uma cópia por data, que não deve virar o destino dos envios. */
-    private suspend fun origemDaCopia(api: PlanilhasApi, id: String): String? {
-        if (id == estado.value.planilhaId) return null
+    private suspend fun origemDe(api: PlanilhasApi, id: String): OrigemDaPlanilha {
+        if (id == estado.value.planilhaId) return OrigemDaPlanilha.Principal
         return try {
-            api.copias().firstOrNull { it.id == id }?.origem
+            api.origem(id)
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            // Sem a resposta do Drive, a restauração segue; o envio ainda recusa gravar por cima de uma cópia.
-            null
+            OrigemDaPlanilha.Desconhecida
         }
     }
 
@@ -205,22 +208,9 @@ class BackupViewModel internal constructor(
             _ocupado.value = true
             _previa.value = null
             try {
-                var lembretesRefeitos = app.backupService.confirmar(exibida) {
-                    val origem = it.origem
-                    if (origem == null) prefs.registrarRestauracao(it.id) else prefs.registrarRestauracaoDeCopia(origem)
-                }
-                val ajustes = exibida.ajustes.takeIf { comAjustes }
-                if (ajustes != null) {
-                    app.preferencias.mudar { ajustes }
-                    lembretesRefeitos = refazerLembretes()
-                }
-                _mensagens.send(
-                    when {
-                        !lembretesRefeitos -> "Dados restaurados, mas os lembretes não foram refeitos. O app tenta de novo em até um dia."
-                        estado.value.planilhaId != null -> "Dados restaurados da planilha."
-                        else -> "Dados restaurados. Para voltar a fazer backup, escolha a planilha nesta tela."
-                    },
-                )
+                // Fechar a tela no meio não pode deixar dados trocados sem vínculo, configurações ou lembretes.
+                val aviso = withContext(NonCancellable) { aplicar(exibida, exibida.ajustes.takeIf { comAjustes }) }
+                _mensagens.send(aviso)
             } catch (e: Exception) {
                 falhou(e)
             } finally {
@@ -229,14 +219,41 @@ class BackupViewModel internal constructor(
         }
     }
 
-    /** Os dados já voltaram: uma falha aqui é avisada à parte, e a manutenção diária tenta de novo. */
-    private suspend fun refazerLembretes(): Boolean = try {
-        app.repository.reagendarLembretesFuturos()
-        AvisoAtrasos.agendar(app, recriar = true)
-        true
-    } catch (e: Exception) {
-        if (e is CancellationException) throw e
-        false
+    /** Só lança se os dados não voltaram. O que falhar depois disso entra na mensagem, cada parte com o seu aviso. */
+    private suspend fun aplicar(previa: PreviaRestauracao, ajustes: Ajustes?): String {
+        val vinculo = Passos()
+        val configuracoes = Passos()
+        var lembretes = app.backupService.confirmar(previa) {
+            vinculo.tentar {
+                when (val origem = it.origem) {
+                    OrigemDaPlanilha.Principal -> prefs.registrarRestauracao(it.id)
+                    is OrigemDaPlanilha.Copia -> prefs.registrarRestauracaoDeCopia(origem.de)
+                    OrigemDaPlanilha.Desconhecida -> prefs.registrarRestauracaoSemOrigem()
+                }
+            }
+        }
+        if (ajustes != null) {
+            configuracoes.tentar { app.preferencias.mudar { ajustes } }
+            val remarcar = Passos()
+            remarcar.tentar { app.repository.reagendarLembretesFuturos() }
+            remarcar.tentar { AvisoAtrasos.agendar(app, recriar = true) }
+            // Refazer com sucesso não apaga uma limpeza que falhou antes.
+            lembretes = lembretes && remarcar.falha == null
+        }
+        val conectada = estado.value.planilhaId != null
+        val avisos = listOfNotNull(
+            "A planilha conectada não pôde ser atualizada. Confira nesta tela antes do próximo backup.".takeIf { vinculo.falha != null },
+            (if (conectada) "O Drive não confirmou a origem do link, e a planilha conectada não mudou."
+            else "O Drive não confirmou a origem do link, e nenhuma planilha foi conectada.")
+                .takeIf { previa.origem == OrigemDaPlanilha.Desconhecida },
+            "As configurações não puderam ser trazidas.".takeIf { configuracoes.falha != null },
+            "Alguns lembretes podem estar desatualizados. O app confere de novo em até um dia.".takeIf { !lembretes },
+        )
+        return when {
+            avisos.isNotEmpty() -> "Dados restaurados. " + avisos.joinToString(" ")
+            conectada -> "Dados restaurados da planilha."
+            else -> "Dados restaurados. Para voltar a fazer backup, escolha a planilha nesta tela."
+        }
     }
 
     private suspend fun falhou(e: Exception) {

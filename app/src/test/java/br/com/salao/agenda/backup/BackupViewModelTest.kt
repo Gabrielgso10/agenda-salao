@@ -111,9 +111,10 @@ class BackupViewModelTest {
     @Test fun sugereBackupDiarioSoDepoisDaPrimeiraCopia() {
         val api = object : PlanilhasApi {
             override suspend fun contaAtual() = "dono-teste"
+            override suspend fun origem(id: String): OrigemDaPlanilha = OrigemDaPlanilha.Principal
             override suspend fun copias() = emptyList<CopiaPorData>()
             override suspend fun guardarCopia(origem: String, quando: java.time.LocalDateTime) = CopiaPorData("copia", origem, quando, nomeDaCopia(quando))
-            override suspend fun descartarCopia(id: String) = Unit
+            override suspend fun descartarCopia(copia: CopiaPorData) = Unit
             override suspend fun proprietario(id: String) = "dono-teste"
             override suspend fun criar(titulo: String, abas: List<String>) = "nova"
             override suspend fun garantirAbas(id: String, abas: List<String>) = Unit
@@ -215,9 +216,10 @@ class BackupViewModelTest {
         var envios = 0
         val api = object : PlanilhasApi {
             override suspend fun contaAtual() = "dono-teste"
+            override suspend fun origem(id: String): OrigemDaPlanilha = OrigemDaPlanilha.Principal
             override suspend fun copias() = emptyList<CopiaPorData>()
             override suspend fun guardarCopia(origem: String, quando: java.time.LocalDateTime) = CopiaPorData("copia", origem, quando, nomeDaCopia(quando))
-            override suspend fun descartarCopia(id: String) = Unit
+            override suspend fun descartarCopia(copia: CopiaPorData) = Unit
             override suspend fun proprietario(id: String) = "A"
             override suspend fun criar(titulo: String, abas: List<String>) = error("criação indevida")
             override suspend fun garantirAbas(id: String, abas: List<String>) = Unit
@@ -237,6 +239,104 @@ class BackupViewModelTest {
             vm.aoConsentir(Intent(), true)
             assertEquals(1, envios)
             assertEquals("abc", vm.estado.value.planilhaId)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    /** O Drive não responde sobre o link colado: os dados voltam, e nada do vínculo muda. */
+    @Test fun linkSemOrigemConfirmadaNaoTrocaAPlanilhaConectada() {
+        val preparos = mapOf<String, (PreferenciasBackup) -> Unit>(
+            "conectada" to { it.registrarSucesso("boa", "2026-12-28T10:00", "A"); it.definirAutomatico(true) },
+            "desconectada" to { it.registrarSucesso("boa", "2026-12-28T10:00", "A"); it.desconectar() },
+            "pendente" to {
+                it.registrarSucesso("boa", "2026-12-28T10:00", "A"); it.desconectar(); it.registrarPlanilhaCriada("nova", "B")
+            },
+            "nova" to {},
+        )
+        for ((caso, preparar) in preparos) for (erro in listOf(java.io.IOException(), PlanilhasHttp.ErroHttp(403, ""), PlanilhasHttp.ErroHttp(503, ""))) {
+            val (antes, depois, msg) = restaurarLink(preparar) { throw erro }
+            assertEquals(caso, antes, depois)
+            assertTrue(msg, "não confirmou" in msg && ("não mudou" in msg || "nenhuma planilha foi conectada" in msg))
+        }
+    }
+
+    @Test fun linkConfirmadoConectaSoAPlanilhaPrincipal() {
+        val (_, principal, _) = restaurarLink({}) { OrigemDaPlanilha.Principal }
+        assertEquals("link", principal.planilhaId)
+        val (_, copia, _) = restaurarLink({}) { OrigemDaPlanilha.Copia("mae") }
+        assertNull(copia.planilhaId)
+        assertEquals("mae", copia.anterior)
+    }
+
+    /** Lembrete antigo que não pôde ser limpo: trazer as configurações não esconde o aviso. */
+    @Test fun trazerConfiguracoesNaoEscondeFalhaNaLimpezaDosLembretes() {
+        for (comAjustes in listOf(false, true)) {
+            val (_, _, msg) = restaurarLink({}, comAjustes, limpezaFalha = true) { OrigemDaPlanilha.Principal }
+            assertTrue(msg, "Dados restaurados" in msg && "lembretes podem estar desatualizados" in msg)
+        }
+    }
+
+    @Test fun falhaAoTrazerConfiguracoesNaoViraFalhaDaRestauracao() {
+        val (_, estado, msg) = restaurarLink({ quebrarGravacao(app().preferencias) }, comAjustes = true) { OrigemDaPlanilha.Principal }
+        assertEquals("link", estado.planilhaId)
+        assertEquals("Dados restaurados. As configurações não puderam ser trazidas.", msg)
+        assertNull(estado.ultimoErro)
+    }
+
+    @Test fun falhaAoGuardarOVinculoNaoViraFalhaDaRestauracao() {
+        val (_, _, msg) = restaurarLink({}, antesDeConfirmar = { quebrarGravacao(app().preferenciasBackup) }) { OrigemDaPlanilha.Principal }
+        assertTrue(msg, msg.startsWith("Dados restaurados. A planilha conectada não pôde ser atualizada."))
+    }
+
+    private fun app() = ApplicationProvider.getApplicationContext<SalaoApplication>()
+
+    private fun quebrarGravacao(dono: Any) {
+        val campo = dono.javaClass.getDeclaredField("prefs").apply { isAccessible = true }
+        val original = campo.get(dono) as android.content.SharedPreferences
+        campo.set(dono, object : android.content.SharedPreferences by original {
+            override fun edit() = throw IllegalStateException("gravação recusada")
+        })
+    }
+
+    private fun restaurarLink(
+        preparar: (PreferenciasBackup) -> Unit, comAjustes: Boolean = false, limpezaFalha: Boolean = false,
+        antesDeConfirmar: () -> Unit = {},
+        origem: () -> OrigemDaPlanilha,
+    ): Triple<EstadoBackup, EstadoBackup, String> = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<SalaoApplication>()
+        val dados = app.repository.exportar()
+        app.getSharedPreferences("backup", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        app.preferenciasBackup.registrarErro("recarrega o estado limpo")
+        preparar(app.preferenciasBackup)
+        app.preferenciasBackup.registrarRestauracaoSemOrigem()
+        val api = java.lang.reflect.Proxy.newProxyInstance(javaClass.classLoader, arrayOf(PlanilhasApi::class.java)) { _, metodo, _ ->
+            when (metodo.name) {
+                "ler" -> ModeloPlanilha.paraAbas(dados, "2026-12-27T22:10", "t", br.com.salao.agenda.preferencias.Ajustes())
+                "origem" -> origem()
+                else -> error("chamada indevida: ${metodo.name}")
+            }
+        } as PlanilhasApi
+        if (limpezaFalha) {
+            val quebrada = object : br.com.salao.agenda.data.Lembretes by br.com.salao.agenda.data.Lembretes.Nenhum {
+                var falhas = 1
+                override fun cancelarTodos() { if (falhas-- > 0) throw SecurityException() }
+            }
+            val campo = br.com.salao.agenda.data.SalaoRepository::class.java.getDeclaredField("lembretes")
+            campo.isAccessible = true
+            campo.set(app.repository, quebrada)
+        }
+        val antes = app.preferenciasBackup.estado.value
+        Dispatchers.setMain(Dispatchers.Unconfined)
+        try {
+            val vm = BackupViewModel(app, { ContaGoogle.Resultado.Token("t") }, { api }, {})
+            vm.restaurar("link")
+            val previa = withTimeout(10000) { vm.previa.first { it != null }!! }
+            withTimeout(10000) { vm.ocupado.first { !it } }
+            antesDeConfirmar()
+            vm.confirmarRestauracao(previa, comAjustes)
+            val msg = withTimeout(10000) { vm.mensagens.first() }
+            Triple(antes, app.preferenciasBackup.estado.value, msg)
         } finally {
             Dispatchers.resetMain()
         }

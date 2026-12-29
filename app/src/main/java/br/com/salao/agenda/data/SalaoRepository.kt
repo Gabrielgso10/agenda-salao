@@ -12,7 +12,6 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 import java.util.UUID
-import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -277,10 +276,13 @@ class SalaoRepository(
 
     private suspend fun reagendar() {
         val hoje = hoje()
-        comAlarmePossivel().forEach { ag ->
-            if (ag.data < hoje) lembretes.cancelar(ag.id)
-            else lembretes.agendar(ag, dao.cliente(ag.clienteId)?.nome ?: "")
-        }
+        val (passados, ativos) = comAlarmePossivel().partition { it.data < hoje }
+        val passos = Passos()
+        // Também elimina o que sobrou de uma restauração em que a limpeza falhou ou o app foi encerrado no meio.
+        passos.tentar { lembretes.cancelarExceto(ativos.map { it.id }.toSet()) }
+        for (ag in passados) passos.tentar { lembretes.cancelar(ag.id) }
+        for (ag in ativos) passos.tentar { lembretes.agendar(ag, dao.cliente(ag.clienteId)?.nome ?: "") }
+        passos.concluir()
     }
 
     // ---------- Pagamentos ----------
@@ -377,7 +379,8 @@ class SalaoRepository(
 
     /**
      * Substitui TODOS os dados pelos do backup, numa única transação: se qualquer registro estiver
-     * inconsistente (ex.: pagamento de um pedido que não existe), nada é alterado. Devolve false se os dados entraram, mas os lembretes não puderam ser refeitos.
+     * inconsistente (ex.: pagamento de um pedido que não existe), nada é alterado.
+     * Devolve false se os dados entraram, mas algum lembrete não pôde ser limpo ou refeito.
      */
     suspend fun importar(dados: DadosBackup): Boolean = alarmes.withLock {
         val antigos = comAlarmePossivel().map { it.id }
@@ -396,17 +399,13 @@ class SalaoRepository(
             dao.inserirPagamentos(dados.pagamentos)
             dao.inserirParcelas(dados.parcelas)
         }
-        try {
-            antigos.forEach(lembretes::cancelar)
-            // Um salto maior do relógio deixa o alarme fora dessa margem, e os ids agora são de outra base.
-            lembretes.cancelarTodos()
-            reagendar()
-            true
-        } catch (e: Exception) {
-            if (e is CancellationException) throw e
-            // Os dados já foram trocados: não é falha da restauração. A manutenção diária refaz os lembretes.
-            false
-        }
+        // Os dados já foram trocados: daqui em diante nada é falha da restauração, e a manutenção diária corrige o que faltar.
+        val passos = Passos()
+        for (id in antigos) passos.tentar { lembretes.cancelar(id) }
+        // Um salto maior do relógio deixa o alarme fora dessa margem, e os ids agora são de outra base.
+        passos.tentar { lembretes.cancelarTodos() }
+        passos.tentar { reagendar() }
+        passos.falha == null
     }
 
     companion object {

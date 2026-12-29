@@ -18,8 +18,7 @@ class PreviaRestauracao internal constructor(
     geradoEm: LocalDateTime?,
     /** Null quando a cópia não traz as configurações do app. */
     val ajustes: Ajustes? = null,
-    /** Planilha de onde saiu esta cópia por data; null quando a prévia é da própria planilha. */
-    internal val origem: String? = null,
+    internal val origem: OrigemDaPlanilha = OrigemDaPlanilha.Principal,
 ) {
     internal suspend fun aplicar(repo: SalaoRepository) = repo.importar(dados)
 
@@ -98,7 +97,7 @@ class BackupService(
         }
         for (copia in copiasParaDescartar(todas)) {
             try {
-                api.descartarCopia(copia.id)
+                api.descartarCopia(copia)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 // Uma cópia a mais não atrapalha; a limpeza é refeita no próximo envio.
@@ -121,10 +120,10 @@ class BackupService(
     }
 
     /**
-     * [origem] diz de que planilha saiu uma cópia por data, e só é consultada depois de a leitura dar certo.
+     * [origem] diz se o arquivo é uma cópia por data, e só é consultada depois de a leitura dar certo.
      * A reserva permanece até cancelar ou aplicar exatamente esta prévia.
      */
-    suspend fun preparar(api: PlanilhasApi, planilhaId: String, origem: suspend () -> String? = { null }): PreviaRestauracao {
+    suspend fun preparar(api: PlanilhasApi, planilhaId: String, origem: suspend () -> OrigemDaPlanilha = { OrigemDaPlanilha.Principal }): PreviaRestauracao {
         if (!acesso.tryLock()) throw BackupOcupado()
         try {
             val abas = api.ler(planilhaId, ModeloPlanilha.ABAS)

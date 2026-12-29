@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import br.com.salao.agenda.data.Agendamento
 import br.com.salao.agenda.data.Lembretes
+import br.com.salao.agenda.data.Passos
 import br.com.salao.agenda.preferencias.Ajustes
 import java.time.LocalDate
 import java.time.LocalTime
@@ -44,11 +45,21 @@ class LembretesAndroid(private val context: Context, private val ajustes: () -> 
     }
 
     @Synchronized override fun cancelar(agendamentoId: Long) {
-        context.getSystemService(NotificationManager::class.java).cancel(agendamentoId.toInt())
-        cancelarAlarme(agendamentoId)
+        try {
+            context.getSystemService(NotificationManager::class.java).cancel(agendamentoId.toInt())
+        } finally {
+            // Mesmo sem conseguir tirar o aviso da tela, a entrega futura precisa ser invalidada.
+            cancelarAlarme(agendamentoId)
+        }
     }
 
-    @Synchronized override fun cancelarTodos() = Entregas.atendimentosPendentes(context).forEach(::cancelar)
+    @Synchronized override fun cancelarTodos() = cancelarExceto(emptySet())
+
+    @Synchronized override fun cancelarExceto(ativos: Set<Long>) {
+        val passos = Passos()
+        for (id in Entregas.atendimentosPendentes(context)) if (id !in ativos) passos.tentar { cancelar(id) }
+        passos.concluir()
+    }
 
     private fun cancelarAlarme(id: Long): Boolean {
         val pendenteAntes = Entregas.cancelar(context, id)

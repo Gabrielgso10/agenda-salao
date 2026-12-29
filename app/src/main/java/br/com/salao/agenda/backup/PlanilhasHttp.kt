@@ -74,12 +74,15 @@ class PlanilhasHttp(
             folhas.getJSONObject(it).getJSONObject("properties")
         }.associateBy { it.getString("title") }
 
+        // Restos de um envio em partes interrompido. Sem a limpeza, iriam também para as cópias por data.
+        // Só o nome exato que o app cria: uma aba da pessoa, com outro nome, fica como está.
+        val sobras = conteudo.keys.mapNotNull { porNome[PROVISORIA + it] }.map { excluirAba(it.getInt("sheetId")) }
         val linhasJson = conteudo.mapValues { (_, linhas) -> linhas.map(::linhaJson) }
         // O Google recomenda até 2 MB por envio. Abaixo disso, um único pedido já troca tudo ou nada.
-        if (linhasJson.values.sumOf { linhas -> linhas.sumOf { it.length } } > limitePorEnvio) {
-            return substituirEmPartes(url, porNome, conteudo, linhasJson)
+        if (linhasJson.values.sumOf { linhas -> linhas.sumOf { it.bytes() } } > limitePorEnvio) {
+            return substituirEmPartes(url, porNome, sobras, conteudo, linhasJson)
         }
-        val pedidos = JSONArray()
+        val pedidos = JSONArray(sobras)
         for ((nome, linhas) in conteudo) {
             val aba = porNome.getValue(nome)
             val folha = aba.getInt("sheetId")
@@ -104,12 +107,10 @@ class PlanilhasHttp(
      * por inteiro ou recusa, põe as novas no lugar das antigas. Até lá, a cópia anterior continua válida.
      */
     private suspend fun substituirEmPartes(
-        url: String, porNome: Map<String, JSONObject>, conteudo: Map<String, List<Linha>>, linhasJson: Map<String, List<String>>,
+        url: String, porNome: Map<String, JSONObject>, sobras: List<JSONObject>,
+        conteudo: Map<String, List<Linha>>, linhasJson: Map<String, List<String>>,
     ) {
-        val preparo = JSONArray()
-        // Restos de um envio interrompido.
-        val sobras = conteudo.keys.mapNotNull { porNome[PROVISORIA + it] }
-        sobras.forEach { preparo.put(excluirAba(it.getInt("sheetId"))) }
+        val preparo = JSONArray(sobras)
         for ((nome, linhas) in conteudo) {
             val grade = JSONObject().put("rowCount", linhas.size).put("columnCount", linhas.maxOf { it.size })
             preparo.put(JSONObject().put("addSheet", JSONObject().put("properties",
@@ -143,15 +144,18 @@ class PlanilhasHttp(
         val partes = mutableListOf(mutableListOf<String>())
         var tamanho = 0
         for (linha in linhas) {
-            if (tamanho + linha.length > limitePorEnvio && partes.last().isNotEmpty()) {
+            val bytes = linha.bytes()
+            if (tamanho + bytes > limitePorEnvio && partes.last().isNotEmpty()) {
                 partes += mutableListOf<String>()
                 tamanho = 0
             }
             partes.last() += linha
-            tamanho += linha.length
+            tamanho += bytes
         }
         return partes
     }
+
+    private fun String.bytes() = toByteArray(Charsets.UTF_8).size
 
     private fun linhaJson(linha: Linha): String = JSONObject().put("values", JSONArray(linha.map { valor ->
         val campo = when (valor) {
@@ -171,7 +175,15 @@ class PlanilhasHttp(
         val dados = arquivo.optJSONObject("appProperties") ?: return@mapNotNull null
         val quando = runCatching { LocalDateTime.parse(dados.optString("quando")) }.getOrNull() ?: return@mapNotNull null
         val origem = dados.optString("origem").ifBlank { return@mapNotNull null }
-        CopiaPorData(arquivo.getString("id"), origem, quando, arquivo.optString("name"))
+        CopiaPorData(arquivo.getString("id"), origem, quando, arquivo.optString("name"), arquivo.optString("createdTime"))
+    }
+
+    override suspend fun origem(id: String): OrigemDaPlanilha {
+        val arquivo = chamar("GET", "$drive/files/${enc(id)}?fields=id,appProperties", null)
+        if (arquivo.optString("id") != id) return OrigemDaPlanilha.Desconhecida
+        val marcas = arquivo.optJSONObject("appProperties")
+        if (marcas?.optString(MARCA) != COPIA) return OrigemDaPlanilha.Principal
+        return marcas.optString("origem").ifBlank { null }?.let(OrigemDaPlanilha::Copia) ?: OrigemDaPlanilha.Desconhecida
     }
 
     override suspend fun guardarCopia(origem: String, quando: LocalDateTime): CopiaPorData {
@@ -181,12 +193,18 @@ class PlanilhasHttp(
         val nome = nomeDaCopia(quando)
         val marcas = JSONObject().put(MARCA, COPIA).put("origem", origem).put("quando", quando.toString())
         val corpo = JSONObject().put("name", nome).put("parents", JSONArray().put(pasta)).put("appProperties", marcas)
-        val id = chamar("POST", "$drive/files/${enc(origem)}/copy?fields=id", corpo).getString("id")
-        return CopiaPorData(id, origem, quando, nome)
+        val copia = chamar("POST", "$drive/files/${enc(origem)}/copy?fields=id,createdTime", corpo)
+        return CopiaPorData(copia.getString("id"), origem, quando, nome, copia.optString("createdTime"))
     }
 
-    override suspend fun descartarCopia(id: String) {
-        chamar("PATCH", "$drive/files/${enc(id)}?fields=id", JSONObject().put("trashed", true))
+    override suspend fun descartarCopia(copia: CopiaPorData) {
+        val url = "$drive/files/${enc(copia.id)}"
+        val atual = chamar("GET", "$url?fields=name,trashed,appProperties", null)
+        val marcas = atual.optJSONObject("appProperties")
+        if (atual.optString("name") != copia.nome || atual.optBoolean("trashed") ||
+            marcas?.optString(MARCA) != COPIA || marcas.optString("origem") != copia.origem
+        ) return
+        chamar("PATCH", "$url?fields=id", JSONObject().put("trashed", true))
     }
 
     /** Só os arquivos que o próprio app marcou, da conta conectada. */
@@ -195,7 +213,7 @@ class PlanilhasHttp(
         val achados = mutableListOf<JSONObject>()
         var pagina = ""
         do {
-            val url = "$drive/files?q=$filtro&pageSize=100&fields=nextPageToken,files(id,name,appProperties)"
+            val url = "$drive/files?q=$filtro&pageSize=100&fields=nextPageToken,files(id,name,createdTime,appProperties)"
             val resposta = chamar("GET", if (pagina.isEmpty()) url else "$url&pageToken=${enc(pagina)}", null)
             resposta.optJSONArray("files")?.let { lista -> (0 until lista.length()).mapTo(achados) { lista.getJSONObject(it) } }
             pagina = resposta.optString("nextPageToken")

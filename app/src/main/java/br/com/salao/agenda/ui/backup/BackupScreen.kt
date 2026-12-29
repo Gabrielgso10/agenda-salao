@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import br.com.salao.agenda.backup.CopiaPorData
+import br.com.salao.agenda.backup.OrigemDaPlanilha
 import br.com.salao.agenda.backup.idPlanilha
 import br.com.salao.agenda.ui.components.Botao
 import br.com.salao.agenda.ui.components.Campo
@@ -282,12 +283,23 @@ fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel())
         }
         val temAjustes = exibida.ajustes != null
         var comAjustes by remember(exibida) { mutableStateOf(temAjustes && vm.ajustesOriginais) }
-        val deOutra = exibida.origem != null && exibida.origem != (estado.planilhaId ?: estado.anterior ?: exibida.origem)
+        val origem = exibida.origem
+        val vinculada = estado.planilhaId ?: estado.anterior
+        val sobreOrigem = when {
+            origem == OrigemDaPlanilha.Desconhecida ->
+                "\n\nO Google Drive não confirmou se este link é da planilha de backup ou de uma cópia por data. " +
+                    "Os dados podem ser restaurados, mas " +
+                    if (estado.planilhaId != null) "a planilha conectada não muda." else "nenhuma planilha será conectada."
+            origem is OrigemDaPlanilha.Copia && vinculada != null && origem.de != vinculada ->
+                "\n\nEsta cópia é de outra planilha, que não será conectada. " +
+                    if (estado.planilhaId != null) "O próximo envio continua indo para a planilha atual, com os dados restaurados."
+                    else "A planilha anterior deste celular continua disponível em Retomar planilha anterior."
+            else -> ""
+        }
         Confirmacao(
             titulo = "Restaurar esta cópia?",
             texto = exibida.resumo +
-                (if (!deOutra) "" else "\n\nEsta cópia é de outra planilha, que não será conectada." +
-                    if (estado.planilhaId != null) " O próximo envio continua indo para a planilha atual, com os dados restaurados." else "") +
+                sobreOrigem +
                 "\n\nOs dados da agenda neste celular serão substituídos. " +
                 "Alterações posteriores ao backup serão perdidas.\n\n" +
                 "Fotos não estão na planilha e não voltam numa instalação nova. " +

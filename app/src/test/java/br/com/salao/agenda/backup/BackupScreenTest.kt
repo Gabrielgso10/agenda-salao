@@ -76,9 +76,10 @@ class BackupScreenTest {
         var leituras = 0
         val api = object : PlanilhasApi {
             override suspend fun contaAtual() = "dono-teste"
+            override suspend fun origem(id: String): OrigemDaPlanilha = OrigemDaPlanilha.Principal
             override suspend fun copias() = emptyList<CopiaPorData>()
             override suspend fun guardarCopia(origem: String, quando: java.time.LocalDateTime) = CopiaPorData("copia", origem, quando, nomeDaCopia(quando))
-            override suspend fun descartarCopia(id: String) = Unit
+            override suspend fun descartarCopia(copia: CopiaPorData) = Unit
             override suspend fun proprietario(id: String) = "dono-teste"
             override suspend fun ler(id: String, abas: List<String>): Map<String, List<Linha>> {
                 leituras++
@@ -130,9 +131,10 @@ class BackupScreenTest {
         val destinos = mutableListOf<String>()
         val api = object : PlanilhasApi {
             override suspend fun contaAtual() = "dono-teste"
+            override suspend fun origem(id: String): OrigemDaPlanilha = OrigemDaPlanilha.Principal
             override suspend fun copias() = emptyList<CopiaPorData>()
             override suspend fun guardarCopia(origem: String, quando: java.time.LocalDateTime) = CopiaPorData("copia", origem, quando, nomeDaCopia(quando))
-            override suspend fun descartarCopia(id: String) = Unit
+            override suspend fun descartarCopia(copia: CopiaPorData) = Unit
             override suspend fun proprietario(id: String): String {
                 if (id == "pendente") throw PlanilhasHttp.ErroHttp(404, "")
                 return "A"
@@ -184,11 +186,12 @@ class BackupScreenTest {
         val lidas = mutableListOf<String>()
         val api = object : PlanilhasApi {
             override suspend fun contaAtual() = "A"
+            override suspend fun origem(id: String): OrigemDaPlanilha = OrigemDaPlanilha.Principal
             override suspend fun copias() = listOf(
                 CopiaPorData("velha", "abc", quando.minusDays(9), "v"), CopiaPorData("ontem", "abc", quando, "o"),
             )
             override suspend fun guardarCopia(origem: String, quando: java.time.LocalDateTime) = error("gravação indevida")
-            override suspend fun descartarCopia(id: String) = error("gravação indevida")
+            override suspend fun descartarCopia(copia: CopiaPorData) = error("gravação indevida")
             override suspend fun proprietario(id: String) = "A"
             override suspend fun criar(titulo: String, abas: List<String>) = error("criação indevida")
             override suspend fun garantirAbas(id: String, abas: List<String>) = error("alteração indevida")
@@ -225,5 +228,15 @@ class BackupScreenTest {
         compose.onNodeWithText("27 de dezembro de 2026").performClick()
         compose.waitUntil(5000) { compose.onAllNodesWithText("Restaurar esta cópia?").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("é de outra planilha, que não será conectada", substring = true).assertExists()
+        compose.onNodeWithText("Cancelar").performScrollTo().performClick()
+        compose.waitUntil(5000) { compose.onAllNodesWithText("Restaurar esta cópia?").fetchSemanticsNodes().isEmpty() }
+
+        // Desconectada, a prévia diz que a anterior continua retomável.
+        compose.runOnUiThread { app.preferenciasBackup.desconectar() }
+        compose.onNodeWithText("Procurar cópias por data").performScrollTo().performClick()
+        compose.waitUntil(5000) { compose.onAllNodesWithText("27 de dezembro de 2026").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("27 de dezembro de 2026").performClick()
+        compose.waitUntil(5000) { compose.onAllNodesWithText("Restaurar esta cópia?").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("continua disponível em Retomar planilha anterior", substring = true).assertExists()
     }
 }

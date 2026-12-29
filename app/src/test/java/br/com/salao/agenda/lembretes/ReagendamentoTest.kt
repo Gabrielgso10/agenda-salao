@@ -99,6 +99,20 @@ class ReagendamentoTest {
         assertEquals(2, alarmes.scheduledAlarms.size)
     }
 
+    /** Como se a limpeza da restauração tivesse falhado ou o app tivesse sido encerrado antes dela. */
+    @Test fun manutencaoRemoveAlarmeDeAtendimentoQueNaoExisteMais() = runBlocking {
+        val repo = app.repository
+        val dia = LocalDate.now().plusDays(3).toString()
+        val cliente = repo.cadastrarCliente("Teste", "")
+        val id = repo.agendar(cliente, "Corte", dia, "14:00", 30, 1000)
+        val orfao = repo.exportar().agendamentos.single().copy(id = 900)
+        LembretesAndroid(app).agendar(orfao, "Antiga")
+        assertEquals(2, atendimentos().size)
+        repo.reagendarLembretesFuturos()
+        assertEquals(id, shadowOf(atendimentos().single().operation).savedIntent.getLongExtra(LembreteReceiver.EXTRA_ID, 0))
+        assertEquals(listOf(id), Entregas.atendimentosPendentes(app))
+    }
+
     @Test fun trocaDeFusoQueDeixaAtendimentoNoDiaAnteriorRemoveAlarmeAntigo() = runBlocking {
         TimeZone.setDefault(TimeZone.getTimeZone("GMT-12:00"))
         val repo = app.repository
