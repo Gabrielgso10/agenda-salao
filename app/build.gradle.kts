@@ -16,8 +16,8 @@ android {
         applicationId = "br.com.salao.agenda"
         minSdk = 26
         targetSdk = 35
-        versionCode = 52
-        versionName = "0.10.1"
+        versionCode = 53
+        versionName = "0.10.2"
     }
 
     // A chave de assinatura fica fora do repositório. Procura keystore.properties na raiz do projeto

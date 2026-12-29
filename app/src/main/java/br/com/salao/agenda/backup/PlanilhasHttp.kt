@@ -250,8 +250,9 @@ class PlanilhasHttp(
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
     class ErroHttp(val codigo: Int, detalhe: String) : IOException("Google Sheets respondeu $codigo.") {
-        /** 403 porque a Sheets API não foi ativada no projeto do Google Cloud, e não por falta de acesso à planilha. */
+        val semEspaco = codigo == 403 && "storageQuotaExceeded" in detalhe
         val driveDesativado = codigo == 403 && "drive.googleapis.com" in detalhe && "SERVICE_DISABLED" in detalhe
+        /** 403 porque a Sheets API não foi ativada no projeto do Google Cloud, e não por falta de acesso à planilha. */
         val apiDesativada = codigo == 403 && sheetsDesativado(detalhe)
     }
 

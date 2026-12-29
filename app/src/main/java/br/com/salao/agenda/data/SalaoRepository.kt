@@ -12,6 +12,7 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 import java.util.UUID
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -376,9 +377,9 @@ class SalaoRepository(
 
     /**
      * Substitui TODOS os dados pelos do backup, numa única transação: se qualquer registro estiver
-     * inconsistente (ex.: pagamento de um pedido que não existe), nada é alterado.
+     * inconsistente (ex.: pagamento de um pedido que não existe), nada é alterado. Devolve false se os dados entraram, mas os lembretes não puderam ser refeitos.
      */
-    suspend fun importar(dados: DadosBackup) = alarmes.withLock {
+    suspend fun importar(dados: DadosBackup): Boolean = alarmes.withLock {
         val antigos = comAlarmePossivel().map { it.id }
         db.withTransaction {
             // A planilha não guarda fotos. Fica a de quem volta igual; para os outros, o mesmo id pode ser de outra pessoa.
@@ -395,10 +396,17 @@ class SalaoRepository(
             dao.inserirPagamentos(dados.pagamentos)
             dao.inserirParcelas(dados.parcelas)
         }
-        antigos.forEach(lembretes::cancelar)
-        // Um salto maior do relógio deixa o alarme fora dessa margem, e os ids agora são de outra base.
-        lembretes.cancelarTodos()
-        reagendar()
+        try {
+            antigos.forEach(lembretes::cancelar)
+            // Um salto maior do relógio deixa o alarme fora dessa margem, e os ids agora são de outra base.
+            lembretes.cancelarTodos()
+            reagendar()
+            true
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            // Os dados já foram trocados: não é falha da restauração. A manutenção diária refaz os lembretes.
+            false
+        }
     }
 
     companion object {

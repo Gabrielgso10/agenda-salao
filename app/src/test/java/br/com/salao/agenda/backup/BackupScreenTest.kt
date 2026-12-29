@@ -1,7 +1,9 @@
 package br.com.salao.agenda.backup
 
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasSetTextAction
@@ -202,7 +204,8 @@ class BackupScreenTest {
         compose.onNodeWithText("Procurar cópias por data").performScrollTo().performClick()
         compose.waitUntil(5000) { compose.onAllNodesWithText("27 de dezembro de 2026").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("18 de dezembro de 2026").assertExists()
-        compose.onNodeWithText("Domingo, às 22:10", substring = true).assertExists()
+        // Um item só para o leitor de tela: dia e hora no mesmo nó.
+        compose.onNodeWithText("27 de dezembro de 2026").assert(hasText("Domingo, às 22:10", substring = true))
         compose.onNodeWithText("27 de dezembro de 2026").performClick()
         compose.waitUntil(5000) { compose.onAllNodesWithText("Restaurar esta cópia?").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Trazer as configurações").performScrollTo().assertIsOn()
@@ -214,5 +217,13 @@ class BackupScreenTest {
         assertNull(vm.estado.value.planilhaId)
         assertEquals("abc", vm.estado.value.anterior)
         compose.onNodeWithText("Retomar planilha anterior").assertExists()
+
+        // Já com outra planilha conectada, a prévia diz que a origem da cópia não será conectada.
+        compose.runOnUiThread { app.preferenciasBackup.registrarSucesso("outra", "2026-12-28T10:00", "A") }
+        compose.onNodeWithText("Ver cópias por data").performScrollTo().performClick()
+        compose.waitUntil(5000) { compose.onAllNodesWithText("27 de dezembro de 2026").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("27 de dezembro de 2026").performClick()
+        compose.waitUntil(5000) { compose.onAllNodesWithText("Restaurar esta cópia?").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("é de outra planilha, que não será conectada", substring = true).assertExists()
     }
 }
