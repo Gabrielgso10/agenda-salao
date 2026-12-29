@@ -386,11 +386,14 @@ class SalaoRepository(
     /**
      * Substitui TODOS os dados pelos do backup, numa única transação: se qualquer registro estiver
      * inconsistente (ex.: pagamento de um pedido que não existe), nada é alterado.
+     * Com [semPerda], só aceita uma cópia que traga, iguais, todos os registros que já estão aqui.
      * Devolve false se os dados entraram, mas algum lembrete não pôde ser limpo ou refeito.
      */
-    suspend fun importar(dados: DadosBackup): Boolean = alarmes.withLock {
+    suspend fun importar(dados: DadosBackup, semPerda: Boolean = false): Boolean = alarmes.withLock {
         val antigos = comAlarmePossivel().map { it.id }
         db.withTransaction {
+            // Conferido aqui dentro para valer também o que mudou depois da prévia.
+            if (semPerda && !dados.contem(exportar())) throw RegraNegocioException(RESTAURACAO_COM_PERDA)
             // A planilha não guarda fotos. Fica a de quem volta igual; para os outros, o mesmo id pode ser de outra pessoa.
             val comFoto = dao.todosClientes().filter { it.foto != null }.associateBy { Triple(it.id, it.nome, it.telefone) }
             dao.apagarTodasParcelas()
@@ -416,6 +419,8 @@ class SalaoRepository(
 
     companion object {
         const val MAX_OBSERVACOES = 1000
+        const val RESTAURACAO_COM_PERDA = "Nada mudou no celular. O Google Drive não confirmou a origem deste link, e a restauração " +
+            "apagaria ou mudaria dados que estão aqui. Confira a internet, conecte a conta Google de novo e repita a restauração."
     }
 }
 
@@ -425,4 +430,10 @@ data class DadosBackup(
     val agendamentos: List<Agendamento>,
     val pagamentos: List<Pagamento>,
     val parcelas: List<Parcela>,
-)
+) {
+    /** As fotos não contam, porque não vão para a planilha. */
+    internal fun contem(outro: DadosBackup): Boolean =
+        clientes.map { it.copy(foto = null) }.toSet().containsAll(outro.clientes.map { it.copy(foto = null) }) &&
+            servicos.toSet().containsAll(outro.servicos) && agendamentos.toSet().containsAll(outro.agendamentos) &&
+            pagamentos.toSet().containsAll(outro.pagamentos) && parcelas.toSet().containsAll(outro.parcelas)
+}

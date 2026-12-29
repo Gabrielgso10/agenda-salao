@@ -20,7 +20,8 @@ class PreviaRestauracao internal constructor(
     val ajustes: Ajustes? = null,
     internal val origem: OrigemDaPlanilha = OrigemDaPlanilha.Principal,
 ) {
-    internal suspend fun aplicar(repo: SalaoRepository) = repo.importar(dados)
+    /** Sem a origem confirmada, o arquivo pode estar pela metade: a restauração não pode apagar nada deste celular. */
+    internal suspend fun aplicar(repo: SalaoRepository) = repo.importar(dados, semPerda = origem == OrigemDaPlanilha.Desconhecida)
 
     private val data = geradoEm?.format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")) ?: "não informada"
     val resumo = with(dados) {

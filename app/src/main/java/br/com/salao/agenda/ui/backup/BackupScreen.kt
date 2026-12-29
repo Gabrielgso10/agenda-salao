@@ -288,7 +288,7 @@ fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel())
         val sobreOrigem = when {
             origem == OrigemDaPlanilha.Desconhecida ->
                 "\n\nO Google Drive não confirmou se este link é da planilha de backup ou de uma cópia por data. " +
-                    "Os dados podem ser restaurados, mas " +
+                    "Por segurança, a restauração só acontece se a cópia tiver tudo o que já está neste celular, e " +
                     if (estado.planilhaId != null) "a planilha conectada não muda." else "nenhuma planilha será conectada."
             origem is OrigemDaPlanilha.Copia && vinculada != null && origem.de != vinculada ->
                 "\n\nEsta cópia é de outra planilha, que não será conectada. " +

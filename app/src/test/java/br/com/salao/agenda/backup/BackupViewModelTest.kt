@@ -261,6 +261,80 @@ class BackupViewModelTest {
         }
     }
 
+    /** O arquivo pode ser uma cópia pela metade, e o Drive não respondeu para dizer. */
+    @Test fun origemNaoConfirmadaNaoApagaNadaDoCelular() = runBlocking {
+        val app = app()
+        val repo = app.repository
+        val ana = repo.cadastrarCliente("Ana", "")
+        val servico = repo.salvarServico(null, "Corte", 30, 5000)
+        val pedido = repo.agendar(ana, "Corte", java.time.LocalDate.now().plusDays(3).toString(), "14:00", 30, 5000)
+        repo.parcelar(pedido, 2, java.time.LocalDate.now().plusDays(3).toString())
+        repo.registrarPagamento(pedido, 1000, "Pix")
+        val local = repo.exportar()
+        assertTrue(listOf(local.clientes, local.servicos, local.agendamentos, local.pagamentos, local.parcelas).none { it.isEmpty() })
+        val bia = local.clientes.first().copy(id = 99, nome = "Bia")
+        val iguais = local.copy(clientes = local.clientes + bia)
+        app.preferenciasBackup.registrarSucesso("boa", "2026-12-28T10:00", "A")
+        app.preferenciasBackup.definirAutomatico(true)
+        app.preferenciasBackup.registrarErro("x")
+        val vinculo = app.preferenciasBackup.estado.value.copy(ultimoErro = null)
+        val ajustes = app.preferencias.ajustes.value
+        val outrosAjustes = ajustes.copy(antecedenciaMin = 60)
+        var remoto = local
+        var origem: () -> OrigemDaPlanilha = { throw PlanilhasHttp.ErroHttp(503, "") }
+        val api = java.lang.reflect.Proxy.newProxyInstance(javaClass.classLoader, arrayOf(PlanilhasApi::class.java)) { _, metodo, _ ->
+            when (metodo.name) {
+                "ler" -> ModeloPlanilha.paraAbas(remoto, "2026-12-28T12:00", "t", outrosAjustes)
+                "origem" -> origem()
+                else -> error("chamada indevida: ${metodo.name}")
+            }
+        } as PlanilhasApi
+        Dispatchers.setMain(Dispatchers.Unconfined)
+        try {
+            val vm = BackupViewModel(app, { ContaGoogle.Resultado.Token("ficticio") }, { api }, {})
+            suspend fun restaurar(antes: suspend () -> Unit = {}): String {
+                vm.restaurar("link")
+                val previa = withTimeout(10000) { vm.previa.first { it != null }!!.also { vm.ocupado.first { !it } } }
+                antes()
+                vm.confirmarRestauracao(previa, comAjustes = true)
+                return withTimeout(10000) { vm.mensagens.first().also { vm.ocupado.first { !it } } }
+            }
+            val recusa = br.com.salao.agenda.data.SalaoRepository.RESTAURACAO_COM_PERDA
+            val perdas = mapOf(
+                "clientes" to local.copy(clientes = listOf(bia), agendamentos = emptyList(), pagamentos = emptyList(), parcelas = emptyList()),
+                "outra pessoa no mesmo número" to local.copy(clientes = local.clientes.map { it.copy(nome = "Outra") }),
+                "serviços" to local.copy(servicos = emptyList()),
+                "agendamentos" to local.copy(agendamentos = emptyList(), pagamentos = emptyList(), parcelas = emptyList()),
+                "pagamentos" to local.copy(pagamentos = emptyList()),
+                "parcelas" to local.copy(parcelas = emptyList()),
+            )
+            for ((caso, copia) in perdas) {
+                remoto = copia
+                assertEquals(caso, recusa, restaurar())
+                assertEquals(caso, local, repo.exportar())
+                assertEquals(caso, vinculo, vm.estado.value.copy(ultimoErro = null))
+                assertEquals(caso, ajustes, app.preferencias.ajustes.value)
+            }
+            // A cliente cadastrada depois da prévia também conta.
+            remoto = iguais
+            assertEquals(recusa, restaurar { repo.cadastrarCliente("Depois da prévia", "") })
+            assertEquals(local.clientes.size + 1, repo.exportar().clientes.size)
+            repo.importar(local)
+
+            assertTrue(restaurar().startsWith("Dados restaurados."))
+            assertEquals(iguais, repo.exportar())
+            assertEquals(outrosAjustes, app.preferencias.ajustes.value)
+
+            // Com a origem confirmada, a escolha da pessoa vale, mesmo para uma cópia menor.
+            origem = { OrigemDaPlanilha.Copia("boa") }
+            remoto = perdas.getValue("clientes")
+            assertTrue(restaurar().startsWith("Dados restaurados"))
+            assertEquals(remoto, repo.exportar())
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     /** Todas as abas foram escritas, vazias e válidas, mas a publicação da cópia falhou. */
     @Test fun linkDeCopiaIncompletaNaoAbrePreviaEOProximoLinkFunciona() = runBlocking {
         val app = app()
