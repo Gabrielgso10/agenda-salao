@@ -43,7 +43,7 @@ class PlanilhasHttp(
             OrigemDaPlanilha.Principal -> Unit
             is OrigemDaPlanilha.Copia ->
                 throw RegraNegocioException("Esta é uma cópia por data e não recebe envios. Desconecte e escolha a planilha de backup.")
-            OrigemDaPlanilha.Desconhecida ->
+            OrigemDaPlanilha.Desconhecida, OrigemDaPlanilha.Incompleta ->
                 throw RegraNegocioException("O Google Drive não confirmou que este arquivo é a planilha de backup. Desconecte e escolha outra planilha.")
         }
         return (dono.opt("permissionId") as? String)?.takeIf { it.isNotBlank() }
@@ -128,8 +128,8 @@ class PlanilhasHttp(
         val expirou = horaDoGoogle > 0 && inicio.toLong() > 0 && horaDoGoogle - inicio.toLong() > PRAZO_DE_ENVIO
         if (dono != instalacao && !expirou) {
             throw RegraNegocioException(
-                "Outro celular pode estar enviando um backup para esta planilha. Tente de novo em uma hora. " +
-                    "Se continuar, abra a planilha e apague as abas que começam com \"Enviando\".",
+                "Outro celular pode estar enviando um backup para esta planilha, e nada foi gravado. " +
+                    "Confira a internet do outro celular, espere o envio dele terminar e tente de novo em uma hora.",
             )
         }
         id
@@ -234,6 +234,7 @@ class PlanilhasHttp(
         if (!arquivo.has("appProperties")) return OrigemDaPlanilha.Principal
         val marcas = arquivo.optJSONObject("appProperties") ?: return OrigemDaPlanilha.Desconhecida
         if (!marcas.has(MARCA)) return OrigemDaPlanilha.Principal
+        if (marcas.opt(MARCA) == COPIA_INCOMPLETA) return OrigemDaPlanilha.Incompleta
         val origem = marcas.opt("origem") as? String
         return if (marcas.opt(MARCA) == COPIA && origem != null && ID.matches(origem) && origem != arquivo.opt("id")) {
             OrigemDaPlanilha.Copia(origem)

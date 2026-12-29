@@ -228,7 +228,7 @@ class BackupViewModel internal constructor(
                 when (val origem = it.origem) {
                     OrigemDaPlanilha.Principal -> prefs.registrarRestauracao(it.id)
                     is OrigemDaPlanilha.Copia -> prefs.registrarRestauracaoDeCopia(origem.de)
-                    OrigemDaPlanilha.Desconhecida -> prefs.registrarRestauracaoSemOrigem()
+                    OrigemDaPlanilha.Desconhecida, OrigemDaPlanilha.Incompleta -> prefs.registrarRestauracaoSemOrigem()
                 }
             }
         }

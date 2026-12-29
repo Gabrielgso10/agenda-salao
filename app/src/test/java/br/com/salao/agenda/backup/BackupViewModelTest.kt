@@ -261,6 +261,43 @@ class BackupViewModelTest {
         }
     }
 
+    /** Todas as abas foram escritas, vazias e válidas, mas a publicação da cópia falhou. */
+    @Test fun linkDeCopiaIncompletaNaoAbrePreviaEOProximoLinkFunciona() = runBlocking {
+        val app = app()
+        app.repository.cadastrarCliente("Sintetica", "")
+        val dados = app.repository.exportar()
+        app.preferenciasBackup.registrarSucesso("boa", "2026-12-28T10:00", "A")
+        app.preferenciasBackup.definirAutomatico(true)
+        val antes = app.preferenciasBackup.estado.value
+        val vazio = br.com.salao.agenda.data.DadosBackup(
+            emptyList(), emptyList(), emptyList(), emptyList(), emptyList(),
+        )
+        val api = java.lang.reflect.Proxy.newProxyInstance(javaClass.classLoader, arrayOf(PlanilhasApi::class.java)) { _, metodo, args ->
+            when (metodo.name) {
+                "ler" -> ModeloPlanilha.paraAbas(vazio, "2026-12-28T12:00", "t", null)
+                "origem" -> if (args[0] == "incompleta") OrigemDaPlanilha.Incompleta else OrigemDaPlanilha.Copia("boa")
+                else -> error("chamada indevida: ${metodo.name}")
+            }
+        } as PlanilhasApi
+        Dispatchers.setMain(Dispatchers.Unconfined)
+        try {
+            val vm = BackupViewModel(app, { ContaGoogle.Resultado.Token("ficticio") }, { api }, {})
+            vm.restaurar("incompleta")
+            val msg = withTimeout(10000) { vm.mensagens.first().also { vm.ocupado.first { !it } } }
+            assertEquals(BackupService.COPIA_INCOMPLETA, msg)
+            assertNull(vm.previa.value)
+            assertEquals(dados, app.repository.exportar())
+            assertEquals(antes.copy(ultimoErro = msg), vm.estado.value)
+            // A reserva foi liberada: outro link abre a prévia normalmente.
+            vm.restaurar("completa")
+            withTimeout(10000) { vm.previa.first { it != null } }
+            vm.cancelarPrevia()
+            assertEquals(dados, app.repository.exportar())
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     @Test fun linkConfirmadoConectaSoAPlanilhaPrincipal() {
         val (_, principal, _) = restaurarLink({}) { OrigemDaPlanilha.Principal }
         assertEquals("link", principal.planilhaId)

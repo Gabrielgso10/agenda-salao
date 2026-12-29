@@ -134,7 +134,9 @@ class BackupService(
             val data = abas[ModeloPlanilha.ABA_INFO]?.firstOrNull { it.firstOrNull() == "geradoEm" }?.getOrNull(1)
             val geradoEm = (data as? String)?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
             val ajustes = ajustesDaAba(abas[ModeloPlanilha.ABA_INFO].orEmpty())
-            return PreviaRestauracao(planilhaId, dados, geradoEm, ajustes, origem()).also { pendente.set(it) }
+            val deOnde = origem()
+            if (deOnde == OrigemDaPlanilha.Incompleta) throw RegraNegocioException(COPIA_INCOMPLETA)
+            return PreviaRestauracao(planilhaId, dados, geradoEm, ajustes, deOnde).also { pendente.set(it) }
         } catch (erro: Throwable) {
             acesso.unlock()
             throw erro
@@ -157,6 +159,8 @@ class BackupService(
 
     companion object {
         const val TITULO = "Agenda do Salão - Backup"
+        const val COPIA_INCOMPLETA = "Esta cópia por data não ficou completa, e nada mudou no celular. " +
+            "Procure as cópias por data nesta tela e escolha a mais recente da lista."
         const val COPIA_NAO_GUARDADA = "O envio deu certo, mas a cópia separada deste dia não foi guardada."
     }
 }

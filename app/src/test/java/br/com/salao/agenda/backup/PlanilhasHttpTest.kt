@@ -186,7 +186,7 @@ class PlanilhasHttpTest {
             abas(aba("Enviando Info (0000aaaa)", 9, marca("outro", 9, comeco)))
             val antes = servidor.requestCount
             val erro = runCatching { envio(limite).substituir("abc", conteudo) }.exceptionOrNull()
-            assertTrue("$erro", erro is br.com.salao.agenda.domain.RegraNegocioException && "Outro celular" in erro.message!!)
+            assertTrue("$erro", erro is br.com.salao.agenda.domain.RegraNegocioException && "Outro celular" in erro.message!! && "apague" !in erro.message!!)
             assertEquals("só a consulta", antes + 1, servidor.requestCount)
             servidor.takeRequest()
         }
@@ -341,7 +341,7 @@ class PlanilhasHttpTest {
         val restos = drive.arquivos.keys.filter { drive.marcas(it).getString("agendaSalao") == "copia-incompleta" }
         assertEquals(2, restos.size)
         drive.falharEm = { false }
-        assertEquals("não vira origem nem destino", OrigemDaPlanilha.Desconhecida, envio().origem(restos[0]))
+        assertEquals("não vira origem nem destino", OrigemDaPlanilha.Incompleta, envio().origem(restos[0]))
 
         envio(100_000, "outro").guardarCopia("abc", quando, conteudo)
         envio(100_000).guardarCopia("outra-planilha", quando, conteudo)
@@ -403,6 +403,11 @@ class PlanilhasHttpTest {
             servidor.enqueue(MockResponse().setBody("""{"files":[{"id":"b","name":"x","appProperties":$marcas}]}"""))
             assertTrue(marcas, api.copias().isEmpty())
         }
+        val incompleta = """{"agendaSalao":"copia-incompleta","origem":"abc"}"""
+        servidor.enqueue(MockResponse().setBody("""{"id":"b","appProperties":$incompleta}"""))
+        assertEquals(OrigemDaPlanilha.Incompleta, api.origem("b"))
+        servidor.enqueue(MockResponse().setBody("""{"id":"b","trashed":false,"ownedByMe":true,"owners":[{"me":true,"permissionId":"A"}],"appProperties":$incompleta}"""))
+        assertTrue(runCatching { api.proprietario("b") }.exceptionOrNull() is br.com.salao.agenda.domain.RegraNegocioException)
         servidor.enqueue(MockResponse().setBody("""{"id":"b","appProperties":{"outra":"coisa"}}"""))
         assertEquals(OrigemDaPlanilha.Principal, api.origem("b"))
     }

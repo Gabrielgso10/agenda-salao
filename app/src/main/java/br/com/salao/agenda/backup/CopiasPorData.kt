@@ -6,7 +6,7 @@ import java.time.YearMonth
 private const val DIARIAS = 7
 private const val MENSAIS = 12
 
-/** Cópia inteira da planilha de um dia, num arquivo à parte. [origem] é a planilha que recebe os envios. */
+/** Cópia dos dados enviados num dia, num arquivo à parte. [origem] é a planilha que recebe os envios. */
 data class CopiaPorData(
     val id: String, val origem: String, val quando: LocalDateTime, val nome: String,
     /** Hora da criação dada pelo Drive, que não depende do relógio do celular. */
@@ -20,6 +20,9 @@ sealed interface OrigemDaPlanilha {
 
     /** O Drive não respondeu, ou a cópia não diz de onde saiu. Não pode virar o destino dos envios. */
     data object Desconhecida : OrigemDaPlanilha
+
+    /** Uma cópia por data que o app começou e não terminou de gravar. Não pode ser restaurada nem receber envios. */
+    data object Incompleta : OrigemDaPlanilha
 }
 
 fun nomeDaCopia(quando: LocalDateTime) = "Agenda do Salão - Cópia de ${quando.toLocalDate()}"
