@@ -30,13 +30,15 @@ class EntregaAvisosTest {
     @Before fun permitir() = shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
     @After fun restaurar() = TimeZone.setDefault(original)
 
+    @Suppress("DEPRECATION")
     @Test fun entregaDeAtendimentoDepoisDeDesligarNaoPublica() {
-        val pendente = Intent(app, LembreteReceiver::class.java)
-            .putExtra(LembreteReceiver.EXTRA_ID, 42L)
-            .putExtra(LembreteReceiver.EXTRA_TITULO, "Teste")
-        Entregas.marcar(app, 42L, pendente)
+        kotlinx.coroutines.runBlocking {
+            app.repository.agendar(app.repository.cadastrarCliente("Teste", ""), "Corte", java.time.LocalDate.now().plusDays(2).toString(), "14:00", 30, 1000)
+        }
+        val pendente = shadowOf(alarmes.scheduledAlarms.last().operation).savedIntent.let(::Intent)
+        assertEquals(LembreteReceiver::class.java.name, pendente.component?.className)
         app.preferencias.mudar { it.copy(lembretes = false) }
-        LembreteReceiver().onReceive(app, pendente)
+        entregarAgora(app, pendente)
         assertTrue(avisos.activeNotifications.isEmpty())
     }
 

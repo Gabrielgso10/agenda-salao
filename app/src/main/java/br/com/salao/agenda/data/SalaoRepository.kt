@@ -200,7 +200,7 @@ class SalaoRepository(
             )
             ag.copy(id = dao.inserirAgendamento(ag)) to cliente
         }
-        lembretes.agendar(novo, cliente.nome)
+        lembretes.agendar(novo)
         novo.id
     }
 
@@ -215,7 +215,7 @@ class SalaoRepository(
         servicoId: Long?,
         observacoes: String? = null,
     ) = alarmes.withLock {
-        val (editado, cliente) = db.withTransaction {
+        val editado = db.withTransaction {
             val atual = dao.agendamento(id) ?: throw RegraNegocioException("Agendamento não encontrado.")
             if (atual.status != StatusAgendamento.ATIVO) throw RegraNegocioException("Agendamento cancelado não pode ser editado.")
             if (servico.isBlank()) throw RegraNegocioException("Informe o serviço.")
@@ -238,11 +238,11 @@ class SalaoRepository(
             dao.atualizarAgendamento(novo)
             // Parcelas foram calculadas sobre o valor antigo; com valor novo, precisam ser refeitas.
             if (valorCentavos != atual.valorCentavos) dao.apagarParcelas(id)
-            novo to dao.cliente(atual.clienteId)
+            novo
         }
         // A notificação antiga pode já estar na bandeja, com horário ou serviço desatualizado.
         lembretes.cancelar(id)
-        lembretes.agendar(editado, cliente?.nome ?: "")
+        lembretes.agendar(editado)
     }
 
     /** Cancela mantendo o histórico. Pagamentos já feitos continuam registrados. */
@@ -271,6 +271,12 @@ class SalaoRepository(
     /** Recria alarmes após reinício, atualização ou mudança no relógio, e uma vez por dia para os horários que entram na janela. */
     suspend fun reagendarLembretesFuturos() = alarmes.withLock { reagendar() }
 
+    /** Entrega um lembrete só se o atendimento continua ativo. A trava impede que uma restauração troque a base no meio. */
+    suspend fun conferirLembrete(id: Long, entregar: (Agendamento, String) -> Unit) = alarmes.withLock {
+        val atendimento = dao.agendamento(id)?.takeIf { it.status == StatusAgendamento.ATIVO } ?: return@withLock
+        entregar(atendimento, dao.cliente(atendimento.clienteId)?.nome ?: "")
+    }
+
     /** De UTC−12 a UTC+14 o calendário pode avançar duas datas, e o alarme antigo ainda pode estar ativo. */
     private suspend fun comAlarmePossivel() = dao.agendamentosAtivosDesde(dataAtual().minusDays(2).toString())
 
@@ -281,7 +287,7 @@ class SalaoRepository(
         // Também elimina o que sobrou de uma restauração em que a limpeza falhou ou o app foi encerrado no meio.
         passos.tentar { lembretes.cancelarExceto(ativos.map { it.id }.toSet()) }
         for (ag in passados) passos.tentar { lembretes.cancelar(ag.id) }
-        for (ag in ativos) passos.tentar { lembretes.agendar(ag, dao.cliente(ag.clienteId)?.nome ?: "") }
+        for (ag in ativos) passos.tentar { lembretes.agendar(ag) }
         passos.concluir()
     }
 

@@ -6,6 +6,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.time.LocalDateTime
+import java.util.UUID
+import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -15,6 +17,9 @@ import org.json.JSONObject
 class PlanilhasHttp(
     private val base: String = BASE_PADRAO,
     private val limitePorEnvio: Int = LIMITE_POR_ENVIO,
+    /** Código aleatório deste celular, para reconhecer as abas provisórias que ele mesmo criou. */
+    private val instalacao: String = "",
+    private val agora: () -> Long = System::currentTimeMillis,
     private val token: suspend () -> String,
 ) : PlanilhasApi {
 
@@ -34,8 +39,12 @@ class PlanilhasHttp(
         if (arquivo.optString("id") != id || arquivo.optBoolean("trashed", true) ||
             !arquivo.optBoolean("ownedByMe") || donos?.length() != 1 || dono?.optBoolean("me") != true
         ) throw PlanilhaInacessivelException("Propriedade não confirmada.")
-        if (arquivo.optJSONObject("appProperties")?.optString(MARCA) == COPIA) {
-            throw RegraNegocioException("Esta é uma cópia por data e não recebe envios. Desconecte e escolha a planilha de backup.")
+        when (classificar(arquivo)) {
+            OrigemDaPlanilha.Principal -> Unit
+            is OrigemDaPlanilha.Copia ->
+                throw RegraNegocioException("Esta é uma cópia por data e não recebe envios. Desconecte e escolha a planilha de backup.")
+            OrigemDaPlanilha.Desconhecida ->
+                throw RegraNegocioException("O Google Drive não confirmou que este arquivo é a planilha de backup. Desconecte e escolha outra planilha.")
         }
         return (dono.opt("permissionId") as? String)?.takeIf { it.isNotBlank() }
             ?: throw PlanilhaInacessivelException("Conta não identificada.")
@@ -68,20 +77,13 @@ class PlanilhasHttp(
 
     override suspend fun substituir(id: String, conteudo: Map<String, List<Linha>>) {
         val url = "$base/${enc(id)}"
-        val folhas = chamar("GET", "$url?fields=sheets(properties(sheetId,title,gridProperties))", null)
-            .getJSONArray("sheets")
-        val porNome = (0 until folhas.length()).map {
-            folhas.getJSONObject(it).getJSONObject("properties")
-        }.associateBy { it.getString("title") }
+        val folhas = chamar("GET", "$url?fields=sheets(properties(sheetId,title,gridProperties),developerMetadata(metadataKey,metadataValue))", null)
+            .getJSONArray("sheets").let { lista -> (0 until lista.length()).map(lista::getJSONObject) }
+        val porNome = folhas.map { it.getJSONObject("properties") }.associateBy { it.getString("title") }
 
         // Restos de um envio em partes interrompido. Sem a limpeza, iriam também para as cópias por data.
-        // Só o nome exato que o app cria: uma aba da pessoa, com outro nome, fica como está.
-        val sobras = conteudo.keys.mapNotNull { porNome[PROVISORIA + it] }.map { excluirAba(it.getInt("sheetId")) }
+        val sobras = sobrasDeEnvio(folhas, conteudo.keys).map(::excluirAba)
         val linhasJson = conteudo.mapValues { (_, linhas) -> linhas.map(::linhaJson) }
-        // O Google recomenda até 2 MB por envio. Abaixo disso, um único pedido já troca tudo ou nada.
-        if (linhasJson.values.sumOf { linhas -> linhas.sumOf { it.bytes() } } > limitePorEnvio) {
-            return substituirEmPartes(url, porNome, sobras, conteudo, linhasJson)
-        }
         val pedidos = JSONArray(sobras)
         for ((nome, linhas) in conteudo) {
             val aba = porNome.getValue(nome)
@@ -99,8 +101,34 @@ class PlanilhasHttp(
             val faixa = JSONObject().put("sheetId", folha).put("endColumnIndex", largura)
             pedidos.put(gravar(linhasJson.getValue(nome)).apply { getJSONObject("updateCells").put("range", faixa) })
         }
-        chamar("POST", "$url:batchUpdate", JSONObject().put("requests", pedidos))
+        val corpo = JSONObject().put("requests", pedidos)
+        // O Google recomenda até 2 MB por envio. Abaixo disso, um único pedido já troca tudo ou nada.
+        if (corpo.toString().bytes() > limitePorEnvio) return substituirEmPartes(url, porNome, sobras, conteudo, linhasJson)
+        chamar("POST", "$url:batchUpdate", corpo)
     }
+
+    /**
+     * Abas provisórias de envios interrompidos, reconhecidas pela marca que só este app consegue gravar e ler,
+     * nunca só pelo nome. Uma aba que a pessoa criou ou renomeou não é sobra. Se outro celular estiver no meio
+     * de um envio, este para antes de gravar.
+     */
+    private fun sobrasDeEnvio(folhas: List<JSONObject>, abas: Set<String>): List<Int> = folhas.mapNotNull { folha ->
+        val marcas = folha.optJSONArray("developerMetadata") ?: return@mapNotNull null
+        val valor = (0 until marcas.length()).map(marcas::getJSONObject)
+            .firstOrNull { it.optString("metadataKey") == MARCA_ENVIO }?.optString("metadataValue") ?: return@mapNotNull null
+        val partes = valor.split('|').takeIf { it.size == 3 } ?: return@mapNotNull null
+        val (dono, operacao, inicio) = partes
+        val aba = folha.getJSONObject("properties")
+        // Depois da troca, a aba oficial continua com a marca, mas já não tem o nome provisório.
+        if (abas.none { nomeProvisorio(it, operacao) == aba.getString("title") }) return@mapNotNull null
+        val idade = agora() - (inicio.toLongOrNull() ?: 0)
+        if (dono != instalacao && idade in -PRAZO_DE_ENVIO..PRAZO_DE_ENVIO) {
+            throw RegraNegocioException("Outro celular está enviando um backup para esta planilha. Tente de novo em uma hora.")
+        }
+        aba.getInt("sheetId")
+    }
+
+    private fun nomeProvisorio(aba: String, operacao: String) = "Enviando $aba ($operacao)"
 
     /**
      * As partes vão para abas provisórias. Só depois de todas chegarem, um último pedido, que o Google aplica
@@ -110,23 +138,29 @@ class PlanilhasHttp(
         url: String, porNome: Map<String, JSONObject>, sobras: List<JSONObject>,
         conteudo: Map<String, List<Linha>>, linhasJson: Map<String, List<String>>,
     ) {
+        val operacao = UUID.randomUUID().toString().take(8)
+        val marca = "$instalacao|$operacao|${agora()}"
+        val usados = porNome.values.map { it.getInt("sheetId") }.toMutableSet()
+        // O número da aba é escolhido aqui para a aba e a marca nascerem no mesmo pedido.
+        val provisorias = conteudo.keys.map { nome ->
+            nome to generateSequence { Random.nextInt(1, Int.MAX_VALUE) }.first(usados::add)
+        }
         val preparo = JSONArray(sobras)
-        for ((nome, linhas) in conteudo) {
+        for ((nome, folha) in provisorias) {
+            val linhas = conteudo.getValue(nome)
             val grade = JSONObject().put("rowCount", linhas.size).put("columnCount", linhas.maxOf { it.size })
-            preparo.put(JSONObject().put("addSheet", JSONObject().put("properties",
-                JSONObject().put("title", PROVISORIA + nome).put("gridProperties", grade))))
+            preparo.put(JSONObject().put("addSheet", JSONObject().put("properties", JSONObject()
+                .put("sheetId", folha).put("title", nomeProvisorio(nome, operacao)).put("gridProperties", grade))))
+            preparo.put(JSONObject().put("createDeveloperMetadata", JSONObject().put("developerMetadata", JSONObject()
+                .put("metadataKey", MARCA_ENVIO).put("metadataValue", marca).put("visibility", "PROJECT")
+                .put("location", JSONObject().put("sheetId", folha)))))
         }
-        val respostas = chamar("POST", "$url:batchUpdate", JSONObject().put("requests", preparo)).getJSONArray("replies")
-        val provisorias = conteudo.keys.mapIndexed { i, nome ->
-            nome to respostas.getJSONObject(sobras.size + i).getJSONObject("addSheet").getJSONObject("properties").getInt("sheetId")
-        }
+        chamar("POST", "$url:batchUpdate", JSONObject().put("requests", preparo))
 
         for ((nome, folha) in provisorias) {
             var inicio = 0
-            for (parte in emPartes(linhasJson.getValue(nome))) {
-                val posicao = JSONObject().put("sheetId", folha).put("rowIndex", inicio).put("columnIndex", 0)
-                val pedido = gravar(parte).apply { getJSONObject("updateCells").put("start", posicao) }
-                chamar("POST", "$url:batchUpdate", JSONObject().put("requests", JSONArray().put(pedido)))
+            for (parte in emPartes(linhasJson.getValue(nome), corpoDaParte(folha, Int.MAX_VALUE, emptyList()).toString().bytes())) {
+                chamar("POST", "$url:batchUpdate", corpoDaParte(folha, inicio, parte))
                 inicio += parte.size
             }
         }
@@ -140,14 +174,20 @@ class PlanilhasHttp(
         chamar("POST", "$url:batchUpdate", JSONObject().put("requests", troca))
     }
 
-    private fun emPartes(linhas: List<String>): List<List<String>> {
+    private fun corpoDaParte(folha: Int, inicio: Int, linhas: List<String>): JSONObject {
+        val posicao = JSONObject().put("sheetId", folha).put("rowIndex", inicio).put("columnIndex", 0)
+        return JSONObject().put("requests", JSONArray().put(gravar(linhas).apply { getJSONObject("updateCells").put("start", posicao) }))
+    }
+
+    /** [envelope] são os bytes do pedido sem nenhuma linha. Uma linha nunca é dividida: sozinha, pode passar do limite. */
+    private fun emPartes(linhas: List<String>, envelope: Int): List<List<String>> {
         val partes = mutableListOf(mutableListOf<String>())
-        var tamanho = 0
+        var tamanho = envelope
         for (linha in linhas) {
-            val bytes = linha.bytes()
+            val bytes = linha.bytes() + 1 // a vírgula entre as linhas
             if (tamanho + bytes > limitePorEnvio && partes.last().isNotEmpty()) {
                 partes += mutableListOf<String>()
-                tamanho = 0
+                tamanho = envelope
             }
             partes.last() += linha
             tamanho += bytes
@@ -172,18 +212,26 @@ class PlanilhasHttp(
     private fun excluirAba(folha: Int) = JSONObject().put("deleteSheet", JSONObject().put("sheetId", folha))
 
     override suspend fun copias(): List<CopiaPorData> = arquivos(COPIA).mapNotNull { arquivo ->
-        val dados = arquivo.optJSONObject("appProperties") ?: return@mapNotNull null
-        val quando = runCatching { LocalDateTime.parse(dados.optString("quando")) }.getOrNull() ?: return@mapNotNull null
-        val origem = dados.optString("origem").ifBlank { return@mapNotNull null }
-        CopiaPorData(arquivo.getString("id"), origem, quando, arquivo.optString("name"), arquivo.optString("createdTime"))
+        val origem = classificar(arquivo) as? OrigemDaPlanilha.Copia ?: return@mapNotNull null
+        val quando = runCatching { LocalDateTime.parse(arquivo.getJSONObject("appProperties").getString("quando")) }.getOrNull()
+            ?: return@mapNotNull null
+        CopiaPorData(arquivo.getString("id"), origem.de, quando, arquivo.optString("name"), arquivo.optString("createdTime"))
     }
 
     override suspend fun origem(id: String): OrigemDaPlanilha {
         val arquivo = chamar("GET", "$drive/files/${enc(id)}?fields=id,appProperties", null)
-        if (arquivo.optString("id") != id) return OrigemDaPlanilha.Desconhecida
-        val marcas = arquivo.optJSONObject("appProperties")
-        if (marcas?.optString(MARCA) != COPIA) return OrigemDaPlanilha.Principal
-        return marcas.optString("origem").ifBlank { null }?.let(OrigemDaPlanilha::Copia) ?: OrigemDaPlanilha.Desconhecida
+        return if (arquivo.opt("id") == id) classificar(arquivo) else OrigemDaPlanilha.Desconhecida
+    }
+
+    /** O Drive omite appProperties num arquivo sem marcas, como a planilha principal. Qualquer resposta incoerente é desconhecida. */
+    private fun classificar(arquivo: JSONObject): OrigemDaPlanilha {
+        if (!arquivo.has("appProperties")) return OrigemDaPlanilha.Principal
+        val marcas = arquivo.optJSONObject("appProperties") ?: return OrigemDaPlanilha.Desconhecida
+        if (!marcas.has(MARCA)) return OrigemDaPlanilha.Principal
+        val origem = marcas.opt("origem") as? String
+        return if (marcas.opt(MARCA) == COPIA && origem != null && ID.matches(origem) && origem != arquivo.opt("id")) {
+            OrigemDaPlanilha.Copia(origem)
+        } else OrigemDaPlanilha.Desconhecida
     }
 
     override suspend fun guardarCopia(origem: String, quando: LocalDateTime): CopiaPorData {
@@ -298,7 +346,9 @@ class PlanilhasHttp(
         }
 
         private const val LIMITE_POR_ENVIO = 1_500_000
-        private const val PROVISORIA = "Enviando "
+        private const val MARCA_ENVIO = "agendaSalao.envio"
+        private const val PRAZO_DE_ENVIO = 60 * 60_000L
+        private val ID = Regex("[A-Za-z0-9_-]+")
         private const val MARCA = "agendaSalao"
         private const val COPIA = "copia"
         private const val PASTA = "pasta"

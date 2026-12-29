@@ -254,7 +254,7 @@ class BackupViewModelTest {
             },
             "nova" to {},
         )
-        for ((caso, preparar) in preparos) for (erro in listOf(java.io.IOException(), PlanilhasHttp.ErroHttp(403, ""), PlanilhasHttp.ErroHttp(503, ""))) {
+        for ((caso, preparar) in preparos) for (erro in listOf(java.io.IOException(), java.net.SocketTimeoutException(), PlanilhasHttp.ErroHttp(403, ""), PlanilhasHttp.ErroHttp(503, ""))) {
             val (antes, depois, msg) = restaurarLink(preparar) { throw erro }
             assertEquals(caso, antes, depois)
             assertTrue(msg, "não confirmou" in msg && ("não mudou" in msg || "nenhuma planilha foi conectada" in msg))

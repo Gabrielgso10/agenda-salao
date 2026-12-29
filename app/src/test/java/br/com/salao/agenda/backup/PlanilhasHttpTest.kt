@@ -1,5 +1,6 @@
 package br.com.salao.agenda.backup
 
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -72,48 +73,151 @@ class PlanilhasHttpTest {
 
     private fun corpo() = JSONObject(servidor.takeRequest().body.readUtf8())
 
-    /** Limite pequeno: cada linha vira uma parte. A aba "Enviando Info" sobrou de um envio interrompido. */
-    private fun prepararPartes(): PlanilhasHttp {
-        servidor.enqueue(MockResponse().setBody("""{"sheets":[
-            {"properties":{"title":"Info","sheetId":0,"gridProperties":{"rowCount":100,"columnCount":26}}},
-            {"properties":{"title":"Clientes","sheetId":7,"gridProperties":{"rowCount":1,"columnCount":26}}},
-            {"properties":{"title":"Enviando Info","sheetId":9,"gridProperties":{"rowCount":1,"columnCount":2}}}]}"""))
-        servidor.enqueue(MockResponse().setBody("""{"replies":[{},{"addSheet":{"properties":{"sheetId":20}}},{"addSheet":{"properties":{"sheetId":21}}}]}"""))
-        return PlanilhasHttp(servidor.url("/v4/spreadsheets").toString().trimEnd('/'), 10) { "t" }
+    private val inicio = 1_800_000_000_000L
+    private fun envio(limite: Int = 10, instalacao: String = "meu", agora: Long = inicio) =
+        PlanilhasHttp(servidor.url("/v4/spreadsheets").toString().trimEnd('/'), limite, instalacao, { agora }) { "t" }
+
+    private fun aba(titulo: String, id: Int, marca: String? = null) = """{"properties":{"title":"$titulo","sheetId":$id,"gridProperties":{"rowCount":100,"columnCount":26}}""" +
+        (marca?.let { ""","developerMetadata":[{"metadataKey":"agendaSalao.envio","metadataValue":"$it"}]""" } ?: "") + "}"
+
+    private fun abas(vararg extras: String) {
+        servidor.enqueue(MockResponse().setBody("""{"sheets":[${(listOf(aba("Info", 0), aba("Clientes", 7)) + extras).joinToString(",")}]}"""))
     }
+
+    private fun JSONObject.pedidos() = getJSONArray("requests").let { lista -> (0 until lista.length()).map(lista::getJSONObject) }
+    private fun List<JSONObject>.apagadas() = mapNotNull { it.optJSONObject("deleteSheet")?.getInt("sheetId") }
 
     private val conteudo = mapOf("Info" to listOf(listOf("chave", "valor")), "Clientes" to listOf(listOf("id", "nome"), listOf(1, "=x")))
 
+    /** Limite pequeno: cada linha vira uma parte. */
     @Test fun envioGrandeVaiEmPartesESoNoFimTrocaAsAbas() = runTest {
-        val api = prepararPartes()
-        repeat(4) { servidor.enqueue(MockResponse().setBody("{}")) }
-        api.substituir("abc", conteudo)
+        abas(aba("Enviando Info (velho)", 9, "meu|velho|5"))
+        repeat(5) { servidor.enqueue(MockResponse().setBody("{}")) }
+        envio().substituir("abc", conteudo)
         assertEquals(6, servidor.requestCount)
-        servidor.takeRequest()
-        val preparo = corpo().getJSONArray("requests")
-        assertEquals(9, preparo.getJSONObject(0).getJSONObject("deleteSheet").getInt("sheetId"))
-        val nova = preparo.getJSONObject(2).getJSONObject("addSheet").getJSONObject("properties")
-        assertEquals("Enviando Clientes", nova.getString("title"))
-        assertEquals(2, nova.getJSONObject("gridProperties").getInt("rowCount"))
-        val partes = List(3) { corpo().getJSONArray("requests").getJSONObject(0).getJSONObject("updateCells") }
-        assertEquals(listOf(20 to 0, 21 to 0, 21 to 1), partes.map { it.getJSONObject("start").let { s -> s.getInt("sheetId") to s.getInt("rowIndex") } })
+        assertTrue("developerMetadata" in servidor.takeRequest().path!!)
+        val preparo = corpo().pedidos()
+        assertEquals(listOf(9), preparo.apagadas())
+        val novas = preparo.mapNotNull { it.optJSONObject("addSheet")?.getJSONObject("properties") }
+        val (info, clientes) = novas.map { it.getInt("sheetId") }
+        val marcas = preparo.mapNotNull { it.optJSONObject("createDeveloperMetadata")?.getJSONObject("developerMetadata") }
+        assertEquals(listOf(info, clientes), marcas.map { it.getJSONObject("location").getInt("sheetId") })
+        assertTrue(marcas.all { it.getString("visibility") == "PROJECT" })
+        val operacao = marcas.map { it.getString("metadataValue") }.distinct().single().split("|")
+        assertEquals("meu" to "$inicio", operacao[0] to operacao[2])
+        assertEquals(listOf("Enviando Info (${operacao[1]})", "Enviando Clientes (${operacao[1]})"), novas.map { it.getString("title") })
+        assertEquals(2, novas[1].getJSONObject("gridProperties").getInt("rowCount"))
+        val partes = List(3) { corpo().pedidos().single().getJSONObject("updateCells") }
+        assertEquals(listOf(info to 0, clientes to 0, clientes to 1), partes.map { it.getJSONObject("start").let { s -> s.getInt("sheetId") to s.getInt("rowIndex") } })
         val valor = partes[2].getJSONArray("rows").getJSONObject(0).getJSONArray("values").getJSONObject(1)
         assertEquals("=x", valor.getJSONObject("userEnteredValue").getString("stringValue"))
-        val troca = corpo().getJSONArray("requests")
-        assertEquals(listOf(0, 7), List(2) { troca.getJSONObject(it).getJSONObject("deleteSheet").getInt("sheetId") })
-        val nomes = List(2) { troca.getJSONObject(it + 2).getJSONObject("updateSheetProperties").getJSONObject("properties") }
-        assertEquals(listOf(20 to "Info", 21 to "Clientes"), nomes.map { it.getInt("sheetId") to it.getString("title") })
+        val troca = corpo().pedidos()
+        assertEquals(listOf(0, 7), troca.apagadas())
+        val nomes = troca.mapNotNull { it.optJSONObject("updateSheetProperties")?.getJSONObject("properties") }
+        assertEquals(listOf(info to "Info", clientes to "Clientes"), nomes.map { it.getInt("sheetId") to it.getString("title") })
     }
 
-    @Test fun parteQueFalhaNaoTocaNasAbasValidas() = runTest {
-        val api = prepararPartes()
-        servidor.enqueue(MockResponse().setBody("{}"))
+    @Test fun parteQueFalhaNaoTocaNasAbasValidasEOProximoEnvioPequenoLimpa() = runTest {
+        abas()
+        repeat(2) { servidor.enqueue(MockResponse().setBody("{}")) }
         servidor.enqueue(MockResponse().setResponseCode(503))
-        assertTrue(runCatching { api.substituir("abc", conteudo) }.exceptionOrNull() is PlanilhasHttp.ErroHttp)
+        assertTrue(runCatching { envio().substituir("abc", conteudo) }.exceptionOrNull() is PlanilhasHttp.ErroHttp)
         assertEquals(4, servidor.requestCount)
         servidor.takeRequest()
-        val pedidos = List(3) { corpo().toString() }
-        assertTrue(pedidos.none { "updateSheetProperties" in it || "\"deleteSheet\":{\"sheetId\":0}" in it || "\"deleteSheet\":{\"sheetId\":7}" in it })
+        val enviados = List(3) { corpo().pedidos() }
+        assertTrue(enviados.all { it.apagadas().isEmpty() && it.none { p -> p.has("updateSheetProperties") } })
+        // O que ficou na planilha, exatamente como o envio interrompido criou.
+        val marca = enviados[0].firstNotNullOf { it.optJSONObject("createDeveloperMetadata") }.getJSONObject("developerMetadata").getString("metadataValue")
+        val criadas = enviados[0].mapNotNull { it.optJSONObject("addSheet")?.getJSONObject("properties") }
+        abas(*criadas.map { aba(it.getString("title"), it.getInt("sheetId"), marca) }.toTypedArray())
+        servidor.enqueue(MockResponse().setBody("{}"))
+        envio(limite = 100_000).substituir("abc", conteudo)
+        servidor.takeRequest()
+        val pequeno = corpo().pedidos()
+        assertEquals(criadas.map { it.getInt("sheetId") }, pequeno.apagadas())
+        assertEquals("limpeza e dados no mesmo pedido", 2, pequeno.count { it.has("updateCells") })
+    }
+
+    @Test fun abaSemProvaDeSerDoAppNuncaEApagada() = runTest {
+        for (limite in listOf(10, 100_000)) {
+            abas(
+                aba("Enviando Info", 91), // da pessoa, ou de uma versão que não marcava
+                aba("Minhas anotações", 92, "meu|velho|5"), // provisória que a pessoa renomeou
+                aba("Enviando Clientes (velho)", 93), // nome igual, sem marca
+                aba("Enviando Info (velho)", 94, "invalida"),
+            )
+            repeat(5) { servidor.enqueue(MockResponse().setBody("{}")) }
+            val antes = servidor.requestCount
+            envio(limite).substituir("abc", conteudo)
+            val apagadas = List(servidor.requestCount - antes) { servidor.takeRequest().body.readUtf8() }
+                .filter { it.isNotEmpty() }.flatMap { JSONObject(it).pedidos().apagadas() }
+            assertEquals(if (limite == 10) listOf(0, 7) else emptyList<Int>(), apagadas)
+            servidor.shutdown()
+            setUp()
+        }
+    }
+
+    @Test fun abaOficialQueJaFoiProvisoriaNaoEApagada() = runTest {
+        servidor.enqueue(MockResponse().setBody("""{"sheets":[${aba("Info", 0, "outro|velho|$inicio")},${aba("Clientes", 7, "meu|velho|5")}]}"""))
+        servidor.enqueue(MockResponse().setBody("{}"))
+        envio(100_000).substituir("abc", conteudo)
+        servidor.takeRequest()
+        assertTrue(corpo().pedidos().apagadas().isEmpty())
+    }
+
+    @Test fun envioDeOutroCelularEmAndamentoParaAntesDeGravar() = runTest {
+        for (limite in listOf(10, 100_000)) {
+            abas(aba("Enviando Info (op)", 9, "outro|op|${inicio - 60_000}"))
+            val antes = servidor.requestCount
+            val erro = runCatching { envio(limite).substituir("abc", conteudo) }.exceptionOrNull()
+            assertTrue("$erro", erro is br.com.salao.agenda.domain.RegraNegocioException && "Outro celular" in erro.message!!)
+            assertEquals("só a consulta", antes + 1, servidor.requestCount)
+            servidor.takeRequest()
+        }
+        // Duas horas depois, é resto de um envio que morreu.
+        abas(aba("Enviando Info (op)", 9, "outro|op|${inicio - 7_200_000}"))
+        servidor.enqueue(MockResponse().setBody("{}"))
+        envio(100_000).substituir("abc", conteudo)
+        servidor.takeRequest()
+        assertEquals(listOf(9), corpo().pedidos().apagadas())
+    }
+
+    /** Os dois consultaram a planilha antes de qualquer um criar as provisórias. */
+    @Test fun doisEnviosIntercaladosNaoMisturamAbas() = runTest {
+        val folhas = mutableMapOf(0 to "Info", 7 to "Clientes")
+        val dados = mutableMapOf<Int, String>()
+        servidor.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            @Synchronized override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                if (request.method == "GET") return MockResponse().setBody("""{"sheets":[${aba("Info", 0)},${aba("Clientes", 7)}]}""")
+                val novas = folhas.toMutableMap()
+                val gravados = mutableMapOf<Int, String>()
+                for (p in JSONObject(request.body.readUtf8()).pedidos()) {
+                    p.optJSONObject("addSheet")?.getJSONObject("properties")?.let {
+                        if (it.getInt("sheetId") in novas || it.getString("title") in novas.values) return MockResponse().setResponseCode(400)
+                        novas[it.getInt("sheetId")] = it.getString("title")
+                    }
+                    p.optJSONObject("updateCells")?.let { u ->
+                        val id = u.getJSONObject("start").getInt("sheetId")
+                        if (id !in novas) return MockResponse().setResponseCode(400)
+                        gravados[id] = (dados[id] ?: "") + u.getJSONArray("rows")
+                    }
+                    p.optJSONObject("deleteSheet")?.let { novas.remove(it.getInt("sheetId")) ?: return MockResponse().setResponseCode(400) }
+                    p.optJSONObject("updateSheetProperties")?.getJSONObject("properties")?.let { novas[it.getInt("sheetId")] = it.getString("title") }
+                }
+                folhas.clear(); folhas.putAll(novas); dados.putAll(gravados)
+                return MockResponse().setBody("{}")
+            }
+        }
+        fun de(nome: String) = mapOf("Info" to listOf(listOf(nome)), "Clientes" to listOf(listOf(nome), listOf(nome)))
+        val a = async(kotlinx.coroutines.Dispatchers.IO) { runCatching { envio(instalacao = "a").substituir("abc", de("do-a")) } }
+        val b = async(kotlinx.coroutines.Dispatchers.IO) { runCatching { envio(instalacao = "b").substituir("abc", de("do-b")) } }
+        val resultados = listOf(a.await(), b.await())
+        assertEquals("um vence e o outro é recusado inteiro", 1, resultados.count { it.isSuccess })
+        val vencedor = if (resultados[0].isSuccess) "do-a" else "do-b"
+        val perdedor = if (vencedor == "do-a") "do-b" else "do-a"
+        val oficiais = folhas.filterValues { it == "Info" || it == "Clientes" }.keys
+        assertEquals(2, oficiais.size)
+        assertTrue(oficiais.all { vencedor in dados.getValue(it) && perdedor !in dados.getValue(it) })
     }
 
     @Test fun listaSoCopiasDoAppEmTodasAsPaginas() = runTest {
@@ -168,36 +272,38 @@ class PlanilhasHttpTest {
         assertEquals("{\"trashed\":true}", lixeira.body.readUtf8())
     }
 
-    @Test fun envioPequenoLimpaSobrasEPreservaAbasDaPessoa() = runTest {
-        servidor.enqueue(MockResponse().setBody("""{"sheets":[
-            {"properties":{"title":"Info","sheetId":0,"gridProperties":{"rowCount":100,"columnCount":26}}},
-            {"properties":{"title":"Clientes","sheetId":7,"gridProperties":{"rowCount":100,"columnCount":26}}},
-            {"properties":{"title":"Enviando Clientes","sheetId":9,"gridProperties":{"rowCount":1,"columnCount":2}}},
-            {"properties":{"title":"Enviando convites","sheetId":10,"gridProperties":{"rowCount":1,"columnCount":2}}},
-            {"properties":{"title":"Minhas contas","sheetId":11,"gridProperties":{"rowCount":1,"columnCount":2}}}]}"""))
+    @Test fun limiteContaBytesDoPedidoInteiro() = runTest {
+        for (texto in listOf("ã".repeat(450), "ã".repeat(600))) {
+            abas()
+            repeat(9) { servidor.enqueue(MockResponse().setBody("{}")) }
+            val linhas = mapOf("Info" to List(5) { listOf(texto) })
+            envio(limite = 2_000).substituir("abc", linhas)
+            val tamanhos = List(servidor.requestCount) { servidor.takeRequest() }.filter { it.method == "POST" }.map { it.bodySize }
+            assertTrue("$tamanhos", tamanhos.size > 2 && tamanhos.all { it <= 2_000 })
+            servidor.shutdown()
+            setUp()
+        }
+        abas()
         servidor.enqueue(MockResponse().setBody("{}"))
-        api.substituir("abc", conteudo)
-        assertEquals("limpeza e dados no mesmo pedido", 2, servidor.requestCount)
-        servidor.takeRequest()
-        val pedidos = corpo().getJSONArray("requests")
-        val apagadas = (0 until pedidos.length()).mapNotNull { pedidos.getJSONObject(it).optJSONObject("deleteSheet")?.getInt("sheetId") }
-        assertEquals(listOf(9), apagadas)
-        assertEquals(2, (0 until pedidos.length()).count { pedidos.getJSONObject(it).has("updateCells") })
+        envio(limite = 2_000).substituir("abc", mapOf("Info" to listOf(listOf("ã".repeat(450)))))
+        assertEquals("cabe num pedido só", 2, servidor.requestCount)
     }
 
-    @Test fun limiteContaBytesENaoLetras() = runTest {
-        fun abas() = MockResponse().setBody("""{"sheets":[{"properties":{"title":"Info","sheetId":0,"gridProperties":{"rowCount":9,"columnCount":9}}}]}""")
-        suspend fun pedidosPara(texto: String): Int {
-            val antes = servidor.requestCount
-            servidor.enqueue(abas())
-            servidor.enqueue(MockResponse().setBody("""{"replies":[{"addSheet":{"properties":{"sheetId":20}}}]}"""))
-            repeat(2) { servidor.enqueue(MockResponse().setBody("{}")) }
-            val http = PlanilhasHttp(servidor.url("/v4/spreadsheets").toString().trimEnd('/'), 1000) { "t" }
-            http.substituir("abc", mapOf("Info" to listOf(listOf(texto))))
-            return servidor.requestCount - antes
+    @Test fun marcaIncoerenteNaoIndicaOrigemNemRecebeEnvio() = runTest {
+        val incoerentes = listOf(
+            """{"agendaSalao":"copia","origem":"b"}""", "\"invalido\"", """{"agendaSalao":"copia","origem":null}""",
+            """{"agendaSalao":"copia","origem":7}""", """{"agendaSalao":"copia","origem":"../x"}""", """{"agendaSalao":"pasta"}""", "null",
+        )
+        for (marcas in incoerentes) {
+            servidor.enqueue(MockResponse().setBody("""{"id":"b","appProperties":$marcas}"""))
+            assertEquals(marcas, OrigemDaPlanilha.Desconhecida, api.origem("b"))
+            servidor.enqueue(MockResponse().setBody("""{"id":"b","trashed":false,"ownedByMe":true,"owners":[{"me":true,"permissionId":"A"}],"appProperties":$marcas}"""))
+            assertTrue(marcas, runCatching { api.proprietario("b") }.exceptionOrNull() is br.com.salao.agenda.domain.RegraNegocioException)
+            servidor.enqueue(MockResponse().setBody("""{"files":[{"id":"b","name":"x","appProperties":$marcas}]}"""))
+            assertTrue(marcas, api.copias().isEmpty())
         }
-        assertEquals("acentos passam do limite em bytes", 4, pedidosPara("ã".repeat(600)))
-        assertEquals("as mesmas letras sem acento cabem", 2, pedidosPara("a".repeat(600)))
+        servidor.enqueue(MockResponse().setBody("""{"id":"b","appProperties":{"outra":"coisa"}}"""))
+        assertEquals(OrigemDaPlanilha.Principal, api.origem("b"))
     }
 
     @Test fun origemConsultaSoOArquivoDoLink() = runTest {

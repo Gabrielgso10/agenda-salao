@@ -222,7 +222,7 @@ class SalaoRepositoryTest {
     @Test fun lembretesAcompanhamOAgendamento() = runTest {
         val cli = repo.cadastrarCliente("Ana", "")
         val a = repo.agendar(cli, "Escova", dia, "10:00", 60, 8000)
-        assertEquals("Ana", lembretes.agendados[a])
+        assertEquals("Escova", lembretes.agendados[a])
         repo.editarAgendamento(a, "Escova", dia, "11:00", 60, 8000, null)
         assertEquals("11:00", lembretes.horas[a])
         repo.cancelarAgendamento(a)
@@ -343,8 +343,8 @@ class SalaoRepositoryTest {
         val agendados = mutableMapOf<Long, String>()
         var falharAoCancelar: Long? = null
         val horas = mutableMapOf<Long, String>()
-        override fun agendar(agendamento: Agendamento, nomeCliente: String) {
-            agendados[agendamento.id] = nomeCliente
+        override fun agendar(agendamento: Agendamento) {
+            agendados[agendamento.id] = agendamento.servico
             horas[agendamento.id] = agendamento.hora
         }
         override fun cancelar(agendamentoId: Long) {

@@ -44,7 +44,7 @@ class BackupViewModel internal constructor(
     constructor(application: Application) : this(
         application,
         { ContaGoogle.autorizar(application) },
-        { token -> PlanilhasHttp { token } },
+        { token -> PlanilhasHttp(instalacao = (application as SalaoApplication).preferenciasBackup.instalacao) { token } },
         { token -> ContaGoogle.descartarToken(application, token) },
     )
 
