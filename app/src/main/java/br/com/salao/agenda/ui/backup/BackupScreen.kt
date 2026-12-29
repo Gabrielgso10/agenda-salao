@@ -282,9 +282,13 @@ fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel())
         }
         val temAjustes = exibida.ajustes != null
         var comAjustes by remember(exibida) { mutableStateOf(temAjustes && vm.ajustesOriginais) }
+        val deOutra = exibida.origem != null && exibida.origem != (estado.planilhaId ?: estado.anterior ?: exibida.origem)
         Confirmacao(
             titulo = "Restaurar esta cópia?",
-            texto = exibida.resumo + "\n\nOs dados da agenda neste celular serão substituídos. " +
+            texto = exibida.resumo +
+                (if (!deOutra) "" else "\n\nEsta cópia é de outra planilha, que não será conectada." +
+                    if (estado.planilhaId != null) " O próximo envio continua indo para a planilha atual, com os dados restaurados." else "") +
+                "\n\nOs dados da agenda neste celular serão substituídos. " +
                 "Alterações posteriores ao backup serão perdidas.\n\n" +
                 "Fotos não estão na planilha e não voltam numa instalação nova. " +
                 "Fotos locais só são preservadas para clientes com o mesmo ID, nome e telefone." +

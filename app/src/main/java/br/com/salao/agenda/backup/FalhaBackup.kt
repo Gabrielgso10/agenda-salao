@@ -26,6 +26,7 @@ internal fun traduzirFalha(e: Exception): FalhaBackup = when (e) {
         e.apiDesativada -> FalhaBackup(
             "A Google Sheets API está desativada no Google Cloud. Ative, espere alguns minutos e tente de novo.",
         )
+        e.semEspaco -> FalhaBackup("O Google Drive está sem espaço. Libere espaço e tente de novo.")
         e.codigo == 403 -> FalhaBackup("O Google recusou o acesso (erro 403). Confira a conta. Para escolher outra planilha, desconecte a atual.")
         e.codigo == 404 -> FalhaBackup("Planilha não encontrada. Confira a conta ou desconecte para escolher outra planilha.")
         e.codigo == 408 || e.codigo == 429 || e.codigo in 500..599 ->

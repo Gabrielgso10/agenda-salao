@@ -1,6 +1,6 @@
 # Política de Privacidade — Agenda do Salão
 
-Última atualização: 29 de dezembro de 2026
+Última atualização: 28 de dezembro de 2026
 
 ## Dados tratados
 O app guarda no celular o que você cadastra: clientes (nome, telefone, observações e foto), serviços, agendamentos, pagamentos e parcelas.

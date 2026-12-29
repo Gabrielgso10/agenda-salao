@@ -93,7 +93,8 @@ class BackupService(
             antes + api.guardarCopia(planilhaId, LocalDateTime.parse(agora))
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            return COPIA_NAO_GUARDADA
+            val semEspaco = e is PlanilhasHttp.ErroHttp && e.semEspaco
+            return COPIA_NAO_GUARDADA + if (semEspaco) " O Google Drive está sem espaço. Libere espaço e faça outro backup." else " O app tenta de novo no próximo backup."
         }
         for (copia in copiasParaDescartar(todas)) {
             try {
@@ -142,11 +143,11 @@ class BackupService(
         if (pendente.compareAndSet(previa, null)) acesso.unlock()
     }
 
-    suspend fun confirmar(previa: PreviaRestauracao, aoConcluir: (PreviaRestauracao) -> Unit = {}) {
+    /** Devolve false se os dados voltaram, mas os lembretes não puderam ser refeitos. */
+    suspend fun confirmar(previa: PreviaRestauracao, aoConcluir: (PreviaRestauracao) -> Unit = {}): Boolean {
         if (!pendente.compareAndSet(previa, null)) throw RegraNegocioException("Confira a planilha novamente.")
         try {
-            previa.aplicar(repo)
-            aoConcluir(previa)
+            return previa.aplicar(repo).also { aoConcluir(previa) }
         } finally {
             acesso.unlock()
         }
@@ -154,7 +155,6 @@ class BackupService(
 
     companion object {
         const val TITULO = "Agenda do Salão - Backup"
-        const val COPIA_NAO_GUARDADA = "O envio deu certo, mas a cópia separada deste dia não foi guardada. " +
-            "Confira se há espaço no Google Drive. O app tenta de novo no próximo backup."
+        const val COPIA_NAO_GUARDADA = "O envio deu certo, mas a cópia separada deste dia não foi guardada."
     }
 }

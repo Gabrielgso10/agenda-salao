@@ -205,19 +205,21 @@ class BackupViewModel internal constructor(
             _ocupado.value = true
             _previa.value = null
             try {
-                app.backupService.confirmar(exibida) {
+                var lembretesRefeitos = app.backupService.confirmar(exibida) {
                     val origem = it.origem
                     if (origem == null) prefs.registrarRestauracao(it.id) else prefs.registrarRestauracaoDeCopia(origem)
                 }
                 val ajustes = exibida.ajustes.takeIf { comAjustes }
                 if (ajustes != null) {
                     app.preferencias.mudar { ajustes }
-                    app.repository.reagendarLembretesFuturos()
-                    AvisoAtrasos.agendar(app, recriar = true)
+                    lembretesRefeitos = refazerLembretes()
                 }
                 _mensagens.send(
-                    if (estado.value.planilhaId != null) "Dados restaurados da planilha."
-                    else "Dados restaurados. Para voltar a fazer backup, escolha a planilha nesta tela.",
+                    when {
+                        !lembretesRefeitos -> "Dados restaurados, mas os lembretes não foram refeitos. O app tenta de novo em até um dia."
+                        estado.value.planilhaId != null -> "Dados restaurados da planilha."
+                        else -> "Dados restaurados. Para voltar a fazer backup, escolha a planilha nesta tela."
+                    },
                 )
             } catch (e: Exception) {
                 falhou(e)
@@ -225,6 +227,16 @@ class BackupViewModel internal constructor(
                 _ocupado.value = false
             }
         }
+    }
+
+    /** Os dados já voltaram: uma falha aqui é avisada à parte, e a manutenção diária tenta de novo. */
+    private suspend fun refazerLembretes(): Boolean = try {
+        app.repository.reagendarLembretesFuturos()
+        AvisoAtrasos.agendar(app, recriar = true)
+        true
+    } catch (e: Exception) {
+        if (e is CancellationException) throw e
+        false
     }
 
     private suspend fun falhou(e: Exception) {

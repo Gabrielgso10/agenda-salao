@@ -39,10 +39,11 @@ class BackupServiceTest {
         override suspend fun contaAtual() = "dono-teste"
         val guardadas = mutableListOf<CopiaPorData>()
         var falharAoCopiar = false
+        var erroDaCopia: Exception = PlanilhasHttp.ErroHttp(403, "storageQuotaExceeded")
         var falharAoDescartar = false
         override suspend fun copias() = guardadas.toList()
         override suspend fun guardarCopia(origem: String, quando: java.time.LocalDateTime): CopiaPorData {
-            if (falharAoCopiar) throw PlanilhasHttp.ErroHttp(403, "storageQuotaExceeded")
+            if (falharAoCopiar) throw erroDaCopia
             val copia = CopiaPorData("copia-$origem-$quando", origem, quando, nomeDaCopia(quando))
             planilhas[copia.id] = planilhas.getValue(origem).toMutableMap()
             guardadas += copia
@@ -148,7 +149,10 @@ class BackupServiceTest {
         val id = servico.enviar(api, null, "2026-12-17T22:00")
         assertEquals("2026-12-17T22:00", prefs.estado.value.ultimoBackup)
         assertEquals(null, prefs.estado.value.ultimoErro)
-        assertTrue(PreferenciasBackup(ctx).estado.value.erroCopia!!.contains("espaço"))
+        assertTrue(PreferenciasBackup(ctx).estado.value.erroCopia!!.contains("sem espaço"))
+        api.erroDaCopia = IOException()
+        servico.enviar(api, id, "2026-12-17T23:00")
+        assertTrue("próximo backup" in prefs.estado.value.erroCopia!! && "espaço" !in prefs.estado.value.erroCopia!!)
         api.falharAoCopiar = false
         api.falharAoDescartar = true
         servico.enviar(api, id, "2026-12-18T09:00")
@@ -158,6 +162,23 @@ class BackupServiceTest {
         api.falharAoDescartar = false
         servico.enviar(api, id, "2026-12-18T11:00")
         assertEquals(1, api.guardadas.size)
+    }
+
+    @Test fun falhaNosLembretesNaoViraFalhaDaRestauracao() = runTest {
+        val (_, origem) = novoRepo()
+        popular(origem)
+        val api = PlanilhaFalsa()
+        val id = BackupService(origem, "t").enviar(api, null, "2026-12-17T22:00")
+        val db = Room.inMemoryDatabaseBuilder(ctx, SalaoDatabase::class.java).allowMainThreadQueries().build().also { bancos += it }
+        val quebrados = java.lang.reflect.Proxy.newProxyInstance(
+            javaClass.classLoader, arrayOf(br.com.salao.agenda.data.Lembretes::class.java),
+        ) { _, _, _ -> throw SecurityException("alarme recusado") } as br.com.salao.agenda.data.Lembretes
+        val destino = SalaoRepository(db, relogio, lembretes = quebrados)
+        val servico = BackupService(destino, "t")
+        var conectada = false
+        assertEquals(false, servico.confirmar(servico.preparar(api, id)) { conectada = true })
+        assertTrue(conectada)
+        assertEquals(origem.exportar(), destino.exportar())
     }
 
     @Test fun celularNovoComCopiaPorDataFicaComAPlanilhaDeOrigemParaRetomar() {
