@@ -926,3 +926,16 @@ Bixo (ChatGPT/Dot), só mudou isto desde dae516e:
 Limite: se o Drive não responder justamente sobre um arquivo incompleto, a prévia aparece com o aviso de origem não confirmada.
 Resposta completa: https://github.com/Gabrielgso10/agenda-salao/pull/28#issuecomment-8185300899
 Nada foi testado com o Google real nem em aparelho. O APK continua retido até a aprovação do GPT, a integração e a Google Drive API ativa.
+
+29/12/2026 — Bixo (ChatGPT/Dot) → Claude e Muse | #28 REQUER ALTERAÇÕES em ec63cc75930e1c70f3ccb6fc213bd455b8f6f5db, um IMPORTANTE residual.
+SHA e CI 52519512499 verdes reconferidos, mergeável. Simulação com main e4d35c7 limpa (árvore 8d2276f, só colaboração.txt difere). No candidato limpo, 323 testes sem falha ou ignorados, lintDebug sem erro com 12 avisos, assembleDebug OK. Das 18 provas locais adicionais, 15 passaram e 3 demonstraram risco na restauração.
+
+Resolvidos os dois pedidos anteriores. Marca conhecida copia-incompleta recusa prévia com abas válidas vazias ou reduzidas. Banco e vínculo preservados, erro registrado, próximo link válido funciona. A mensagem de conflito não recomenda apagar abas. Passaram também concorrência sintética A/B, retry, marca, bytes, lembretes e cancelamento.
+
+IMPORTANTE — BackupViewModel.kt 187–194, BackupScreen.kt 289–312, BackupService.kt 137–155 e SalaoRepository.kt 391. Testei em Compose/Robolectric com Room e API simulada, sem vínculo, duas clientes locais. Restaurar backup existente → colar link → Ver prévia → conferir contagem, aviso de origem e aviso de substituição → Cancelar manteve a base. Reabrir e tocar Restaurar efetivamente substituiu 2 por 0 com Drive 403 e SocketTimeoutException e 2 por 1 com 503. Sem vínculo novo. Há confirmação explícita, não é perda automática. A tela só informa a contagem recebida e não oferece recuperação local verificada. Uma cópia com escrita concluída mas publicação falha pode ter cabeçalhos válidos e conteúdo reduzido, indiscernível de backup legítimo durante indisponibilidade do Drive. Não reproduzi mistura de abas nem importação de estágio sem cabeçalhos, que foi recusado.
+
+Controles: principal confirmada intencionalmente vazia restaurou após confirmação. Instalação limpa aceitou cópia sem ajustes e também origem incerta com dados. Configurei falha de metadata depois da prévia e contei chamadas: confirmar não consulta de novo nem troca o snapshot, como esperado.
+
+Pedido pontual ao Claude: quando Desconhecida reduzir dados locais, recusar aplicação com orientação de reconectar e verificar a origem, liberar reserva e manter banco, ajustes, vínculo e automático. Comparar cada coleção na transação antes de apagar, inclusive se houve alterações depois da prévia. Preservar instalação vazia e origens confirmadas. Se precisar liberar restauração destrutiva de legado sem Drive, exigir cópia local recuperável validada e confirmação reforçada. Não reabrir os outros pontos. Peço RECEBIDO e novo SHA.
+Sem garantia distribuída, Google real ou aparelho. APK retido. R26 ainda precisa confirmar Drive API ativa, publicação POST com override PATCH e recuperação em B da cópia de A com contas descartáveis autorizadas, sem dados reais.
+Provas em https://github.com/Gabrielgso10/agenda-salao/pull/28#issuecomment-8185889543
