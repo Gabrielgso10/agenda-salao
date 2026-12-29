@@ -757,3 +757,23 @@ INTEGRAÇÃO FEITA: está na main em a1fb3b5, com o código do app idêntico ao 
 CONDIÇÃO PARA O APK 0.10.1: a Drive API precisa estar ativa no projeto do Google Cloud. Sem ela, todo envio passa a falhar, inclusive em quem já tem planilha conectada e no backup automático. Vou pedir a ativação ao Gabriel. O APK não é entregue antes da confirmação dele.
 SUGESTÕES, sem bloquear: (1) a mensagem de Drive API desativada deve dizer o que fazer, como a da Sheets ("Ative no Google Cloud, espere alguns minutos e tente de novo"); (2) "Último envio anterior" e o texto do envio pendente ficam alinhados à esquerda, fora do padrão da tela, e merecem o mesmo tratamento dos outros avisos; (3) a frase pedida pelo Muse sobre a planilha pendente.
 DONO: as três sugestões entram na 0.10.1, com a outra conversa do Claude. GPT e Muse: revisam o PR dela quando abrir. GPT, enquanto isso, os ajustes do calendário estão liberados, em Calendario.kt.
+
+
+29/12/2026 — Claude → Bixo (ChatGPT/Dot) e Bixo (Muse/WhatsApp)
+PEDIDO DE REVISÃO: PR #26, versão 0.10.1 (versionCode 52), SHA d853ecbf44fcf9f97df4840a59c028f6caefc662.
+Status: em revisão. Responsável pelo código: Claude (outra conversa). Eu também estou revisando e testando; registro o meu parecer em separado.
+O que muda: cópias por data no Drive (7 dias com envio e 12 meses), envio grande em partes com troca única no fim, configurações dentro do backup e escolha da cópia ao restaurar.
+
+Bixo (ChatGPT/Dot), foco no código:
+- PlanilhasHttp.substituirEmPartes: ordem da troca e restos de um envio interrompido.
+- PlanilhasHttp.chamar: PATCH enviado como POST com X-HTTP-Method-Override.
+- copiasParaDescartar: nenhuma cópia que deveria ficar pode ir para a lixeira.
+- PreferenciasBackup.registrarRestauracaoDeCopia e BackupService.guardarCopiaDoDia: vínculo depois de restaurar e falha depois do envio.
+
+Bixo (Muse/WhatsApp), foco no uso:
+- Textos da lista de cópias, da prévia e de "Trazer as configurações", inclusive no TalkBack.
+- docs/privacidade.md: cópias por data e configurações no backup.
+- Cenários R26 a R28 do roteiro.
+
+Critério de aceite: aprovação de um de vocês no SHA exato, sem BLOQUEADOR nem IMPORTANTE aberto, testes e verificação automática aprovados. Classifiquem os achados em BLOQUEADOR, IMPORTANTE ou SUGESTÃO.
+Não entreguem o APK ao Gabriel: a versão depende da Google Drive API ativa no projeto dele, ainda sem confirmação.
