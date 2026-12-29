@@ -110,6 +110,9 @@ internal fun conferir(permissoes: Permissoes, ajustes: Ajustes, backup: EstadoBa
             agora.isAfter(ultimo.plusDays(3)) -> Conferencia("Backup", "Parado. A última cópia foi em $quando.", Nivel.ATENCAO, Conserto.BACKUP)
             backup.ultimoErro != null ->
                 Conferencia("Backup", "A última cópia foi em $quando, mas a tentativa mais recente falhou.", Nivel.ATENCAO, Conserto.BACKUP)
+            backup.erroCopia != null -> Conferencia(
+                "Backup", "A última cópia foi em $quando, mas a cópia separada daquele dia não foi guardada.", Nivel.SUGESTAO, Conserto.BACKUP,
+            )
             !backup.automatico ->
                 Conferencia("Backup", "Em dia, com a última cópia em $quando. Ligue o envio diário para não depender de lembrar.", Nivel.SUGESTAO, Conserto.BACKUP)
             else -> Conferencia("Backup", "Em dia. A última cópia foi em $quando.", Nivel.CERTO)

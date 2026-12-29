@@ -2,7 +2,7 @@
 
 App Android para a dona do salão controlar agenda, clientes e recebimentos. Funciona sem internet; os dados ficam só no celular.
 
-**Versão atual:** 0.10.0 (cliente nova dentro do agendamento, horário livre com um toque, observações e aviso de backup parado)
+**Versão atual:** 0.10.1 (cópias de backup separadas por data, configurações no backup e reconexão sem planilha duplicada)
 
 ## O que já faz
 - Cadastro de clientes com busca que ignora acentos e a pontuação do telefone; exclusão só para quem não tem pedidos.
@@ -27,6 +27,9 @@ App Android para a dona do salão controlar agenda, clientes e recebimentos. Fun
 - Aviso na Agenda e por notificação quando o backup está parado, e a folha **Está tudo funcionando?** em Configurações.
 - Dados fora do backup automático do Android; o backup oficial é a planilha Google.
 - Backup numa planilha Google (login com a conta Google, escopo `drive.file`: o app só vê a planilha que criou), manual ou automático diário, e restauração "tudo ou nada", com prévia do que será trazido antes de confirmar.
+- Cópias por data: cada envio também guarda uma cópia separada do dia no Google Drive. Ficam os últimos 7 dias com envio e a última cópia de cada um dos 12 meses mais recentes; as que passam disso vão para a lixeira do Drive. Cópia renomeada nunca é apagada pelo app.
+- Configurações incluídas no backup, com a escolha de trazê-las ou não ao restaurar.
+- Envio grande vai em partes para abas provisórias, e a planilha só é trocada quando todas chegaram.
 
 ## Configuração do Google (uma vez)
 O login usa um cliente OAuth do tipo **Android** no Google Cloud, ligado ao pacote `br.com.salao.agenda` e ao SHA-1 da chave de assinatura do release. Nenhum segredo fica no app. Passos:
@@ -44,7 +47,7 @@ app/src/main/java/br/com/salao/agenda/
   fotos/      leitura, corte e cópia das fotos das clientes
   lembretes/  alarmes e notificações dos atendimentos
   security/   bloqueio por digital/PIN
-  preferencias/ escolhas de Configurações, só neste celular (fora do banco e do backup)
+  preferencias/ escolhas de Configurações, só neste celular (fora do banco; vão para o backup)
   ui/         telas em Jetpack Compose (agenda, financeiro, clientes, tema, componentes)
 app/schemas/  esquemas exportados do banco, usados nos testes de migração
 ```
@@ -78,6 +81,7 @@ Em Backup na planilha Google, antes de fazer um novo envio, toque em **Restaurar
 Cole o link copiado no Google Drive ou o ID da planilha criada pelo app. Confirme a substituição
 dos dados locais e autorize a mesma conta Google que criou a planilha. O link não concede acesso.
 A conexão é salva após a importação. A restauração não envia dados nem liga o backup diário.
+Para voltar a um dia específico, toque em **Procurar cópias por data** (ou **Ver cópias por data**, com a planilha conectada), sem precisar de link. Uma cópia por data nunca vira o destino dos próximos envios.
 Para trocar a planilha conectada, desconecte a atual primeiro.
 Ao reconectar, escolha **Retomar planilha anterior** para substituir a cópia pelos dados do celular ou **Criar nova planilha** para manter a anterior intacta. O envio diário fica desligado até você ativá-lo. O app verifica a propriedade no Drive antes de escrever, inclusive nos vínculos antigos. Acesso de edição por compartilhamento não basta. É necessário habilitar a API do Drive também em projetos existentes, mantendo o escopo drive.file.
 Antes de criar, o app consulta o identificador da conta no Drive. Se o primeiro envio falhar depois da criação, use **Tentar envio pendente** para reutilizar o arquivo. Para voltar à cópia anterior, desconecte o arquivo pendente. Se a criação ficar sem confirmação, confira o Drive antes de tentar criar novamente.

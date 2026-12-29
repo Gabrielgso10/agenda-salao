@@ -18,7 +18,7 @@ class SalaoApplication : Application() {
 
     val preferencias: Preferencias by lazy { Preferencias(this) }
     val preferenciasBackup: PreferenciasBackup by lazy { PreferenciasBackup(this) }
-    val backupService: BackupService by lazy { BackupService(repository, BuildConfig.VERSION_NAME) }
+    val backupService: BackupService by lazy { BackupService(repository, BuildConfig.VERSION_NAME) { preferencias.ajustes.value } }
 
     override fun onCreate() {
         super.onCreate()

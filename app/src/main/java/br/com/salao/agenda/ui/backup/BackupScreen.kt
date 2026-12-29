@@ -25,10 +25,12 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
@@ -51,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -58,6 +61,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import br.com.salao.agenda.backup.CopiaPorData
 import br.com.salao.agenda.backup.idPlanilha
 import br.com.salao.agenda.ui.components.Botao
 import br.com.salao.agenda.ui.components.Campo
@@ -65,11 +69,14 @@ import br.com.salao.agenda.ui.components.Cartao
 import br.com.salao.agenda.ui.components.Confirmacao
 import br.com.salao.agenda.ui.components.EstiloBotao
 import br.com.salao.agenda.ui.components.Etiqueta
+import br.com.salao.agenda.ui.components.Folha
 import br.com.salao.agenda.ui.components.rememberVolta
 import br.com.salao.agenda.ui.components.visto
+import br.com.salao.agenda.ui.theme.Ambar
 import br.com.salao.agenda.ui.theme.Blush
 import br.com.salao.agenda.ui.theme.Esmaltes
 import br.com.salao.agenda.ui.theme.Movimento
+import br.com.salao.agenda.ui.theme.PainelAlto
 import br.com.salao.agenda.ui.theme.PainelTopo
 import br.com.salao.agenda.ui.theme.SobreBlush
 import br.com.salao.agenda.ui.theme.TintaSuave
@@ -79,11 +86,16 @@ import br.com.salao.agenda.ui.theme.entrada
 import br.com.salao.agenda.ui.theme.rememberCascata
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.sin
 import kotlinx.coroutines.flow.collectLatest
 
 private val FORMATO = DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm")
+
+private val PT_BR = Locale.forLanguageTag("pt-BR")
+private val DIA = DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", PT_BR)
+private val SEMANA_E_HORA = DateTimeFormatter.ofPattern("EEEE, 'às' HH:mm", PT_BR)
 
 private fun dataEnvio(valor: String) = runCatching { LocalDateTime.parse(valor).format(FORMATO) }.getOrDefault("data indisponível")
 
@@ -93,6 +105,7 @@ fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel())
     val estado by vm.estado.collectAsStateWithLifecycle()
     val ocupado by vm.ocupado.collectAsStateWithLifecycle()
     val previa by vm.previa.collectAsStateWithLifecycle()
+    val copias by vm.copias.collectAsStateWithLifecycle()
     val sugerirAutomatico by vm.sugerirAutomatico.collectAsStateWithLifecycle()
     var entrada by rememberSaveable { mutableStateOf("") }
     var confirmarRestauracao by rememberSaveable { mutableStateOf(false) }
@@ -146,8 +159,12 @@ fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel())
                 )
             }
             if (estado.ultimoBackup == null) estado.ultimoEnvio?.let {
-                Text("Último envio anterior neste celular: " + dataEnvio(it))
+                Text(
+                    "Último envio anterior neste celular: " + dataEnvio(it),
+                    style = MaterialTheme.typography.bodyMedium, color = TintaSuave, textAlign = TextAlign.Center,
+                )
             }
+            if (conectada) estado.erroCopia?.let { Alerta("Cópia do dia não guardada", it) }
             estado.ultimoErro?.let {
                 Cartao(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, cor = lerp(PainelTopo, Vermelho, 0.12f), margem = 16.dp) {
                     Text("Não foi possível concluir a operação", style = MaterialTheme.typography.titleSmall, color = Vermelho)
@@ -158,8 +175,11 @@ fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel())
 
         Column(Modifier.fillMaxWidth().entrada(cascata, 2), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (estado.pendente != null) {
-                Text("O envio à nova planilha não foi confirmado. Tente de novo com a mesma conta." +
-                    if (conectada && estado.anterior != null) " Para retomar a anterior, desconecte a pendente." else "")
+                Alerta(
+                    "Envio não confirmado",
+                    "A nova planilha ainda não recebeu uma cópia completa. Tente de novo com a mesma conta." +
+                        if (conectada && estado.anterior != null) " Para retomar a anterior, desconecte a pendente." else "",
+                )
                 Botao("Tentar envio pendente", onClick = vm::fazerBackup, enabled = !ocupado, modifier = Modifier.fillMaxWidth())
             }
             if (!conectada && (estado.anterior != null || estado.pendente != null)) {
@@ -175,6 +195,10 @@ fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel())
                     "Restaurar backup existente", onClick = { confirmarRestauracao = true }, enabled = !ocupado,
                     estilo = EstiloBotao.SUAVE, icone = Icons.Rounded.Restore, modifier = Modifier.fillMaxWidth(),
                 )
+                Botao(
+                    "Procurar cópias por data", onClick = vm::procurarCopias, enabled = !ocupado,
+                    estilo = EstiloBotao.SUAVE, icone = Icons.Rounded.History, modifier = Modifier.fillMaxWidth(),
+                )
             } else {
                 Botao(
                     "Abrir a planilha",
@@ -184,6 +208,10 @@ fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel())
                         )
                     },
                     estilo = EstiloBotao.SUAVE, icone = Icons.AutoMirrored.Rounded.OpenInNew, modifier = Modifier.fillMaxWidth(),
+                )
+                Botao(
+                    "Ver cópias por data", onClick = vm::procurarCopias, enabled = !ocupado,
+                    estilo = EstiloBotao.SUAVE, icone = Icons.Rounded.History, modifier = Modifier.fillMaxWidth(),
                 )
                 if (estado.pendente == null) Cartao(aoTocar = { vm.definirAutomatico(!estado.automatico) }, rotuloToque = "Ligar ou desligar") {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -206,11 +234,16 @@ fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel())
         }
     }
 
+    copias?.let { achadas ->
+        CopiasPorDataFolha(achadas, estado.planilhaId ?: estado.anterior, aoEscolher = vm::restaurar, aoFechar = vm::fecharCopias)
+    }
     retomar?.let { anterior ->
+        val abandono = if (estado.pendente == null) "" else
+            " A planilha do envio pendente continua no Drive, sem cópia confirmada, e este celular deixa de usá-la."
         Confirmacao(
             titulo = if (anterior) "Atualizar a planilha anterior?" else "Criar outra planilha?",
-            texto = if (anterior) "Use a conta proprietária. O envio substituirá a cópia anterior pelos dados deste celular. Para recuperar os dados da planilha, cancele e escolha Restaurar backup existente."
-                else "Será criada outra planilha na conta autorizada. A anterior continuará no Drive. O backup diário ficará desligado.",
+            texto = if (anterior) "Use a conta proprietária. O envio substituirá a cópia anterior pelos dados deste celular. Para recuperar os dados da planilha, cancele e escolha Restaurar backup existente." + abandono
+                else "Será criada outra planilha na conta autorizada. A anterior continuará no Drive. O backup diário ficará desligado." + abandono,
             acao = if (anterior) "Substituir cópia" else "Criar e enviar",
             perigo = anterior,
             voltar = "Cancelar",
@@ -247,18 +280,35 @@ fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel())
         DisposableEffect(exibida) {
             onDispose { if (vm.previa.value === exibida) vm.cancelarPrevia() }
         }
+        val temAjustes = exibida.ajustes != null
+        var comAjustes by remember(exibida) { mutableStateOf(temAjustes && vm.ajustesOriginais) }
         Confirmacao(
             titulo = "Restaurar esta cópia?",
             texto = exibida.resumo + "\n\nOs dados da agenda neste celular serão substituídos. " +
                 "Alterações posteriores ao backup serão perdidas.\n\n" +
-                "Fotos e preferências não estão na planilha e não voltam numa instalação nova. Os ajustes deste aparelho ficam como estão. " +
-                "Fotos locais só são preservadas para clientes com o mesmo ID, nome e telefone.",
+                "Fotos não estão na planilha e não voltam numa instalação nova. " +
+                "Fotos locais só são preservadas para clientes com o mesmo ID, nome e telefone." +
+                if (temAjustes) "" else "\n\nEsta cópia não traz as configurações do app. As deste celular ficam como estão.",
             acao = "Restaurar",
             perigo = true,
             voltar = "Cancelar",
             acaoLiberada = !ocupado,
-            aoConfirmar = { vm.confirmarRestauracao(exibida) },
+            aoConfirmar = { vm.confirmarRestauracao(exibida, comAjustes) },
             aoFechar = vm::cancelarPrevia,
+            extra = if (!temAjustes) null else {
+                {
+                    Row(
+                        Modifier.fillMaxWidth().toggleable(comAjustes, role = Role.Switch) { comAjustes = it }.padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Trazer as configurações", style = MaterialTheme.typography.titleMedium)
+                            Text("Tema, avisos, textos do WhatsApp e tempo de bloqueio.", style = MaterialTheme.typography.bodySmall, color = TintaSuave)
+                        }
+                        Switch(checked = comAjustes, onCheckedChange = null)
+                    }
+                }
+            },
         )
     }
     if (sugerirAutomatico) {
@@ -281,6 +331,43 @@ fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel())
             aoConfirmar = { fechar -> vm.desconectar(); fechar() },
             aoFechar = { confirmarDesconexao = false },
         )
+    }
+}
+
+@Composable
+private fun Alerta(titulo: String, texto: String) {
+    Cartao(cor = lerp(PainelAlto, Ambar, 0.10f), margem = 16.dp) {
+        Text(titulo, style = MaterialTheme.typography.titleSmall, color = Ambar)
+        Text(texto, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+/** [vinculada] é a planilha deste celular: uma cópia de outra origem é identificada na lista. */
+@Composable
+private fun CopiasPorDataFolha(copias: List<CopiaPorData>, vinculada: String?, aoEscolher: (CopiaPorData) -> Unit, aoFechar: () -> Unit) {
+    Folha(
+        titulo = "Cópias por data",
+        subtitulo = if (copias.isEmpty()) null else "Escolha um dia. Você verá um resumo antes de substituir os dados deste celular.",
+        aoFechar = aoFechar,
+    ) { fechar ->
+        if (copias.isEmpty()) {
+            Text(
+                "Nenhuma cópia por data foi encontrada nesta conta. O app guarda uma por dia, junto com o backup.",
+                style = MaterialTheme.typography.bodyLarge, color = TintaSuave,
+            )
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            copias.forEach { copia ->
+                Cartao(aoTocar = { fechar(); aoEscolher(copia) }, rotuloToque = "Ver resumo", cor = PainelAlto, margem = 16.dp) {
+                    Text(copia.quando.format(DIA), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        copia.quando.format(SEMANA_E_HORA).replaceFirstChar { it.uppercase() } +
+                            if (vinculada != null && copia.origem != vinculada) " · de outra planilha" else "",
+                        style = MaterialTheme.typography.bodyMedium, color = TintaSuave,
+                    )
+                }
+            }
+        }
     }
 }
 

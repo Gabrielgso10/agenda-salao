@@ -10,14 +10,18 @@ import br.com.salao.agenda.backup.BackupOcupado
 import br.com.salao.agenda.backup.PreviaRestauracao
 import br.com.salao.agenda.backup.BackupWorker
 import br.com.salao.agenda.backup.ContaGoogle
+import br.com.salao.agenda.backup.CopiaPorData
 import br.com.salao.agenda.backup.EstadoBackup
 import br.com.salao.agenda.backup.traduzirFalha
 import br.com.salao.agenda.backup.PlanilhasApi
 import br.com.salao.agenda.backup.PlanilhasHttp
 import br.com.salao.agenda.domain.RegraNegocioException
+import br.com.salao.agenda.lembretes.AvisoAtrasos
+import br.com.salao.agenda.preferencias.Ajustes
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
 import java.time.LocalDateTime
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,6 +51,13 @@ class BackupViewModel internal constructor(
     private val _previa = MutableStateFlow<PreviaRestauracao?>(null)
     val previa = _previa.asStateFlow()
 
+    /** Cópias por data encontradas na conta, da mais nova para a mais antiga; null com a lista fechada. */
+    private val _copias = MutableStateFlow<List<CopiaPorData>?>(null)
+    val copias: StateFlow<List<CopiaPorData>?> = _copias.asStateFlow()
+
+    /** Celular recém-instalado: vale sugerir que as configurações da cópia venham junto. */
+    val ajustesOriginais: Boolean get() = app.preferencias.ajustes.value == Ajustes()
+
     private val _ocupado = MutableStateFlow(false)
     val ocupado: StateFlow<Boolean> = _ocupado.asStateFlow()
 
@@ -67,7 +78,8 @@ class BackupViewModel internal constructor(
 
     private sealed interface Acao {
         data class Backup(val estado: EstadoBackup, val nova: Boolean, val retomar: Boolean) : Acao
-        data class Restaurar(val id: String?) : Acao
+        data class Restaurar(val id: String?, val origem: String? = null) : Acao
+        data object ProcurarCopias : Acao
     }
     private var pendente: Acao? = null
 
@@ -86,6 +98,12 @@ class BackupViewModel internal constructor(
 
     fun restaurar() = iniciar(Acao.Restaurar(estado.value.planilhaId))
     fun restaurar(id: String) = iniciar(Acao.Restaurar(id))
+
+    fun procurarCopias() = iniciar(Acao.ProcurarCopias)
+    fun restaurar(copia: CopiaPorData) = iniciar(Acao.Restaurar(copia.id, copia.origem))
+    fun fecharCopias() {
+        _copias.value = null
+    }
 
     private fun iniciar(acao: Acao) {
         if (_ocupado.value || _previa.value != null) return
@@ -155,8 +173,21 @@ class BackupViewModel internal constructor(
             }
             is Acao.Restaurar -> {
                 val id = acao.id ?: throw RegraNegocioException("Nenhuma planilha de backup conectada ainda.")
-                _previa.value = app.backupService.preparar(api, id)
+                _previa.value = app.backupService.preparar(api, id) { acao.origem ?: origemDaCopia(api, id) }
             }
+            Acao.ProcurarCopias -> _copias.value = api.copias().sortedByDescending { it.quando }
+        }
+    }
+
+    /** O link colado também pode ser de uma cópia por data, que não deve virar o destino dos envios. */
+    private suspend fun origemDaCopia(api: PlanilhasApi, id: String): String? {
+        if (id == estado.value.planilhaId) return null
+        return try {
+            api.copias().firstOrNull { it.id == id }?.origem
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            // Sem a resposta do Drive, a restauração segue; o envio ainda recusa gravar por cima de uma cópia.
+            null
         }
     }
 
@@ -167,14 +198,27 @@ class BackupViewModel internal constructor(
 
     override fun onCleared() = cancelarPrevia()
 
-    fun confirmarRestauracao(exibida: PreviaRestauracao) {
+    /** [comAjustes] troca também as configurações deste celular pelas da cópia. */
+    fun confirmarRestauracao(exibida: PreviaRestauracao, comAjustes: Boolean = false) {
         if (_ocupado.value || _previa.value !== exibida) return
         viewModelScope.launch {
             _ocupado.value = true
             _previa.value = null
             try {
-                app.backupService.confirmar(exibida, prefs::registrarRestauracao)
-                _mensagens.send("Dados restaurados da planilha.")
+                app.backupService.confirmar(exibida) {
+                    val origem = it.origem
+                    if (origem == null) prefs.registrarRestauracao(it.id) else prefs.registrarRestauracaoDeCopia(origem)
+                }
+                val ajustes = exibida.ajustes.takeIf { comAjustes }
+                if (ajustes != null) {
+                    app.preferencias.mudar { ajustes }
+                    app.repository.reagendarLembretesFuturos()
+                    AvisoAtrasos.agendar(app, recriar = true)
+                }
+                _mensagens.send(
+                    if (estado.value.planilhaId != null) "Dados restaurados da planilha."
+                    else "Dados restaurados. Para voltar a fazer backup, escolha a planilha nesta tela.",
+                )
             } catch (e: Exception) {
                 falhou(e)
             } finally {

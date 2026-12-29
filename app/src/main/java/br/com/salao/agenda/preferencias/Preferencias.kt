@@ -30,7 +30,7 @@ data class Ajustes(
 }
 
 /**
- * Preferências deste celular. Ficam fora do banco e do backup. Sem nada salvo, valem os padrões de [Ajustes],
+ * Preferências deste celular. Ficam fora do banco; o backup leva uma cópia na aba Info. Sem nada salvo, valem os padrões de [Ajustes],
  * que são o comportamento de antes de existir esta tela.
  */
 class Preferencias(context: Context) {

@@ -3,6 +3,7 @@ package br.com.salao.agenda.backup
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -73,6 +74,9 @@ class BackupScreenTest {
         var leituras = 0
         val api = object : PlanilhasApi {
             override suspend fun contaAtual() = "dono-teste"
+            override suspend fun copias() = emptyList<CopiaPorData>()
+            override suspend fun guardarCopia(origem: String, quando: java.time.LocalDateTime) = CopiaPorData("copia", origem, quando, nomeDaCopia(quando))
+            override suspend fun descartarCopia(id: String) = Unit
             override suspend fun proprietario(id: String) = "dono-teste"
             override suspend fun ler(id: String, abas: List<String>): Map<String, List<Linha>> {
                 leituras++
@@ -92,7 +96,7 @@ class BackupScreenTest {
             compose.onNodeWithText("Clientes: 1", substring = true).assertExists()
             compose.onNodeWithText("Parcelas: 2", substring = true).assertExists()
             compose.onNodeWithText("01/01/2026 12:00", substring = true).assertExists()
-            compose.onNodeWithText("Fotos e preferências", substring = true).assertExists()
+            compose.onNodeWithText("Fotos não estão", substring = true).assertExists()
         }
         abrir()
         compose.onNodeWithText("Cancelar").performScrollTo().performClick()
@@ -124,6 +128,9 @@ class BackupScreenTest {
         val destinos = mutableListOf<String>()
         val api = object : PlanilhasApi {
             override suspend fun contaAtual() = "dono-teste"
+            override suspend fun copias() = emptyList<CopiaPorData>()
+            override suspend fun guardarCopia(origem: String, quando: java.time.LocalDateTime) = CopiaPorData("copia", origem, quando, nomeDaCopia(quando))
+            override suspend fun descartarCopia(id: String) = Unit
             override suspend fun proprietario(id: String): String {
                 if (id == "pendente") throw PlanilhasHttp.ErroHttp(404, "")
                 return "A"
@@ -164,5 +171,48 @@ class BackupScreenTest {
         }
         assertEquals(listOf("abc"), destinos)
         assertEquals(false, vm.estado.value.automatico)
+    }
+
+    @Test fun celularNovoAchaCopiaPorDataETrazConfiguracoes() {
+        val app = ApplicationProvider.getApplicationContext<SalaoApplication>()
+        val origem = runBlocking { app.repository.cadastrarCliente("Sintética", ""); app.repository.exportar() }
+        runBlocking { app.repository.importar(origem.copy(clientes = emptyList())) }
+        val ajustes = br.com.salao.agenda.preferencias.Ajustes(antecedenciaMin = 60)
+        val quando = java.time.LocalDateTime.parse("2026-12-27T22:10")
+        val lidas = mutableListOf<String>()
+        val api = object : PlanilhasApi {
+            override suspend fun contaAtual() = "A"
+            override suspend fun copias() = listOf(
+                CopiaPorData("velha", "abc", quando.minusDays(9), "v"), CopiaPorData("ontem", "abc", quando, "o"),
+            )
+            override suspend fun guardarCopia(origem: String, quando: java.time.LocalDateTime) = error("gravação indevida")
+            override suspend fun descartarCopia(id: String) = error("gravação indevida")
+            override suspend fun proprietario(id: String) = "A"
+            override suspend fun criar(titulo: String, abas: List<String>) = error("criação indevida")
+            override suspend fun garantirAbas(id: String, abas: List<String>) = error("alteração indevida")
+            override suspend fun substituir(id: String, conteudo: Map<String, List<Linha>>) = error("gravação indevida")
+            override suspend fun ler(id: String, abas: List<String>): Map<String, List<Linha>> {
+                lidas += id
+                return ModeloPlanilha.paraAbas(origem, "2026-12-27T22:10", "t", ajustes)
+            }
+        }
+        val vm = BackupViewModel(app, { ContaGoogle.Resultado.Token("teste") }, { api }, {})
+        val snackbar = SnackbarHostState()
+        compose.setContent { TemaSalao { ComPalco { BackupScreen(snackbar, vm) } } }
+        compose.onNodeWithText("Procurar cópias por data").performScrollTo().performClick()
+        compose.waitUntil(5000) { compose.onAllNodesWithText("27 de dezembro de 2026").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("18 de dezembro de 2026").assertExists()
+        compose.onNodeWithText("Domingo, às 22:10", substring = true).assertExists()
+        compose.onNodeWithText("27 de dezembro de 2026").performClick()
+        compose.waitUntil(5000) { compose.onAllNodesWithText("Restaurar esta cópia?").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Trazer as configurações").performScrollTo().assertIsOn()
+        compose.onNodeWithText("Restaurar").performScrollTo().performClick()
+        compose.waitUntil(10000) { compose.waitForIdle(); vm.previa.value == null && !vm.ocupado.value }
+        assertEquals(listOf("ontem"), lidas)
+        assertEquals(1, runBlocking { app.repository.exportar() }.clientes.size)
+        assertEquals(60, app.preferencias.ajustes.value.antecedenciaMin)
+        assertNull(vm.estado.value.planilhaId)
+        assertEquals("abc", vm.estado.value.anterior)
+        compose.onNodeWithText("Retomar planilha anterior").assertExists()
     }
 }

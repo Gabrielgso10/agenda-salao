@@ -37,6 +37,22 @@ class BackupServiceTest {
     /** Planilha em memória que imita a API (inclusive números voltando como Double). */
     private class PlanilhaFalsa : PlanilhasApi {
         override suspend fun contaAtual() = "dono-teste"
+        val guardadas = mutableListOf<CopiaPorData>()
+        var falharAoCopiar = false
+        var falharAoDescartar = false
+        override suspend fun copias() = guardadas.toList()
+        override suspend fun guardarCopia(origem: String, quando: java.time.LocalDateTime): CopiaPorData {
+            if (falharAoCopiar) throw PlanilhasHttp.ErroHttp(403, "storageQuotaExceeded")
+            val copia = CopiaPorData("copia-$origem-$quando", origem, quando, nomeDaCopia(quando))
+            planilhas[copia.id] = planilhas.getValue(origem).toMutableMap()
+            guardadas += copia
+            return copia
+        }
+        override suspend fun descartarCopia(id: String) {
+            if (falharAoDescartar) throw IOException()
+            guardadas.removeAll { it.id == id }
+            planilhas.remove(id)
+        }
         override suspend fun proprietario(id: String) = "dono-teste"
         val planilhas = mutableMapOf<String, MutableMap<String, List<Linha>>>()
         var criadas = 0
@@ -97,6 +113,78 @@ class BackupServiceTest {
         assertEquals(origem.exportar(), destino.exportar())
         assertEquals(1, api.leituras)
         assertTrue(runCatching { servico.confirmar(previa) }.isFailure)
+    }
+
+    @Test fun copiaDeOntemSobreviveAoErroDeHojeEVoltaSemMudarODestino() = runTest {
+        val (_, repo) = novoRepo()
+        popular(repo)
+        val api = PlanilhaFalsa()
+        val servico = BackupService(repo, "t")
+        val id = servico.enviar(api, null, "2026-12-17T22:00")
+        val ontem = repo.exportar()
+        repo.importar(ontem.copy(agendamentos = emptyList(), pagamentos = emptyList(), parcelas = emptyList()))
+        servico.enviar(api, id, "2026-12-18T09:00")
+        servico.enviar(api, id, "2026-12-18T22:00")
+        assertEquals(listOf("2026-12-17T22:00", "2026-12-18T22:00"), api.guardadas.map { it.quando.toString() })
+        val previa = servico.preparar(api, api.guardadas.first().id) { api.guardadas.first().origem }
+        servico.confirmar(previa) { prefs.registrarRestauracaoDeCopia(it.origem!!) }
+        assertEquals(ontem, repo.exportar())
+        assertEquals(id, prefs.estado.value.planilhaId)
+        assertEquals("2026-12-18T22:00", prefs.estado.value.ultimoBackup)
+    }
+
+    @Test fun limpezaNaoAlcancaCopiasDeOutraPlanilha() = runTest {
+        val (_, repo) = novoRepo()
+        val api = PlanilhaFalsa()
+        repeat(9) { api.guardadas += java.time.LocalDateTime.parse("2026-11-01T10:00").plusDays(it.toLong()).let { q -> CopiaPorData("o$it", "outra", q, nomeDaCopia(q)) } }
+        BackupService(repo, "t").enviar(api, null, "2026-12-18T22:00")
+        assertEquals(10, api.guardadas.size)
+    }
+
+    @Test fun falhaNaCopiaPorDataNaoDesfazOEnvio() = runTest {
+        val (_, repo) = novoRepo()
+        val api = PlanilhaFalsa().apply { falharAoCopiar = true }
+        val servico = BackupService(repo, "t")
+        val id = servico.enviar(api, null, "2026-12-17T22:00")
+        assertEquals("2026-12-17T22:00", prefs.estado.value.ultimoBackup)
+        assertEquals(null, prefs.estado.value.ultimoErro)
+        assertTrue(PreferenciasBackup(ctx).estado.value.erroCopia!!.contains("espaço"))
+        api.falharAoCopiar = false
+        api.falharAoDescartar = true
+        servico.enviar(api, id, "2026-12-18T09:00")
+        servico.enviar(api, id, "2026-12-18T10:00")
+        assertEquals(null, prefs.estado.value.erroCopia)
+        assertEquals(2, api.guardadas.size)
+        api.falharAoDescartar = false
+        servico.enviar(api, id, "2026-12-18T11:00")
+        assertEquals(1, api.guardadas.size)
+    }
+
+    @Test fun celularNovoComCopiaPorDataFicaComAPlanilhaDeOrigemParaRetomar() {
+        prefs.registrarRestauracaoDeCopia("abc")
+        val estado = PreferenciasBackup(ctx).estado.value
+        assertEquals(null, estado.planilhaId)
+        assertEquals("abc", estado.anterior)
+        prefs.registrarRestauracaoDeCopia("outra")
+        assertEquals("abc", prefs.estado.value.anterior)
+    }
+
+    @Test fun configuracoesVaoEVoltamEUmaCopiaAntigaNaoTemNenhuma() = runTest {
+        val (_, repo) = novoRepo()
+        val meus = br.com.salao.agenda.preferencias.Ajustes(
+            tema = br.com.salao.agenda.ui.theme.TemaCor.entries.last(), modo = br.com.salao.agenda.preferencias.ModoTema.CLARO,
+            lembretes = false, antecedenciaMin = 120, avisoAtrasos = false, horaAvisoAtrasos = 18,
+            modeloConfirmacao = "=Oi, {cliente}!", modeloCobranca = "123", bloquearAposMin = 15,
+        )
+        val api = PlanilhaFalsa()
+        val com = BackupService(repo, "t") { meus }
+        val id = com.enviar(api, null, "2026-12-18T22:00")
+        com.preparar(api, id).let { assertEquals(meus, it.ajustes); com.cancelar(it) }
+        val sem = BackupService(repo, "t")
+        sem.enviar(api, id, "2026-12-18T23:00")
+        sem.preparar(api, id).let { assertEquals(null, it.ajustes); sem.cancelar(it) }
+        val estranhos = listOf(listOf("config.tema", "NAO_EXISTE"), listOf("config.lembretes", "talvez"), listOf("config.antecedenciaMin"), listOf("config.horaAvisoAtrasos", "99"), listOf("config.bloquearAposMin", "-1"))
+        assertEquals(br.com.salao.agenda.preferencias.Ajustes(), ajustesDaAba(estranhos))
     }
 
     @Test fun cancelarPreservaBaseEInvalidaConfirmacaoAntiga() = runTest {

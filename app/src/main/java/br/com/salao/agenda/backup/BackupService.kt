@@ -3,9 +3,11 @@ package br.com.salao.agenda.backup
 import br.com.salao.agenda.data.DadosBackup
 import br.com.salao.agenda.data.SalaoRepository
 import br.com.salao.agenda.domain.RegraNegocioException
+import br.com.salao.agenda.preferencias.Ajustes
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.sync.Mutex
 
 internal class BackupOcupado : IllegalStateException()
@@ -14,6 +16,10 @@ class PreviaRestauracao internal constructor(
     internal val id: String,
     private val dados: DadosBackup,
     geradoEm: LocalDateTime?,
+    /** Null quando a cópia não traz as configurações do app. */
+    val ajustes: Ajustes? = null,
+    /** Planilha de onde saiu esta cópia por data; null quando a prévia é da própria planilha. */
+    internal val origem: String? = null,
 ) {
     internal suspend fun aplicar(repo: SalaoRepository) = repo.importar(dados)
 
@@ -27,6 +33,7 @@ class PreviaRestauracao internal constructor(
 class BackupService(
     private val repo: SalaoRepository,
     private val versaoApp: String,
+    private val ajustes: () -> Ajustes? = { null },
 ) {
     // Compartilhado pelo Worker e pela tela. Nunca enfileirar um envio para depois do cancelamento.
     private val acesso = Mutex()
@@ -71,18 +78,40 @@ class BackupService(
                 throw RegraNegocioException("Use a conta original ou escolha uma nova planilha.")
             }
             if (id != null) api.garantirAbas(destino, ModeloPlanilha.ABAS)
-            api.substituir(destino, ModeloPlanilha.paraAbas(repo.exportar(), agora, versaoApp))
+            api.substituir(destino, ModeloPlanilha.paraAbas(repo.exportar(), agora, versaoApp, ajustes()))
             prefs.registrarSucesso(destino, agora, dono)
+            prefs.registrarCopia(guardarCopiaDoDia(api, destino, agora))
         } finally {
             acesso.unlock()
         }
+    }
+
+    /** A planilha já está salva: uma falha aqui não desfaz o envio. Devolve o aviso para a tela, ou null se deu certo. */
+    private suspend fun guardarCopiaDoDia(api: PlanilhasApi, planilhaId: String, agora: String): String? {
+        val todas = try {
+            val antes = api.copias().filter { it.origem == planilhaId }
+            antes + api.guardarCopia(planilhaId, LocalDateTime.parse(agora))
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            return COPIA_NAO_GUARDADA
+        }
+        for (copia in copiasParaDescartar(todas)) {
+            try {
+                api.descartarCopia(copia.id)
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                // Uma cópia a mais não atrapalha; a limpeza é refeita no próximo envio.
+                break
+            }
+        }
+        return null
     }
 
     private suspend fun criarPendente(api: PlanilhasApi, prefs: PreferenciasBackup, conta: String): String {
         val id = try {
             api.criar(TITULO, ModeloPlanilha.ABAS).also { require(it.isNotBlank()) }
         } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
+            if (e is CancellationException) throw e
             if (e is PlanilhasHttp.ErroHttp && e.codigo in 400..499 && e.codigo != 408) throw e
             throw RegraNegocioException("Criação sem confirmação. Confira o Drive antes de criar outra planilha.")
         }
@@ -90,15 +119,19 @@ class BackupService(
         return id
     }
 
-    /** A reserva permanece até cancelar ou aplicar exatamente esta prévia. */
-    suspend fun preparar(api: PlanilhasApi, planilhaId: String): PreviaRestauracao {
+    /**
+     * [origem] diz de que planilha saiu uma cópia por data, e só é consultada depois de a leitura dar certo.
+     * A reserva permanece até cancelar ou aplicar exatamente esta prévia.
+     */
+    suspend fun preparar(api: PlanilhasApi, planilhaId: String, origem: suspend () -> String? = { null }): PreviaRestauracao {
         if (!acesso.tryLock()) throw BackupOcupado()
         try {
             val abas = api.ler(planilhaId, ModeloPlanilha.ABAS)
             val dados = ModeloPlanilha.dasAbas(abas)
             val data = abas[ModeloPlanilha.ABA_INFO]?.firstOrNull { it.firstOrNull() == "geradoEm" }?.getOrNull(1)
             val geradoEm = (data as? String)?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
-            return PreviaRestauracao(planilhaId, dados, geradoEm).also { pendente.set(it) }
+            val ajustes = ajustesDaAba(abas[ModeloPlanilha.ABA_INFO].orEmpty())
+            return PreviaRestauracao(planilhaId, dados, geradoEm, ajustes, origem()).also { pendente.set(it) }
         } catch (erro: Throwable) {
             acesso.unlock()
             throw erro
@@ -109,11 +142,11 @@ class BackupService(
         if (pendente.compareAndSet(previa, null)) acesso.unlock()
     }
 
-    suspend fun confirmar(previa: PreviaRestauracao, aoConcluir: (String) -> Unit = {}) {
+    suspend fun confirmar(previa: PreviaRestauracao, aoConcluir: (PreviaRestauracao) -> Unit = {}) {
         if (!pendente.compareAndSet(previa, null)) throw RegraNegocioException("Confira a planilha novamente.")
         try {
             previa.aplicar(repo)
-            aoConcluir(previa.id)
+            aoConcluir(previa)
         } finally {
             acesso.unlock()
         }
@@ -121,5 +154,7 @@ class BackupService(
 
     companion object {
         const val TITULO = "Agenda do Salão - Backup"
+        const val COPIA_NAO_GUARDADA = "O envio deu certo, mas a cópia separada deste dia não foi guardada. " +
+            "Confira se há espaço no Google Drive. O app tenta de novo no próximo backup."
     }
 }

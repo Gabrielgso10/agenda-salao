@@ -70,6 +70,100 @@ class PlanilhasHttpTest {
         assertTrue(!faixa.has("endRowIndex"))
     }
 
+    private fun corpo() = JSONObject(servidor.takeRequest().body.readUtf8())
+
+    /** Limite pequeno: cada linha vira uma parte. A aba "Enviando Info" sobrou de um envio interrompido. */
+    private fun prepararPartes(): PlanilhasHttp {
+        servidor.enqueue(MockResponse().setBody("""{"sheets":[
+            {"properties":{"title":"Info","sheetId":0,"gridProperties":{"rowCount":100,"columnCount":26}}},
+            {"properties":{"title":"Clientes","sheetId":7,"gridProperties":{"rowCount":1,"columnCount":26}}},
+            {"properties":{"title":"Enviando Info","sheetId":9,"gridProperties":{"rowCount":1,"columnCount":2}}}]}"""))
+        servidor.enqueue(MockResponse().setBody("""{"replies":[{},{"addSheet":{"properties":{"sheetId":20}}},{"addSheet":{"properties":{"sheetId":21}}}]}"""))
+        return PlanilhasHttp(servidor.url("/v4/spreadsheets").toString().trimEnd('/'), 10) { "t" }
+    }
+
+    private val conteudo = mapOf("Info" to listOf(listOf("chave", "valor")), "Clientes" to listOf(listOf("id", "nome"), listOf(1, "=x")))
+
+    @Test fun envioGrandeVaiEmPartesESoNoFimTrocaAsAbas() = runTest {
+        val api = prepararPartes()
+        repeat(4) { servidor.enqueue(MockResponse().setBody("{}")) }
+        api.substituir("abc", conteudo)
+        assertEquals(6, servidor.requestCount)
+        servidor.takeRequest()
+        val preparo = corpo().getJSONArray("requests")
+        assertEquals(9, preparo.getJSONObject(0).getJSONObject("deleteSheet").getInt("sheetId"))
+        val nova = preparo.getJSONObject(2).getJSONObject("addSheet").getJSONObject("properties")
+        assertEquals("Enviando Clientes", nova.getString("title"))
+        assertEquals(2, nova.getJSONObject("gridProperties").getInt("rowCount"))
+        val partes = List(3) { corpo().getJSONArray("requests").getJSONObject(0).getJSONObject("updateCells") }
+        assertEquals(listOf(20 to 0, 21 to 0, 21 to 1), partes.map { it.getJSONObject("start").let { s -> s.getInt("sheetId") to s.getInt("rowIndex") } })
+        val valor = partes[2].getJSONArray("rows").getJSONObject(0).getJSONArray("values").getJSONObject(1)
+        assertEquals("=x", valor.getJSONObject("userEnteredValue").getString("stringValue"))
+        val troca = corpo().getJSONArray("requests")
+        assertEquals(listOf(0, 7), List(2) { troca.getJSONObject(it).getJSONObject("deleteSheet").getInt("sheetId") })
+        val nomes = List(2) { troca.getJSONObject(it + 2).getJSONObject("updateSheetProperties").getJSONObject("properties") }
+        assertEquals(listOf(20 to "Info", 21 to "Clientes"), nomes.map { it.getInt("sheetId") to it.getString("title") })
+    }
+
+    @Test fun parteQueFalhaNaoTocaNasAbasValidas() = runTest {
+        val api = prepararPartes()
+        servidor.enqueue(MockResponse().setBody("{}"))
+        servidor.enqueue(MockResponse().setResponseCode(503))
+        assertTrue(runCatching { api.substituir("abc", conteudo) }.exceptionOrNull() is PlanilhasHttp.ErroHttp)
+        assertEquals(4, servidor.requestCount)
+        servidor.takeRequest()
+        val pedidos = List(3) { corpo().toString() }
+        assertTrue(pedidos.none { "updateSheetProperties" in it || "\"deleteSheet\":{\"sheetId\":0}" in it || "\"deleteSheet\":{\"sheetId\":7}" in it })
+    }
+
+    @Test fun listaSoCopiasDoAppEmTodasAsPaginas() = runTest {
+        servidor.enqueue(MockResponse().setBody("""{"nextPageToken":"p2","files":[
+            {"id":"c1","name":"Um","appProperties":{"agendaSalao":"copia","origem":"abc","quando":"2026-12-28T22:10"}},{"id":"x"}]}"""))
+        servidor.enqueue(MockResponse().setBody("""{"files":[
+            {"id":"c2","name":"Dois","appProperties":{"agendaSalao":"copia","origem":"abc","quando":"invalida"}},
+            {"id":"c3","name":"Tres","appProperties":{"agendaSalao":"copia","origem":"def","quando":"2026-12-27T22:10"}}]}"""))
+        val quando = java.time.LocalDateTime.parse("2026-12-28T22:10")
+        assertEquals(listOf(CopiaPorData("c1", "abc", quando, "Um"), CopiaPorData("c3", "def", quando.minusDays(1), "Tres")), api.copias())
+        val filtro = servidor.takeRequest().requestUrl!!.queryParameter("q")!!
+        assertTrue("value='copia'" in filtro && "trashed=false" in filtro && "'me' in owners" in filtro)
+        assertEquals("p2", servidor.takeRequest().requestUrl!!.queryParameter("pageToken"))
+    }
+
+    @Test fun guardaCopiaNaPastaCriadaUmaVezEDescartaParaALixeira() = runTest {
+        val quando = java.time.LocalDateTime.parse("2026-12-28T22:10:05")
+        servidor.enqueue(MockResponse().setBody("{}"))
+        servidor.enqueue(MockResponse().setBody("""{"id":"pasta"}"""))
+        servidor.enqueue(MockResponse().setBody("""{"id":"copia"}"""))
+        assertEquals("copia", api.guardarCopia("abc", quando).id)
+        servidor.takeRequest()
+        assertEquals("application/vnd.google-apps.folder", corpo().getString("mimeType"))
+        val copiar = servidor.takeRequest()
+        assertTrue(copiar.requestUrl!!.encodedPath.endsWith("/files/abc/copy"))
+        val dados = JSONObject(copiar.body.readUtf8())
+        assertEquals("pasta", dados.getJSONArray("parents").getString(0))
+        assertEquals("Agenda do Salão - Cópia de 2026-12-28", dados.getString("name"))
+        assertEquals("2026-12-28T22:10:05", dados.getJSONObject("appProperties").getString("quando"))
+
+        servidor.enqueue(MockResponse().setBody("""{"files":[{"id":"pasta"}]}"""))
+        servidor.enqueue(MockResponse().setBody("""{"id":"copia2"}"""))
+        api.guardarCopia("abc", quando)
+        assertEquals(5, servidor.requestCount)
+        repeat(2) { servidor.takeRequest() }
+
+        servidor.enqueue(MockResponse().setBody("{}"))
+        api.descartarCopia("copia")
+        val lixeira = servidor.takeRequest()
+        assertEquals("PATCH", lixeira.getHeader("X-HTTP-Method-Override"))
+        assertTrue(lixeira.requestUrl!!.encodedPath.endsWith("/files/copia"))
+        assertEquals("{\"trashed\":true}", lixeira.body.readUtf8())
+    }
+
+    @Test fun copiaPorDataNaoPodeReceberEnvios() = runTest {
+        servidor.enqueue(MockResponse().setBody("""{"id":"abc","trashed":false,"ownedByMe":true,
+            "owners":[{"me":true,"permissionId":"A"}],"appProperties":{"agendaSalao":"copia"}}"""))
+        assertTrue(runCatching { api.proprietario("abc") }.exceptionOrNull() is br.com.salao.agenda.domain.RegraNegocioException)
+    }
+
     @Test fun falhaNoLoteNaoDisparaLimpezaSeparada() = runTest {
         metadados()
         servidor.enqueue(MockResponse().setResponseCode(500))
