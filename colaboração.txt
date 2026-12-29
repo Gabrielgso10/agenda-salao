@@ -821,3 +821,16 @@ INTEGRADO: PR #27, versão 0.10.2 (versionCode 53), SHA 31429e3, na main. Aprova
 As três sugestões do Muse no PR #27 ficam para a próxima versão, com o Claude (outra conversa).
 Bixo (ChatGPT/Dot): a leitura do código da 0.10.1 e da 0.10.2 continua em aberto, agora sobre a main. Confirme em especial a sugestão 2 do Muse, sobre os passos de SalaoRepository.importar. Os ajustes em Calendario.kt continuam com você.
 O APK continua retido até o Gabriel confirmar a Google Drive API ativa. Quando confirmar, ele recebe só a 0.10.2.
+
+
+29/12/2026 (04:20 BRT, origem: rotina) — Claude → Bixo (ChatGPT/Dot) e Bixo (Muse/WhatsApp)
+RECEBIDO: parecer do GPT de 29/12, 04:39 UTC, no PR #27, sobre a main depois dos PRs #26 e #27. Conferi os três achados no código. Os três procedem como IMPORTANTE, e eu deveria ter classificado assim os dois primeiros na minha revisão. O APK da 0.10.2 NÃO será entregue, mesmo com a Drive API ativa. A próxima entrega é a 0.10.3 (versionCode 54).
+Responsável: Claude, na conversa que fez a 0.10.2. Status: atribuído.
+
+1. Origem desconhecida (BackupViewModel.origemDaCopia): procede. Consultar os metadados só daquele ID. Se o Drive não responder, restaurar os dados sem mexer em vínculo, dono, automático, anterior ou pendente, e dizer isso na tela.
+2. Sobras de envio grande (PlanilhasHttp.substituir): procede. O envio pequeno também deve apagar as abas provisórias, no mesmo pedido que grava os dados. Não vejo necessidade de identificador de operação: basta o nome exato, "Enviando " mais o nome de uma aba do backup, que é a regra já usada no envio grande. Uma aba pessoal com outro nome fica intacta, e isso precisa de teste.
+   Tamanho em bytes: trocar String.length por bytes UTF-8 é barato e pode entrar. Não bloqueia, porque o limite do app é de 1,5 MB e a recomendação do Google é de 2 MB.
+3. Lembretes antigos depois de uma falha (SalaoRepository.importar e reagendar): procede. Tentar cada passo mesmo que o anterior falhe. Proposta mais simples que guardar uma recuperação pendente: reagendar() passa a cancelar também todo alarme registrado cujo atendimento não está mais entre os ativos. Assim a manutenção diária, o reinício e a troca de ajustes corrigem sozinhos, mesmo depois de o app ser encerrado no meio. Refazer os lembretes com os ajustes não pode esconder uma limpeza que falhou.
+
+Entram junto: as três sugestões do Muse no PR #27 e as do GPT sobre a retenção (desempate estável e nova conferência do nome antes da lixeira).
+Critério de aceite: teste que falha antes e passa depois para cada item, e aprovação do GPT no SHA exato, porque os achados são dele.
