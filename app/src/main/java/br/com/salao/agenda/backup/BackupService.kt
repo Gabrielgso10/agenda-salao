@@ -54,12 +54,20 @@ class BackupService(
                 retomar && !nova && esperado.planilhaId == null && esperado.anterior != null -> esperado.anterior
                 nova && !retomar && esperado.planilhaId == null -> null
                 !retomar && !nova && esperado.planilhaId != null -> esperado.planilhaId
+                !retomar && !nova && esperado.pendente != null -> esperado.pendente
                 else -> throw RegraNegocioException("Escolha a planilha antes de enviar.")
             }
             // O vínculo pode ser legado. Mesmo sem identificador salvo, a API exige o dono atual.
-            val destino = id ?: api.criar(TITULO, ModeloPlanilha.ABAS).also(prefs::registrarPlanilhaCriada)
+            val conta = when {
+                nova -> api.contaAtual().takeIf { it.isNotBlank() }
+                    ?: throw PlanilhaInacessivelException("Conta não identificada.")
+                id == esperado.pendente -> esperado.donoPendente
+                    ?: throw PlanilhaInacessivelException("Conta pendente não identificada.")
+                else -> esperado.dono
+            }
+            val destino = id ?: criarPendente(api, prefs, requireNotNull(conta))
             val dono = api.proprietario(destino)
-            if (dono.isBlank() || (!nova && esperado.dono != null && dono != esperado.dono)) {
+            if (dono.isBlank() || (conta != null && dono != conta)) {
                 throw RegraNegocioException("Use a conta original ou escolha uma nova planilha.")
             }
             if (id != null) api.garantirAbas(destino, ModeloPlanilha.ABAS)
@@ -68,6 +76,18 @@ class BackupService(
         } finally {
             acesso.unlock()
         }
+    }
+
+    private suspend fun criarPendente(api: PlanilhasApi, prefs: PreferenciasBackup, conta: String): String {
+        val id = try {
+            api.criar(TITULO, ModeloPlanilha.ABAS).also { require(it.isNotBlank()) }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            if (e is PlanilhasHttp.ErroHttp && e.codigo in 400..499 && e.codigo != 408) throw e
+            throw RegraNegocioException("Criação sem confirmação. Confira o Drive antes de criar outra planilha.")
+        }
+        prefs.registrarPlanilhaCriada(id, conta)
+        return id
     }
 
     /** A reserva permanece até cancelar ou aplicar exatamente esta prévia. */

@@ -164,6 +164,7 @@ class BackupWorkerTest {
     }
 
     private object PlanilhasHttpQueRecusa : PlanilhasApi {
+        override suspend fun contaAtual() = "dono-teste"
         override suspend fun proprietario(id: String) = "dono-teste"
         private fun recusar(): Nothing = throw PlanilhasHttp.ErroHttp(401, "ficticio")
         override suspend fun criar(titulo: String, abas: List<String>) = recusar()
@@ -189,5 +190,15 @@ class BackupWorkerTest {
             assertEquals("GET", servidor.takeRequest().method)
             assertTrue(mensagem().contains("mesma conta"))
         }
+    }
+
+    @Test fun pendenteNaoRecebeEnvioAutomatico() {
+        prefs.desconectar()
+        prefs.registrarPlanilhaCriada("nova", "B")
+        prefs.definirAutomatico(true)
+        assertFalse(prefs.estado.value.automatico)
+        assertEquals(Result.success(), executar(token = { error("token inesperado") }))
+        assertEquals(null, prefs.estado.value.ultimoErro)
+        assertEquals("anterior", prefs.estado.value.anterior)
     }
 }

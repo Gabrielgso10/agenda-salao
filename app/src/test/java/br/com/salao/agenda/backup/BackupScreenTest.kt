@@ -72,6 +72,7 @@ class BackupScreenTest {
         app.preferenciasBackup.registrarRestauracao("abc")
         var leituras = 0
         val api = object : PlanilhasApi {
+            override suspend fun contaAtual() = "dono-teste"
             override suspend fun proprietario(id: String) = "dono-teste"
             override suspend fun ler(id: String, abas: List<String>): Map<String, List<Linha>> {
                 leituras++
@@ -122,8 +123,12 @@ class BackupScreenTest {
         prefs.definirAutomatico(true)
         val destinos = mutableListOf<String>()
         val api = object : PlanilhasApi {
-            override suspend fun proprietario(id: String) = "A"
-            override suspend fun criar(titulo: String, abas: List<String>) = error("criação indevida")
+            override suspend fun contaAtual() = "dono-teste"
+            override suspend fun proprietario(id: String): String {
+                if (id == "pendente") throw PlanilhasHttp.ErroHttp(404, "")
+                return "A"
+            }
+            override suspend fun criar(titulo: String, abas: List<String>) = "pendente"
             override suspend fun garantirAbas(id: String, abas: List<String>) = Unit
             override suspend fun substituir(id: String, conteudo: Map<String, List<Linha>>) { destinos.add(id) }
             override suspend fun ler(id: String, abas: List<String>) = error("leitura indevida")
@@ -140,6 +145,17 @@ class BackupScreenTest {
         assertEquals(false, vm.estado.value.automatico)
         compose.onNodeWithText("Criar nova planilha").performScrollTo().performClick()
         compose.onNodeWithText("Cancelar").performClick()
+        compose.onNodeWithText("Criar nova planilha").performScrollTo().performClick()
+        compose.onNodeWithText("Criar e enviar").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Tentar envio pendente").assertExists()
+        compose.onNodeWithText("Retomar planilha anterior").assertDoesNotExist()
+        compose.onNodeWithText("Backup automático diário").assertDoesNotExist()
+        compose.onNodeWithText("Desconectar planilha").performScrollTo().performClick()
+        compose.onNodeWithText("Desconectar").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Tentar envio pendente").assertExists()
+        assertEquals("2026-03-01T12:00", vm.estado.value.ultimoEnvio)
         compose.onNodeWithText("Retomar planilha anterior").performScrollTo().performClick()
         compose.onNodeWithText("Substituir cópia").performClick()
         compose.waitUntil(10000) {

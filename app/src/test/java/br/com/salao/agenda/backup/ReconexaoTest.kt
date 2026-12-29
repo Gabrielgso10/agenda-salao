@@ -26,6 +26,7 @@ class ReconexaoTest {
     private var falhar = false
     private val escritas = mutableListOf<String>()
     private val api = object : PlanilhasApi {
+        override suspend fun contaAtual() = dono
         override suspend fun proprietario(id: String) = dono
         override suspend fun criar(titulo: String, abas: List<String>) = "nova-${++criadas}"
         override suspend fun garantirAbas(id: String, abas: List<String>) { escritas += "abas-$id" }
@@ -70,6 +71,7 @@ class ReconexaoTest {
             .exceptionOrNull() is IOException)
         val parcial = prefs.estado.value
         assertEquals("nova-1", parcial.planilhaId)
+        assertEquals("antiga", PreferenciasBackup(app).estado.value.anterior)
         assertNull(parcial.ultimoBackup)
         assertEquals(antes, parcial.ultimoEnvio)
         falhar = false
@@ -100,5 +102,71 @@ class ReconexaoTest {
         envio.await()
         assertEquals(0, criadas)
         assertEquals("antiga", prefs.estado.value.planilhaId)
+    }
+
+    @Test fun semDriveOuRespostaDaCriacaoMantemAnterior() = runBlocking {
+        val inicial = desligar()
+        for (codigo in listOf(403, 404)) {
+            val bloqueada = object : PlanilhasApi by api {
+                override suspend fun contaAtual(): String = throw PlanilhasHttp.ErroHttp(codigo, "")
+            }
+            assertTrue(runCatching { servico.enviarVinculado(bloqueada, prefs, inicial, agora, nova = true) }
+                .exceptionOrNull() is PlanilhasHttp.ErroHttp)
+            assertEquals(0, criadas)
+        }
+        val semResposta = object : PlanilhasApi by api {
+            override suspend fun criar(titulo: String, abas: List<String>): String = throw IOException()
+        }
+        val erro = runCatching { servico.enviarVinculado(semResposta, prefs, inicial, agora, nova = true) }.exceptionOrNull()
+        assertTrue(erro is RegraNegocioException && erro.message!!.contains("Confira o Drive"))
+        assertEquals(inicial, PreferenciasBackup(app).estado.value)
+        assertTrue(escritas.isEmpty())
+    }
+
+    @Test fun falhaDePropriedadePermiteRetomarAnteriorOuRepetirPendente() = runBlocking {
+        val inicial = desligar()
+        dono = "B"
+        val bloqueada = object : PlanilhasApi by api {
+            override suspend fun proprietario(id: String): String = throw PlanilhasHttp.ErroHttp(403, "")
+        }
+        assertTrue(runCatching { servico.enviarVinculado(bloqueada, prefs, inicial, agora, nova = true) }
+            .exceptionOrNull() is PlanilhasHttp.ErroHttp)
+        val reaberta = PreferenciasBackup(app)
+        assertEquals("nova-1", reaberta.estado.value.planilhaId)
+        reaberta.desconectar()
+        val escolha = PreferenciasBackup(app)
+        val estado = escolha.estado.value
+        assertNull(estado.planilhaId)
+        assertEquals("antiga", estado.anterior)
+        assertEquals("A", estado.dono)
+        assertEquals("B", estado.donoPendente)
+        assertEquals(antes, estado.ultimoEnvio)
+        assertTrue(runCatching { servico.enviarVinculado(api, escolha, estado, agora, retomar = true) }
+            .exceptionOrNull() is RegraNegocioException)
+        dono = "A"
+        assertTrue(runCatching { servico.enviarVinculado(api, escolha, estado, agora) }
+            .exceptionOrNull() is RegraNegocioException)
+        assertTrue(escritas.isEmpty())
+        dono = "B"
+        servico.enviarVinculado(api, escolha, estado, agora)
+        assertEquals(1, criadas)
+        assertEquals("nova-1", escolha.estado.value.planilhaId)
+        assertNull(escolha.estado.value.anterior)
+        assertNull(escolha.estado.value.pendente)
+        assertEquals(agora, escolha.estado.value.ultimoEnvio)
+        assertFalse(escolha.estado.value.automatico)
+    }
+
+    @Test fun restaurarPendenteDesconectadaPreservaOsDoisProprietarios() {
+        desligar()
+        prefs.registrarPlanilhaCriada("nova", "B")
+        prefs.desconectar()
+        prefs.registrarRestauracao("nova")
+        prefs.desconectar()
+        val estado = PreferenciasBackup(app).estado.value
+        assertEquals("antiga", estado.anterior)
+        assertEquals("A", estado.dono)
+        assertEquals("B", estado.donoPendente)
+        assertEquals(antes, estado.ultimoEnvio)
     }
 }

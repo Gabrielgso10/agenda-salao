@@ -2,6 +2,9 @@ package br.com.salao.agenda.backup
 
 /** Operações mínimas na API do Google Sheets que o backup usa. */
 interface PlanilhasApi {
+    /** Consulta apenas o usuário do token, sem listar arquivos. */
+    suspend fun contaAtual(): String
+
     /** Identidade estável do proprietário, somente se for o usuário autenticado. */
     suspend fun proprietario(id: String): String
 

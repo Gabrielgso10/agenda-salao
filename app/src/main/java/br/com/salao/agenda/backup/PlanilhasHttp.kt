@@ -15,9 +15,16 @@ class PlanilhasHttp(
     private val token: suspend () -> String,
 ) : PlanilhasApi {
 
+    private val drive = if (base == BASE_PADRAO) "https://www.googleapis.com/drive/v3" else base.trimEnd('/')
+
+    override suspend fun contaAtual(): String {
+        val resposta = chamar("GET", "$drive/about?fields=user(permissionId)", null)
+        return (resposta.optJSONObject("user")?.opt("permissionId") as? String)?.takeIf { it.isNotBlank() }
+            ?: throw PlanilhaInacessivelException("Conta não identificada.")
+    }
+
     // Mesmo token e escopo drive.file. Ser editor de uma planilha compartilhada não basta.
     override suspend fun proprietario(id: String): String {
-        val drive = if (base == BASE_PADRAO) "https://www.googleapis.com/drive/v3" else base.trimEnd('/')
         val arquivo = chamar("GET", "$drive/files/${enc(id)}?fields=id,trashed,ownedByMe,owners(me,permissionId)", null)
         val donos = arquivo.optJSONArray("owners")
         val dono = donos?.optJSONObject(0)

@@ -80,5 +80,6 @@ dos dados locais e autorize a mesma conta Google que criou a planilha. O link n�
 A conexão é salva após a importação. A restauração não envia dados nem liga o backup diário.
 Para trocar a planilha conectada, desconecte a atual primeiro.
 Ao reconectar, escolha **Retomar planilha anterior** para substituir a cópia pelos dados do celular ou **Criar nova planilha** para manter a anterior intacta. O envio diário fica desligado até você ativá-lo. O app verifica a propriedade no Drive antes de escrever, inclusive nos vínculos antigos. Acesso de edição por compartilhamento não basta. É necessário habilitar a API do Drive também em projetos existentes, mantendo o escopo drive.file.
+Antes de criar, o app consulta o identificador da conta no Drive. Se o primeiro envio falhar depois da criação, use **Tentar envio pendente** para reutilizar o arquivo. Para voltar à cópia anterior, desconecte o arquivo pendente. Se a criação ficar sem confirmação, confira o Drive antes de tentar criar novamente.
 
 Consulte o [checklist de instalação, validação e recuperação](docs/entrega-android.md).

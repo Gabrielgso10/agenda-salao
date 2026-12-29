@@ -131,4 +131,15 @@ class PlanilhasHttpTest {
         assertEquals("A", api.proprietario("abc"))
         repeat(6) { assertEquals("GET", servidor.takeRequest().method) }
     }
+
+    @Test fun consultaSoIdentidadeAntesDeCriar() = runTest {
+        servidor.enqueue(MockResponse().setBody("""{"user":{"permissionId":"B"}}"""))
+        assertEquals("B", api.contaAtual())
+        val pedido = servidor.takeRequest()
+        assertEquals("GET", pedido.method)
+        assertEquals("user(permissionId)", pedido.requestUrl!!.queryParameter("fields"))
+        assertTrue(pedido.requestUrl!!.encodedPath.endsWith("/about"))
+        servidor.enqueue(MockResponse().setBody("{}"))
+        assertTrue(runCatching { api.contaAtual() }.exceptionOrNull() is PlanilhaInacessivelException)
+    }
 }

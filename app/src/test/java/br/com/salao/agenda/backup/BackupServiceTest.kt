@@ -36,6 +36,7 @@ class BackupServiceTest {
 
     /** Planilha em memória que imita a API (inclusive números voltando como Double). */
     private class PlanilhaFalsa : PlanilhasApi {
+        override suspend fun contaAtual() = "dono-teste"
         override suspend fun proprietario(id: String) = "dono-teste"
         val planilhas = mutableMapOf<String, MutableMap<String, List<Linha>>>()
         var criadas = 0

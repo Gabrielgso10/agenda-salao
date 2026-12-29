@@ -14,6 +14,8 @@ data class EstadoBackup(
     val anterior: String? = null,
     val ultimoEnvio: String? = ultimoBackup,
     internal val dono: String? = null,
+    val pendente: String? = null,
+    internal val donoPendente: String? = null,
 )
 
 /** Vínculo local e histórico do envio. Não guarda token, nome ou e-mail. */
@@ -28,6 +30,8 @@ class PreferenciasBackup(context: Context) {
         ultimoErro = prefs.getString("ultimoErro", null),
         anterior = prefs.getString("anterior", null),
         dono = prefs.getString("dono", null),
+        pendente = prefs.getString("pendente", null),
+        donoPendente = prefs.getString("donoPendente", null),
         ultimoEnvio = prefs.getString("ultimoEnvio", prefs.getString("ultimoBackup", null)),
         automatico = prefs.getBoolean("automatico", false),
     )
@@ -39,18 +43,22 @@ class PreferenciasBackup(context: Context) {
             putString("ultimoBackup", quando)
             putString("ultimoEnvio", quando)
             remove("anterior")
+            remove("pendente")
+            remove("donoPendente")
             remove("ultimoErro")
         }
         _estado.value = ler()
     }
 
     /** Planilha recém-criada, ainda sem nenhum envio completo. */
-    @Synchronized fun registrarPlanilhaCriada(id: String) {
+    @Synchronized fun registrarPlanilhaCriada(id: String, conta: String) {
         prefs.edit {
             putString("ultimoEnvio", estado.value.ultimoEnvio)
             putString("planilhaId", id)
-            remove("dono")
-            remove("anterior")
+            // Até a primeira escrita, anterior/dono continuam identificando a cópia boa.
+            putString("pendente", id)
+            putString("donoPendente", conta)
+            putBoolean("automatico", false)
             remove("ultimoBackup")
         }
         _estado.value = ler()
@@ -61,10 +69,14 @@ class PreferenciasBackup(context: Context) {
             putString("ultimoEnvio", estado.value.ultimoEnvio)
             if (id != estado.value.planilhaId) {
                 remove("ultimoBackup")
-                remove("dono")
+                if (id != estado.value.anterior && id != estado.value.pendente) remove("dono")
                 putBoolean("automatico", false)
             }
-            remove("anterior")
+            if (id != estado.value.pendente) {
+                remove("anterior")
+                remove("pendente")
+                remove("donoPendente")
+            }
             putString("planilhaId", id)
             remove("ultimoErro")
         }
@@ -83,6 +95,7 @@ class PreferenciasBackup(context: Context) {
     }
 
     @Synchronized fun definirAutomatico(ligado: Boolean) {
+        if (ligado && (estado.value.planilhaId == null || estado.value.pendente != null)) return
         prefs.edit { putBoolean("automatico", ligado) }
         _estado.value = ler()
     }
@@ -91,7 +104,7 @@ class PreferenciasBackup(context: Context) {
         val atual = estado.value
         val id = atual.planilhaId ?: return
         prefs.edit {
-            putString("anterior", id)
+            if (id != atual.pendente) putString("anterior", id)
             putString("ultimoEnvio", atual.ultimoEnvio)
             remove("planilhaId")
             remove("ultimoBackup")

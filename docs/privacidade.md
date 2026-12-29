@@ -21,6 +21,7 @@ A foto vem dos contatos do celular ou da imagem que você escolher na galeria; o
 
 ## Acesso à conta Google
 O backup é opcional. Se você conectar sua conta, o app pede apenas a permissão `drive.file`, que dá acesso somente aos arquivos criados pelo app ou que você abrir com ele. Ela é usada para verificar a propriedade, criar, atualizar e restaurar a planilha de backup no seu Google Drive, inclusive de forma automática depois de conectada.
+Antes de criar uma planilha, o app consulta somente o identificador técnico da conta no Drive. Se o envio ficar pendente, guarda no celular a referência do novo arquivo e o identificador do seu proprietário separadamente da cópia anterior.
 Antes de escrever, o app consulta no Drive se a conta autorizada é proprietária do arquivo. Ao desconectar, o envio automático é desligado. O celular mantém a referência da planilha anterior, o identificador técnico do proprietário quando disponível e a data do último envio para permitir a retomada. Desconectar não apaga o arquivo no Drive.
 
 ## Compartilhamento

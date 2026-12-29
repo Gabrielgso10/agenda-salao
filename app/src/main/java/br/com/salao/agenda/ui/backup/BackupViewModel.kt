@@ -73,11 +73,13 @@ class BackupViewModel internal constructor(
 
     fun fazerBackup() {
         val atual = estado.value
-        if (atual.anterior == null) iniciar(Acao.Backup(atual, nova = atual.planilhaId == null, retomar = false))
+        if (atual.planilhaId != null || atual.pendente != null || atual.anterior == null) {
+            iniciar(Acao.Backup(atual, nova = atual.planilhaId == null && atual.pendente == null, retomar = false))
+        }
     }
 
     fun reconectar(escolha: EstadoBackup, nova: Boolean) {
-        if (escolha === estado.value && escolha.anterior != null && escolha.planilhaId == null) {
+        if (escolha === estado.value && (escolha.anterior != null || (nova && escolha.pendente != null)) && escolha.planilhaId == null) {
             iniciar(Acao.Backup(escolha, nova, !nova))
         }
     }
@@ -192,7 +194,7 @@ class BackupViewModel internal constructor(
     }
 
     fun definirAutomatico(ligado: Boolean) {
-        if (estado.value.planilhaId == null || _ocupado.value) return
+        if (estado.value.planilhaId == null || estado.value.pendente != null || _ocupado.value) return
         alterarVinculo {
             prefs.definirAutomatico(ligado)
             BackupWorker.configurar(app, ligado)

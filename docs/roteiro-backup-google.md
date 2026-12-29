@@ -46,3 +46,9 @@ Use uma planilha descartável criada pelo app e duas contas de teste. Não regis
 - Compartilhe a planilha de teste com a segunda conta como editora. Selecione essa conta no Google e tente retomar. Sem conseguir selecionar e comprovar a troca, registre BLOQUEADO. Confira que a planilha original não mudou. Só crie outra pela escolha explícita.
 - Com o arquivo de teste na lixeira ou acesso revogado, confira que a tentativa manual e a automática não criam outra planilha. Repita com o vínculo de uma instalação anterior à atualização.
 - Na falta de acesso à API do Drive, o app deve impedir a escrita. Com a conexão restabelecida, repita o envio para o mesmo destino. Confira que a restauração ainda exige prévia e confirmação.
+
+### Antes do APK 0.10.1
+
+- Confirmar Drive API ativa com o mesmo escopo `drive.file`. Em instalação de teste com cópia anterior, atualizar sem limpar dados, conferir vínculo e data, enviar à mesma planilha e verificar que não surgiu outra. Validar também envio automático autorizado no vínculo antigo.
+- Em ambiente de teste, simular recusa de `about.get(fields=user(permissionId))` antes da criação. Não deve haver pedido de criação ao Sheets. Se o pedido de criação ficar sem resposta, conferir o Drive antes de criar de novo, pois o arquivo pode existir sem o app conhecer o ID.
+- Desconectar A, criar B e interromper o primeiro envio depois de obter o ID. Reabrir, conferir a data de A e desconectar B. Confirmar que A continua disponível. Repetir o envio pendente com a conta de B, conferir que não surgiu C e que só o sucesso atualiza a data. O automático continua desligado. Repetir trocando de conta e confirmar que a escrita é bloqueada.

@@ -110,6 +110,7 @@ class BackupViewModelTest {
 
     @Test fun sugereBackupDiarioSoDepoisDaPrimeiraCopia() {
         val api = object : PlanilhasApi {
+            override suspend fun contaAtual() = "dono-teste"
             override suspend fun proprietario(id: String) = "dono-teste"
             override suspend fun criar(titulo: String, abas: List<String>) = "nova"
             override suspend fun garantirAbas(id: String, abas: List<String>) = Unit
@@ -210,6 +211,7 @@ class BackupViewModelTest {
         app.preferenciasBackup.desconectar()
         var envios = 0
         val api = object : PlanilhasApi {
+            override suspend fun contaAtual() = "dono-teste"
             override suspend fun proprietario(id: String) = "A"
             override suspend fun criar(titulo: String, abas: List<String>) = error("criação indevida")
             override suspend fun garantirAbas(id: String, abas: List<String>) = Unit

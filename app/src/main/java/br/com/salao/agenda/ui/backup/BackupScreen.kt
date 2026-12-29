@@ -118,6 +118,7 @@ fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel())
         AnimatedContent(
             when {
                 ocupado -> "Conversando com o Google"
+                conectada && estado.pendente != null -> "Primeiro envio pendente"
                 conectada -> "Planilha conectada"
                 else -> "Guarde uma cópia da agenda"
             },
@@ -156,11 +157,16 @@ fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel())
         }
 
         Column(Modifier.fillMaxWidth().entrada(cascata, 2), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (estado.anterior != null) {
-                Botao("Retomar planilha anterior", onClick = { retomar = true }, enabled = !ocupado, modifier = Modifier.fillMaxWidth())
+            if (estado.pendente != null) {
+                Text("O envio à nova planilha não foi confirmado. Tente de novo com a mesma conta." +
+                    if (conectada && estado.anterior != null) " Para retomar a anterior, desconecte a pendente." else "")
+                Botao("Tentar envio pendente", onClick = vm::fazerBackup, enabled = !ocupado, modifier = Modifier.fillMaxWidth())
+            }
+            if (!conectada && (estado.anterior != null || estado.pendente != null)) {
+                if (estado.anterior != null) Botao("Retomar planilha anterior", onClick = { retomar = true }, enabled = !ocupado, modifier = Modifier.fillMaxWidth())
                 Botao("Criar nova planilha", onClick = { retomar = false }, enabled = !ocupado,
                     estilo = EstiloBotao.SUAVE, modifier = Modifier.fillMaxWidth())
-            } else Botao(
+            } else if (estado.pendente == null) Botao(
                 if (conectada) "Fazer backup agora" else "Conectar e criar planilha de backup",
                 onClick = vm::fazerBackup, enabled = !ocupado, icone = Icons.Rounded.CloudUpload, modifier = Modifier.fillMaxWidth(),
             )
@@ -179,7 +185,7 @@ fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel())
                     },
                     estilo = EstiloBotao.SUAVE, icone = Icons.AutoMirrored.Rounded.OpenInNew, modifier = Modifier.fillMaxWidth(),
                 )
-                Cartao(aoTocar = { vm.definirAutomatico(!estado.automatico) }, rotuloToque = "Ligar ou desligar") {
+                if (estado.pendente == null) Cartao(aoTocar = { vm.definirAutomatico(!estado.automatico) }, rotuloToque = "Ligar ou desligar") {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1f)) {
                             Text("Backup automático diário", style = MaterialTheme.typography.titleMedium)
@@ -268,7 +274,8 @@ fun BackupScreen(snackbar: SnackbarHostState, vm: BackupViewModel = viewModel())
     if (confirmarDesconexao) {
         Confirmacao(
             titulo = "Desconectar planilha?",
-            texto = "O backup automático será desligado. Você poderá retomar esta planilha ou criar outra. A planilha continua no seu Google Drive e os dados do celular não mudam.",
+            texto = if (estado.pendente != null) "O backup automático fica desligado. Você poderá tentar o envio pendente depois. Nenhuma planilha será apagada."
+                else "O backup automático será desligado. Você poderá retomar esta planilha ou criar outra. A planilha continua no seu Google Drive e os dados do celular não mudam.",
             acao = "Desconectar",
             voltar = "Cancelar",
             aoConfirmar = { fechar -> vm.desconectar(); fechar() },

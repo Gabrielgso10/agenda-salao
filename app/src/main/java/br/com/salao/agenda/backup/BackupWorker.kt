@@ -31,7 +31,7 @@ class BackupWorker internal constructor(
         val app = applicationContext as SalaoApplication
         val prefs = app.preferenciasBackup
         val inicial = prefs.estado.value
-        if (!inicial.automatico || inicial.planilhaId == null) return Result.success()
+        if (!inicial.automatico || inicial.planilhaId == null || inicial.pendente != null) return Result.success()
         val token = try {
             obterToken()
         } catch (e: Exception) {
