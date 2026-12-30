@@ -35,6 +35,8 @@ import java.time.format.ResolverStyle
 import java.time.format.TextStyle
 import java.util.Locale
 
+private const val ORIENTACAO = "Use DD/MM/AAAA ou DDMMAAAA, de 1900 a 2100."
+private const val MAX_DATA = 10
 private val brasil = Locale.forLanguageTag("pt-BR")
 private val curta = DateTimeFormatter.ofPattern("dd/MM/uuuu", brasil).withResolverStyle(ResolverStyle.STRICT)
 private val compacta = DateTimeFormatter.ofPattern("ddMMuuuu", brasil).withResolverStyle(ResolverStyle.STRICT)
@@ -93,16 +95,25 @@ internal fun Calendario(dia: LocalDate, porDia: Map<String, List<PedidoResumo>>,
                     val rolagem = rememberScrollState()
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rolagem)) {
                         if (modo == Modo.TEXTO) {
+                            val erro = when {
+                                texto.length > MAX_DATA -> "Entrada longa demais. $ORIENTACAO"
+                                data == null && texto.length >= (if ('/' in texto) MAX_DATA else 8) ->
+                                    "Data inválida. $ORIENTACAO"
+                                else -> null
+                            }
                             OutlinedTextField(
                                 value = texto,
-                                onValueChange = { texto = it },
+                                // O caractere excedente impede validar só o prefixo de uma colagem longa.
+                                onValueChange = { texto = it.take(MAX_DATA + 1) },
                                 label = { Text("DD/MM/AAAA") },
-                                supportingText = { Text(data?.format(curta) ?: "Digite uma data de 1900 a 2100") },
-                                isError = data == null && texto.length >= (if ('/' in texto) 10 else 8),
+                                supportingText = { Text(erro ?: data?.format(curta) ?: ORIENTACAO) },
+                                isError = erro != null,
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                                 keyboardActions = KeyboardActions(onDone = { if (data != null) voltar() else defaultKeyboardAction(ImeAction.Done) }),
-                                modifier = Modifier.padding(16.dp),
+                                modifier = Modifier.padding(16.dp).semantics {
+                                    if (erro != null) error(erro)
+                                },
                             )
                             TextButton(onClick = ::voltar, modifier = Modifier.fillMaxWidth()) {
                                 Text("Voltar")

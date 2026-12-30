@@ -229,4 +229,50 @@ class CalendarioAgendaTest {
         compose.onNodeWithContentDescription("Calendário,", substring = true).performClick()
         compose.onNode(celula("Hoje, ")).assertIsSelected()
     }
+
+    @Test fun colagemLongaNaoValidaPrefixoMesmoAposRecriar() {
+        val estado = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        estado.setContent { TemaSalao { ComPalco { AgendaScreen(vm) } } }
+        compose.onNodeWithContentDescription("Calendário,", substring = true).performClick()
+        fun editar() = compose.onNodeWithContentDescription("Usar o modo de entrada de texto").performClick()
+        val campo = compose.onNode(hasSetTextAction())
+        val ok = compose.onNodeWithText("OK")
+        editar()
+        campo.performTextReplacement("01011999")
+        ok.assertIsEnabled()
+        campo.performTextReplacement("29/02/2000" + "9".repeat(4096))
+        estado.emulateSavedInstanceStateRestore()
+        campo.assertTextContains("29/02/20009")
+        val regra = "Use DD/MM/AAAA ou DDMMAAAA, de 1900 a 2100."
+        fun erro(motivo: String) {
+            ok.assertIsNotEnabled()
+            campo.assert(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Error, "$motivo $regra"))
+        }
+        erro("Entrada longa demais.")
+        compose.onNodeWithText("Voltar").performClick()
+        compose.onNode(celula("Hoje, ")).assertIsSelected()
+        editar()
+        campo.performTextReplacement("29022000" + "9".repeat(4096))
+        erro("Entrada longa demais.")
+        campo.performTextReplacement("29021900")
+        erro("Data inválida.")
+        campo.performTextReplacement("29/02/2000")
+        ok.assertIsEnabled()
+        compose.onNodeWithText("Voltar").performClick()
+        compose.onNode(celula("29 de fevereiro de 2000")).assertIsSelected()
+        compose.onNodeWithText("Cancelar").performClick()
+        compose.onNodeWithContentDescription("Calendário,", substring = true).performClick()
+        compose.onNode(celula("Hoje, ")).assertIsSelected()
+    }
+
+    @Suppress("DEPRECATION")
+    @Test fun voltarDoDialogoNaSelecaoDeAnoRetornaAGrade() {
+        compose.setContent { TemaSalao { ComPalco { AgendaScreen(vm) } } }
+        compose.onNodeWithContentDescription("Calendário,", substring = true).performClick()
+        compose.onNodeWithContentDescription("Usar a seleção de ano", substring = true).performClick()
+        compose.onNodeWithText("Voltar").assertExists()
+        compose.runOnIdle { org.robolectric.shadows.ShadowDialog.getLatestDialog().onBackPressed() }
+        compose.onNode(celula("Hoje, ")).assertIsSelected()
+        compose.onNodeWithText("OK").assertIsDisplayed()
+    }
 }
