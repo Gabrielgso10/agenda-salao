@@ -1,12 +1,14 @@
 package br.com.salao.agenda.ui.agenda
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -20,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -28,13 +31,24 @@ import br.com.salao.agenda.data.PedidoResumo
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
 import java.time.format.TextStyle
 import java.util.Locale
 
 private val brasil = Locale.forLanguageTag("pt-BR")
-private val curta = DateTimeFormatter.ofPattern("dd/MM/yyyy", brasil)
+private val curta = DateTimeFormatter.ofPattern("dd/MM/uuuu", brasil).withResolverStyle(ResolverStyle.STRICT)
+private val compacta = DateTimeFormatter.ofPattern("ddMMuuuu", brasil).withResolverStyle(ResolverStyle.STRICT)
 private val completa = DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM 'de' yyyy", brasil)
 private enum class Modo { DIAS, MES, ANO, TEXTO }
+
+private fun dataDigitada(texto: String): LocalDate? {
+    val formato = when (texto.length) {
+        8 -> compacta
+        10 -> curta
+        else -> return null
+    }
+    return runCatching { LocalDate.parse(texto, formato) }.getOrNull()?.takeIf { it.year in 1900..2100 }
+}
 
 @Composable
 internal fun Calendario(dia: LocalDate, porDia: Map<String, List<PedidoResumo>>, irPara: (LocalDate) -> Unit, fechar: () -> Unit) {
@@ -42,10 +56,21 @@ internal fun Calendario(dia: LocalDate, porDia: Map<String, List<PedidoResumo>>,
     var mes by rememberSaveable { mutableStateOf(YearMonth.from(dia)) }
     var modo by rememberSaveable { mutableStateOf(Modo.DIAS) }
     var texto by rememberSaveable { mutableStateOf("") }
-    val data = if (modo != Modo.TEXTO) escolha else runCatching {
-        LocalDate.parse(texto, DateTimeFormatter.ofPattern("ddMMuuuu", brasil).withResolverStyle(java.time.format.ResolverStyle.STRICT))
-    }.getOrNull()?.takeIf { it.year in 1900..2100 }
-    Dialog(onDismissRequest = fechar, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    val data = if (modo != Modo.TEXTO) escolha else dataDigitada(texto)
+
+    fun voltar() {
+        // A digitação só altera o rascunho. A Agenda muda exclusivamente pelo OK.
+        if (modo == Modo.TEXTO && data != null) {
+            escolha = data
+            mes = YearMonth.from(data)
+        }
+        modo = Modo.DIAS
+    }
+
+    Dialog(
+        onDismissRequest = { if (modo == Modo.DIAS) fechar() else voltar() },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
         Surface(Modifier.widthIn(max = 420.dp).fillMaxWidth().padding(8.dp), shape = MaterialTheme.shapes.extraLarge) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 if (modo == Modo.MES || modo == Modo.ANO) {
@@ -70,18 +95,26 @@ internal fun Calendario(dia: LocalDate, porDia: Map<String, List<PedidoResumo>>,
                         if (modo == Modo.TEXTO) {
                             OutlinedTextField(
                                 value = texto,
-                                onValueChange = { if (it.length <= 10) texto = it.replace("/", "") },
+                                onValueChange = { texto = it },
                                 label = { Text("DD/MM/AAAA") },
-                                supportingText = { Text(data?.format(curta) ?: "Data válida entre 1900 e 2100") },
+                                supportingText = { Text(data?.format(curta) ?: "Digite uma data de 1900 a 2100") },
+                                isError = data == null && texto.length >= (if ('/' in texto) 10 else 8),
                                 singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                                keyboardActions = KeyboardActions(onDone = { if (data != null) voltar() else defaultKeyboardAction(ImeAction.Done) }),
                                 modifier = Modifier.padding(16.dp),
                             )
+                            TextButton(onClick = ::voltar, modifier = Modifier.fillMaxWidth()) {
+                                Text("Voltar")
+                            }
                         } else {
                             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(escolha.format(curta), Modifier.weight(1f).semantics {
-                                    contentDescription = "Seleção atual: ${escolha.format(completa)}"
-                                }, style = MaterialTheme.typography.titleMedium)
+                                Column(Modifier.weight(1f)) {
+                                    Text("Seleção", Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelSmall)
+                                    Text(escolha.format(curta), Modifier.fillMaxWidth().semantics {
+                                        contentDescription = "Seleção atual: ${escolha.format(completa)}"
+                                    }, style = MaterialTheme.typography.titleMedium)
+                                }
                                 IconButton(onClick = { texto = ""; modo = Modo.TEXTO }) {
                                     Icon(Icons.Rounded.Edit, "Usar o modo de entrada de texto")
                                 }
@@ -120,6 +153,7 @@ internal fun Calendario(dia: LocalDate, porDia: Map<String, List<PedidoResumo>>,
 
 @Composable
 private fun Grade(mes: YearMonth, escolha: LocalDate, porDia: Map<String, List<PedidoResumo>>, selecionar: (LocalDate) -> Unit) {
+    val hoje = LocalDate.now()
     val inicio = mes.atDay(1).dayOfWeek.value % 7
     val cores = MaterialTheme.colorScheme
     Row {
@@ -143,11 +177,15 @@ private fun Grade(mes: YearMonth, escolha: LocalDate, porDia: Map<String, List<P
                     val marcado = dia == escolha
                     val tinta = if (marcado) cores.onPrimary else cores.onSurface
                     val quantidade = if (total == 1) "1 atendimento" else "$total atendimentos"
+                    val contorno = if (dia == hoje) {
+                        Modifier.border(2.dp, tinta, CircleShape)
+                    } else Modifier
                     Box(celula.background(if (marcado) cores.primary else Color.Transparent, CircleShape)
+                        .then(contorno)
                         .clickable(role = Role.Button) { selecionar(dia) }
                         .semantics {
                             selected = marcado
-                            contentDescription = "${dia.format(completa)}, $quantidade"
+                            contentDescription = (if (dia == hoje) "Hoje, " else "") + "${dia.format(completa)}, $quantidade"
                         }, contentAlignment = Alignment.Center) {
                         Text(numero.toString(), color = tinta, style = MaterialTheme.typography.labelLarge,
                             modifier = Modifier.clearAndSetSemantics {})

@@ -163,4 +163,70 @@ class CalendarioAgendaTest {
         compose.onNodeWithText("Cancelar").performClick()
         compose.onNodeWithText("Maio").assertExists()
     }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h740dp-mdpi")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @Test fun digitarVoltarRecriarEConfirmarNaAgenda() {
+        runBlocking {
+            repo.agendar(repo.cadastrarCliente("Bissexto", ""), "Corte", "2000-02-29", "10:00", 60, 8000)
+        }
+        val estado = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        estado.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.8f)) {
+                TemaSalao { ComPalco { AgendaScreen(vm) } }
+            }
+        }
+        compose.onNodeWithContentDescription("Calendário,", substring = true).performClick()
+        fun digitar(valor: String) {
+            compose.onNodeWithContentDescription("Usar o modo de entrada de texto").performClick()
+            compose.onNode(hasSetTextAction()).performTextReplacement(valor)
+        }
+        digitar("29/02/2000")
+        estado.emulateSavedInstanceStateRestore()
+        compose.onNode(hasSetTextAction()).performImeAction()
+        val bissexto = celula("29 de fevereiro de 2000, 1 atendimento")
+        compose.onNode(bissexto).performScrollTo().assertIsSelected()
+        compose.onNodeWithContentDescription("Seleção atual:", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Mudar para o próximo mês").performClick()
+        compose.onNodeWithContentDescription("Escolher mês, março").assertExists()
+        compose.onNodeWithText("29/02/2000").assertExists()
+        digitar("29021900")
+        compose.onNodeWithText("OK").assertIsNotEnabled()
+        compose.onNodeWithText("Voltar").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("29/02/2000").assertExists()
+        compose.onNodeWithContentDescription("Escolher mês, março").assertExists()
+        estado.emulateSavedInstanceStateRestore()
+        compose.onNodeWithContentDescription("Escolher mês, março").assertExists()
+        compose.onNodeWithText("OK").performClick()
+        compose.waitUntil(8000) {
+            compose.waitForIdle()
+            compose.onAllNodesWithText("Bissexto").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test fun hojeContinuaMarcadoELimitesSaoEstritos() {
+        compose.setContent { TemaSalao { ComPalco { AgendaScreen(vm) } } }
+        compose.onNodeWithContentDescription("Calendário,", substring = true).performClick()
+        val outro = if (LocalDate.now().dayOfMonth == 1) 2 else 1
+        compose.onNode(celula(", $outro de ")).performClick()
+        compose.onNode(celula("Hoje, ")).assertIsNotSelected()
+        fun editar() = compose.onNodeWithContentDescription("Usar o modo de entrada de texto").performClick()
+        editar()
+        for (valor in listOf("31121899", "01012101", "29022100", "31042024", "1/2012020", "01/01/+02000", "0101202")) {
+            compose.onNode(hasSetTextAction()).performTextReplacement(valor)
+            compose.onNodeWithText("OK").assertIsNotEnabled()
+        }
+        compose.onNode(hasSetTextAction()).performTextReplacement("01011900")
+        compose.onNodeWithText("Voltar").performClick()
+        compose.onNodeWithContentDescription("Mudar para o mês anterior").assertIsNotEnabled()
+        compose.onNode(celula(", 1 de janeiro de 1900")).assertIsSelected()
+        editar()
+        compose.onNode(hasSetTextAction()).performTextReplacement("31122100")
+        compose.onNodeWithText("Voltar").performClick()
+        compose.onNodeWithContentDescription("Mudar para o próximo mês").assertIsNotEnabled()
+        compose.onNode(celula("31 de dezembro de 2100")).assertIsSelected()
+        compose.onNodeWithText("Cancelar").performClick()
+        compose.onNodeWithContentDescription("Calendário,", substring = true).performClick()
+        compose.onNode(celula("Hoje, ")).assertIsSelected()
+    }
 }
